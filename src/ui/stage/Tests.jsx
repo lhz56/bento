@@ -2,7 +2,7 @@
 import { t } from '../../i18n.js';
 
 export function Tests({ lesson, tests, onRunTests, testing }) {
-  const cases = lesson.tests.cases || [];
+  const cases = lesson.tests?.cases || [];
   const allOk = tests && tests.length && tests.every((r) => r.ok);
   const fmtArgs = (a) => a.map((x) => JSON.stringify(x)).join(', ');
   return (

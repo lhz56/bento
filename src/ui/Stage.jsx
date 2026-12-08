@@ -102,7 +102,9 @@ export default function Stage(props) {
         {tab === 'output' && (!pred || pred.phase === 'done') && <Output {...props} />}
         {tab === 'steps' && <Steps {...props} />}
         {tab === 'growth' && <Growth {...props} />}
-        {tab === 'tests' && <Tests {...props} />}
+        {/* Desk keeps its tab across lessons until an effect resets it, so the first render of a
+            lesson without tests can still ask for this tab */}
+        {tab === 'tests' && lesson?.tests && <Tests {...props} />}
       </div>
     </div>
   );
