@@ -76,6 +76,37 @@
 body.touch :is(.btn, .chip, .int, .seg button, .pz-chip, .choice, .door) {
   min-height: 44px;
 }
+/* the composer's menus on a phone: placed across the composer's footer instead of hanging off
+   their button's left edge, which ran the language and level menu past the screen's right edge.
+   top: auto keeps them under their button; that menu spans the footer and wraps a row when it
+   must, and its 44-point options keep their text in the middle */
+.app.phone .cx-foot {
+  position: relative;
+}
+.app.phone .cx-pick {
+  position: static;
+}
+.app.phone .cx-menu {
+  top: auto;
+  margin-top: 6px;
+}
+.app.phone .cx-set {
+  left: 0;
+  right: 0;
+  width: auto;
+  min-width: 0;
+}
+.app.phone .cx-set .seg {
+  flex-wrap: wrap;
+}
+.app.phone .cx-set .seg button {
+  flex: 1 1 auto;
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+}
 
 /* first-visit tips: a card above your thumb, not a bubble pointing at something off-screen */
 .app.phone .coach-tip {
