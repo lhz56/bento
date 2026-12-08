@@ -202,6 +202,9 @@ body.touch .unpress {
 }
 .app.phone .sp-main {
   overflow: visible;
+  /* the glow behind the greeting (.home-glow) is 900px wide and widened the page, so Home
+     panned sideways; clip, not hidden, makes no scroll box, so the page still scrolls as one */
+  overflow-x: clip;
 }
 .app.phone .sp-inner {
   padding: 26px 18px 8px;
