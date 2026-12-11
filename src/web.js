@@ -139,6 +139,42 @@ const refuse = (what) => {
 };
 // what people use here, as a kind of click (the counter's list of events is short): try:open, try:share…
 export const used = (what) => count('click', `try:${what}`);
+// the same, at most once per tab for each key (the key stays in this tab: only `what` is sent)
+export const usedOnce = (what, key = '') => countOnce('click', `${what}\n${key}`, `try:${what}`);
+
+// Why a repo of yours couldn't be taken apart, as one word from a short list (never its name or the message)
+/** @param {any} err @returns {'rate' | '404' | 'private' | 'empty' | 'big' | 'net' | 'other'} */
+export const failKind = (err) => {
+  const why = err?.why;
+  if (['rate', '404', 'private', 'empty', 'big', 'net'].includes(why)) return why;
+  const m = String(err?.message || err || '');
+  if (/hourly limit|about 30 projects an hour|GitHub is busy/i.test(m)) return 'rate';
+  if (/Couldn’t find .* on GitHub/.test(m)) return '404';
+  if (/is empty|no code in .* that Bento can read/i.test(m)) return 'empty';
+  if (/Couldn’t reach GitHub|Failed to fetch|NetworkError|Load failed/i.test(m)) return 'net';
+  return 'other';
+};
+
+// How far into a project people read: the 1st and the 3rd different file opened in it, once per tab
+const opened = new Map();
+/** @param {string} key the project (stays in this tab) @param {string} filePath */
+export const fileOpened = (key, filePath) => {
+  if (!WEB || !key || !filePath) return;
+  if (!opened.has(key)) opened.set(key, new Set());
+  const files = opened.get(key);
+  if (files.has(filePath)) return;
+  files.add(filePath);
+  if (files.size === 1) usedOnce('file-1st', key);
+  if (files.size === 3) usedOnce('file-3rd', key);
+};
+
+// A project opened again on a later calendar day than the last time (bento.projects keeps when: `at`)
+/** @param {string} key @param {number | undefined} lastAt */
+export const reopened = (key, lastAt) => {
+  if (!lastAt) return;
+  if (new Date(lastAt).setHours(0, 0, 0, 0) < new Date().setHours(0, 0, 0, 0))
+    usedOnce('reopen-day', key);
+};
 export const aiReady = () => WEB && ai.ready();
 
 // a page that can be sent to someone: opening it takes that project apart

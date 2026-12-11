@@ -221,3 +221,23 @@ body.mac .app.side-closed .atlas-bar {
   font: 500 12.5px var(--sans);
   color: var(--ink-3);
 }
+/* one tap on a no-AI answer: was it useful (counted as ask-up / ask-down, nothing else) */
+.aq-rate {
+  display: inline-flex;
+  gap: 2px;
+}
+.aq-rate .ib {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+  opacity: 0.75;
+}
+.aq-rate .ib:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+.aq-rate .ib.on,
+.aq-rate .ib.on:disabled {
+  opacity: 1;
+  background: var(--bg-2);
+}

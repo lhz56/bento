@@ -28,10 +28,13 @@ const keepOpen = (root, project) => {
 const fullOf = (root) => (String(root).startsWith('gh:') ? String(root).slice(3) : null);
 
 const OFFLINE = 'Couldn’t reach GitHub. Check your connection, then try again.';
+// an error that also says, in one word, what kind it is (counted on the web as repo-fail-<why>: web.js failKind)
+/** @param {string} message @param {string} why */
+const fail = (message, why) => Object.assign(new Error(message), { why });
 // (GitHub's API goes with your token if you added one: web/github.js)
 const ask = (url, opts) =>
   gh(url, opts).catch(() => {
-    throw new Error(OFFLINE);
+    throw fail(OFFLINE, 'net');
   });
 /** with a token, the repos it reads come from GitHub's API, which works for private ones too */
 const PRIVATE = new Set();
@@ -69,12 +72,13 @@ async function listFiles(full) {
     const { tree } = await res.json();
     return new Map(tree.filter((x) => x.type === 'blob').map((x) => [x.path, x.size || 0]));
   }
-  if (res.status === 409) throw new Error(`${full} is empty: there’s no code in it yet.`);
+  if (res.status === 409) throw fail(`${full} is empty: there’s no code in it yet.`, 'empty');
   if (res.status === 404)
-    throw new Error(
+    throw fail(
       getToken()
         ? `Couldn’t find ${full} on GitHub, even with your token. Is the name right, and can the token read it?`
         : `Couldn’t find ${full} on GitHub. Is the name right? If it’s private, add a GitHub token below.`,
+      '404',
     );
   // GitHub's hourly limit for this connection: the mirror has most projects' file lists
   const mirror = await fetch(`${LIST}/${full}@HEAD?structure=flat`).catch(() => null);
@@ -84,10 +88,11 @@ async function listFiles(full) {
   }
   const reset = +res.headers.get('x-ratelimit-reset') * 1000;
   const mins = reset > Date.now() ? Math.ceil((reset - Date.now()) / 60000) : 0;
-  throw new Error(
+  throw fail(
     mins
       ? `GitHub lets each connection open about 30 projects an hour, and yours has. Try again in ${mins} min, or open one that’s ready instantly.`
       : 'GitHub is busy right now. Try again in a minute.',
+    'rate',
   );
 }
 
@@ -145,7 +150,8 @@ export async function fetchRepo(full, onProgress) {
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, worker));
-  if (wanted.length && texts.size < wanted.length / 2) throw new Error(OFFLINE);
+  if (wanted.length && texts.size < wanted.length / 2)
+    throw fail(OFFLINE, PRIVATE.has(full) ? 'private' : 'net');
   keepOpen(root, { texts, all, sizes, of, picked });
   return src;
 }
@@ -163,7 +169,7 @@ export async function analyze(root, name) {
     name,
     max: MAX_FILES,
   });
-  if (!facts.files.length) throw new Error(`There’s no code in ${full} that Bento can read.`);
+  if (!facts.files.length) throw fail(`There’s no code in ${full} that Bento can read.`, 'empty');
   return facts;
 }
 

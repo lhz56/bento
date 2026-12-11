@@ -14,6 +14,7 @@ import { detectSite, buildSitePrompt } from '../atlas/site.js';
 import { load, save, cleanErr } from '../store.js';
 import FEATURED from '../atlas-featured.json';
 import { altOf } from '../ai.js';
+import { failKind, reopened, usedOnce } from '../web.js';
 export { FEATURED };
 
 export default function useLibrary({
@@ -27,6 +28,8 @@ export default function useLibrary({
   const [atlases, setAtlases] = useState({});
   const [atlasKey, setAtlasKey] = useState(null);
   const [projects, setProjects] = useState(() => load('bento.projects', []));
+  const projectsRef = useRef(projects);
+  projectsRef.current = projects;
   const atlasRef = useRef({});
   atlasRef.current = atlases;
   useEffect(() => save('bento.projects', projects.slice(0, 200)), [projects]);
@@ -49,6 +52,8 @@ export default function useLibrary({
     const lang = Object.entries(atlas.facts?.langs || {})
       .sort((a, b) => b[1] - a[1])
       .find(([l]) => !['HTML', 'CSS', 'Shell'].includes(l))?.[0];
+    // (counted on the web: a project opened again on a later day; never which one)
+    reopened(atlas.key, projectsRef.current.find((p) => p.key === atlas.key)?.at);
     setProjects((ps) => [
       {
         key: atlas.key,
@@ -243,6 +248,7 @@ export default function useLibrary({
       if (src.kind === 'github' && !big) {
         const m = await metaP;
         if (m?.size > 2500000) {
+          usedOnce('repo-fail-big', key);
           patchAtlas(key, { status: 'big', meta: m });
           return null;
         }
@@ -266,8 +272,11 @@ export default function useLibrary({
       remember(atlas);
       api.cachePut(key, { facts, meta, narr: null, src: s2, name, done: false, at: Date.now() });
       if (!quiet) narrate(key);
+      // (counted on the web: a repo of yours was taken apart and its map is up, or why it wasn't; never its name)
+      if (src.kind === 'github') usedOnce('repo-ok', key);
       return atlas;
     } catch (e) {
+      if (src.kind === 'github') usedOnce(`repo-fail-${failKind(e)}`, key);
       patchAtlas(key, { status: 'error', error: cleanErr(e) });
       return null;
     }

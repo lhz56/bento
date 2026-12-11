@@ -5,6 +5,7 @@ import { fmtN } from '../../atlas/analyze.js';
 import { t } from '../../i18n.js';
 import { keys, mod } from '../../platform.js';
 import { save } from '../../store.js';
+import { used } from '../../web.js';
 import Md from '../Md.jsx';
 
 // Why you're here: you asked about a real project, and this is its real code (found on your Mac or on GitHub)
@@ -341,7 +342,31 @@ export function AskBar({ name, threadKey, onAsk, onQuick, onNeedAI, onOpen, init
                     )}
                     {x.plain && (
                       <div className="aq-plain">
-                        <span>{t('Found by searching the code. No AI read it.')}</span>
+                        <span>
+                          {x.intent && x.intent !== 'search'
+                            ? t('Worked out from how the files fit together. No AI read it.')
+                            : t('Found by searching the code. No AI read it.')}
+                        </span>
+                        <span className="aq-rate" role="group" aria-label={t('Was this useful?')}>
+                          {['up', 'down'].map((way) => (
+                            <button
+                              key={way}
+                              className={`ib${x.rated === way ? ' on' : ''}`}
+                              aria-label={way === 'up' ? t('Useful') : t('Not useful')}
+                              aria-pressed={x.rated === way}
+                              disabled={!!x.rated}
+                              onClick={() => {
+                                // (counted: which way, never the question or the answer)
+                                used(`ask-${way}`);
+                                setThread((th) =>
+                                  th.map((y) => (y.id === x.id ? { ...y, rated: way } : y)),
+                                );
+                              }}
+                            >
+                              {way === 'up' ? '👍' : '👎'}
+                            </button>
+                          ))}
+                        </span>
                         {onNeedAI && (
                           <button className="btn tiny" onClick={onNeedAI}>
                             {t('Have an AI explain it')}

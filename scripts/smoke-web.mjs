@@ -577,6 +577,9 @@ for (const { label, type, device, launch = {} } of browsers) {
     await page.locator('.plain-card').waitFor({ timeout: 15000 });
     const text = await page.locator('.atlas').innerText();
     if (!/A tiny app/.test(text) || !/React/.test(text)) throw new Error('its facts are missing');
+    // counted: that it worked, and never which repo it was
+    if (!counted.some((b) => b.includes('try:repo-ok'))) throw new Error('repo-ok wasn’t counted');
+    if (counted.some((b) => /me\/tiny|tiny/.test(b))) throw new Error('the repo’s name was sent');
   });
 
   await step('opened again, it comes from this browser', async () => {
@@ -771,12 +774,20 @@ for (const { label, type, device, launch = {} } of browsers) {
       throw new Error(`the wrong place: ${said}`);
     await noSheet();
     if (!(await page.locator('.aq-plain').count())) throw new Error('it doesn’t say no AI read it');
+    // one tap says whether it helped: counted as which way, and the buttons are done
+    await press('.aq-rate .ib >> nth=0');
+    await page.locator('.aq-rate .ib.on').waitFor({ timeout: 5000 });
+    if (!counted.some((b) => b.includes('try:ask-up'))) throw new Error('ask-up wasn’t counted');
+    if (counted.some((b) => /where is add/.test(b))) throw new Error('the question was sent');
   });
 
   await step(
     'asking about a file, with no AI, searches the code instead of asking for one',
     async () => {
       await press('.aq-hit');
+      await page.locator('.dr-ask input').waitFor();
+      if (!counted.some((b) => b.includes('try:file-1st')))
+        throw new Error('the first file opened wasn’t counted');
       await page.locator('.dr-ask input').fill('what does add do?');
       await page.locator('.dr-ask input').press('Enter');
       await page.locator('.drawer').waitFor({ state: 'detached', timeout: 15000 });
@@ -835,6 +846,8 @@ for (const { label, type, device, launch = {} } of browsers) {
       if (!/2 changes since/.test(said)) throw new Error(`the card says: ${said}`);
       await press('.wst-yours .has-news');
       await page.locator('.chg-files button').first().waitFor({ timeout: 15000 });
+      if (!counted.some((b) => b.includes('try:reopen-day')))
+        throw new Error('opening it again on a later day wasn’t counted');
       const strip = await page.locator('.chg').innerText();
       if (
         !/2 changes since/.test(strip) ||

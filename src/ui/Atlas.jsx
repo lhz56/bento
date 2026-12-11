@@ -13,7 +13,7 @@ import {
 } from '../atlas/analyze.js';
 import { LANGS, BY_ID, CATS } from '../atlas/catalog.js';
 import { t } from '../i18n.js';
-import { aiReady, used } from '../web.js';
+import { aiReady, fileOpened, used } from '../web.js';
 import PhoneAtlas, { PHONE_SECTIONS } from './AtlasPhone.jsx';
 import Changed from './atlas/Changed.jsx';
 import { onTop } from './atlas/phone/kit.jsx';
@@ -144,6 +144,10 @@ export default function Atlas({
     )
       setDrawer(p);
   };
+  // (counted on the web: the 1st and 3rd different file opened in a project, never which)
+  useEffect(() => {
+    if (drawer) fileOpened(atlas.key, drawer);
+  }, [drawer, atlas.key]);
   useEffect(() => {
     if (initialFile && facts && pathIdx.has(initialFile)) {
       setDrawer(initialFile);
