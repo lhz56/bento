@@ -282,6 +282,35 @@ const ideaPage = Object.fromEntries(ideas.map((i) => [i.id, i]));
 }
 const designs = DESIGNS.map((d) => ({ ...d, url: `/system-design/${d.id}/` }));
 const repos = REPOS.map((r) => ({ ...r, url: `/how/${r.slug}/` }));
+// the /how/ index in sections a learner would look for; every page is in exactly one (checked here)
+const HOW_GROUPS = [
+  [
+    'Websites and apps',
+    ['react', 'preact', 'vue', 'svelte', 'nextjs', 'htmx', 'tailwindcss', 'redux', 'zustand'],
+  ],
+  [
+    'Servers and the web',
+    ['express', 'flask', 'django', 'fastapi', 'nodejs', 'requests', 'axios', 'curl'],
+  ],
+  ['Databases and storage', ['postgresql', 'sqlite', 'redis', 'leveldb', 'raft']],
+  [
+    'Developer tools',
+    ['git', 'docker', 'typescript', 'vite', 'esbuild', 'webpack', 'babel', 'prettier', 'ripgrep'],
+  ],
+  ['AI', ['nanogpt', 'micrograd', 'ollama', 'llama-cpp']],
+  ['Money', ['bitcoin']],
+];
+{
+  const listed = HOW_GROUPS.flatMap(([, slugs]) => slugs);
+  const missing = REPOS.filter((r) => !listed.includes(r.slug)).map((r) => r.slug);
+  const extra = listed.filter(
+    (slug, i) => !REPOS.some((r) => r.slug === slug) || listed.indexOf(slug) !== i,
+  );
+  if (missing.length || extra.length)
+    throw new Error(
+      `HOW_GROUPS in scripts/build-pages.mjs: put ${missing.join(', ') || 'nothing'} in a section${extra.length ? `; unknown or twice: ${extra.join(', ')}` : ''}`,
+    );
+}
 const lock = fs.existsSync(LOCK) ? JSON.parse(fs.readFileSync(LOCK, 'utf8')) : {};
 
 // ─────────────────────────────────────────────── drawings (Bento's own components, as SVG)
@@ -892,12 +921,13 @@ async function build() {
         .join(
           ', ',
         )} and more work inside: their parts, one request followed through the real code, and the clever idea in each.`,
-      groups: [
-        {
-          name: 'Taken apart',
-          items: repos.map((r) => ({ href: r.url, name: `How ${r.name} works`, line: r.one })),
-        },
-      ],
+      groups: HOW_GROUPS.map(([name, slugs]) => ({
+        name,
+        items: slugs.map((slug) => {
+          const r = repos.find((x) => x.slug === slug);
+          return { href: r.url, name: `How ${r.name} works`, line: r.one };
+        }),
+      })),
     }),
   );
 
