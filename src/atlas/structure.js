@@ -167,7 +167,14 @@ const mainFiles = (facts) => {
 export function firstAnswer(facts) {
   const entries = entriesOf(facts);
   const tooling = toolingOf(facts);
-  const files = mainFiles(facts).filter((f) => !tooling.has(f.p) && !asideArea(areaOf(f.p)));
+  // (a build script or a stylesheet is never where to start reading a project written in something else)
+  const lang = main(facts);
+  const files = mainFiles(facts).filter(
+    (f) =>
+      !tooling.has(f.p) &&
+      !asideArea(areaOf(f.p)) &&
+      (!lang || !['HTML', 'CSS', 'Shell', 'SQL'].includes(f.lang || '')),
+  );
   const byPath = new Map(facts.files.map((f) => [f.p, f]));
   /** @type {Found[]} */
   const found = [];
