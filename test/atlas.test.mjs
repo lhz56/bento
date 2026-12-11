@@ -1216,6 +1216,9 @@ fs.rmSync(root, { recursive: true, force: true });
   const asks = {
     'Where does this app start?': 'start',
     'what is the entry point': 'start',
+    'Where do you start using it?': 'start',
+    'What runs when you type it?': 'start',
+    'Where does it start?': 'start',
     'Which file should I read first?': 'first',
     'where should I start reading?': 'first',
     'How does data flow through it?': 'flow',
@@ -1230,6 +1233,14 @@ fs.rmSync(root, { recursive: true, force: true });
     'each question goes to the answer it asks for',
     !wrong.length,
     wrong.map(([q]) => `${q} → ${intentOf(q)}`),
+  );
+  const { asksFor } = await import('../src/atlas/asks.js');
+  check(
+    'the first suggested question fits the kind of project',
+    asksFor('lib')[0].q === 'Where do you start using it?' &&
+      asksFor('cli')[0].q === 'What runs when you type it?' &&
+      asksFor('app')[0].q === 'Where does this app start?' &&
+      ['lib', 'cli', 'app', 'monorepo', undefined].every((k) => asksFor(k)[0].intent === 'start'),
   );
   check(
     'a suggested question’s intent wins over its words',

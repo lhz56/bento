@@ -20,7 +20,7 @@ import { areaOf, projectParts, READS_IMPORTS } from './analyze.js';
 const FIRST =
   /\b(read (it )?first|start reading|begin reading|first files?|files? (to|should i) read|which files? should i (read|open|look at)|where (do|should|can) i (start|begin) (reading|learning|looking)|read in (what|which) order|reading order)\b/i;
 const START =
-  /\b(where (does|do|is|are) (it|this|that|the)? ?(app|program|project|code|tool|server|library|repo|cli)? ?(start|starts|begin|begins|boot|boots|launch|launches|run|runs|kick)|entry ?points?|main (file|function|entry)|starting point|what runs first|where (is|are) (the )?main|first file (that )?runs|start(s)? (from|with)|where execution)\b/i;
+  /\b(where (does|do|is|are) (it|this|that|the)? ?(app|program|project|code|tool|server|library|repo|cli)? ?(start|starts|begin|begins|boot|boots|launch|launches|run|runs|kick)|entry ?points?|main (file|function|entry)|starting point|what runs first|where (is|are) (the )?main|first file (that )?runs|start(s)? (from|with)|where execution|what runs when (you|i) (type|run)|(start|begin) using)\b/i;
 const FLOW =
   /\b(data flow|flow(s)? (through|in)|how does (data|a request|information|it|everything) (flow|move|travel|go)|how (do|does) (the )?(parts|files|pieces|modules|it|they|everything) (fit|connect|work|talk|link) (together|to each other)?|who calls (who|whom)|calls? on|call graph|import graph|dependency graph|what calls what)\b/i;
 const OVERVIEW =

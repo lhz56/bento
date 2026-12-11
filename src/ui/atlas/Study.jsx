@@ -1,6 +1,6 @@
 // Studying a project: ways to learn from it, from a guided read to building a mini version.
 import { useState } from 'react';
-import { ASKS } from '../../atlas/asks.js';
+import { asksFor } from '../../atlas/asks.js';
 import { Detective } from './Detective.jsx';
 import Md from '../Md.jsx';
 import { TourPreview } from './Tour5.jsx';
@@ -22,7 +22,7 @@ export function Study({
   const [feat, setFeat] = useState('');
   // (an AI's own questions are just words; the ones every project gets carry what they ask)
   /** @type {{ q: string, intent?: string }[]} */
-  const qs = narration?.learn?.length ? narration.learn.map((q) => ({ q })) : ASKS;
+  const qs = narration?.learn?.length ? narration.learn.map((q) => ({ q })) : asksFor(facts?.kind);
   return (
     <section className="asec" id="sec-study">
       <div className="sec-head">

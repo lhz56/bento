@@ -1,6 +1,6 @@
 // What to learn from a project, on a phone.
 import { useState } from 'react';
-import { ASKS } from '../../../atlas/asks.js';
+import { asksFor } from '../../../atlas/asks.js';
 import { TourPreview } from '../Tour5.jsx';
 import { Head, I, Group, FileRow, Chev } from './kit.jsx';
 
@@ -23,7 +23,7 @@ export function Learn({
   const [feat, setFeat] = useState('');
   const [path, setPath] = useState(null);
   /** @type {{ q: string, intent?: string }[]} */
-  const qs = narration?.learn?.length ? narration.learn.map((q) => ({ q })) : ASKS;
+  const qs = narration?.learn?.length ? narration.learn.map((q) => ({ q })) : asksFor(facts?.kind);
   const build = narration?.build;
   return (
     <section className="asec" id="sec-study">

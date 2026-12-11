@@ -960,6 +960,14 @@ for (const { label, type, device, launch = {} } of browsers) {
         throw new Error('the button is below the fold');
       if (!phone && !(await page.locator('.fnode.lit .fn-start').count()))
         throw new Error('where it starts isn’t lit');
+      // (its package.json says main: a library, and the first suggested question asks the way you use one)
+      await page
+        .getByRole('button', { name: 'Where do you start using it?' })
+        .first()
+        .waitFor({ state: 'attached', timeout: 5000 })
+        .catch(() => {
+          throw new Error('the first question doesn’t fit a library');
+        });
       await go.evaluate((el) => el.click());
       const card = page.locator('.drawer .t5-card');
       await card.waitFor({ timeout: 15000 });

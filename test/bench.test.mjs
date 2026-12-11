@@ -18,6 +18,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+import { asksFor } from '../src/atlas/asks.js';
 import { answerFromCode, withEntries } from '../src/atlas/questions.js';
 import { guidedTour } from '../src/atlas/structure.js';
 
@@ -29,12 +30,9 @@ const verbose = process.argv.includes('--verbose');
 // the gate, on the tuning set (holdout is reported, never gated: it would be tuned on otherwise)
 const GATE = { top1: 0.9, confidentWrong: 0.05, forbidHits: 0, on: true };
 
-// the questions as the project page's suggested chips ask them (an intent id, and the words on the chip)
-const ASK = {
-  start: 'Where does this app start?',
-  first: 'Which file should I read first?',
-  flow: 'How does data flow through it?',
-};
+// the questions as the project page's suggested chips ask them (an intent id, and the words on the chip, which
+// follow what kind of project it is)
+const askOf = (kind) => Object.fromEntries(asksFor(kind).map(({ intent, q }) => [intent, q]));
 
 const started = Date.now();
 const rows = [];
@@ -77,7 +75,7 @@ for (const label of LABELS.repos) {
   const forbid = label.forbid.map((rx) => new RegExp(rx));
   const forbidden = (p) => forbid.some((rx) => rx.test(p));
   const answers = {};
-  for (const [intent, question] of Object.entries(ASK))
+  for (const [intent, question] of Object.entries(askOf(facts.kind)))
     answers[intent] = await answerFromCode({ atlas, question, intent, readFile, search });
 
   // start: the first file named, how sure it said it was
