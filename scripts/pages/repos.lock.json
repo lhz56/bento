@@ -258,5 +258,12 @@
     "sha": "146917f31206688ff52423ab1a236d5d238c8a9c",
     "date": "2026-12-10",
     "dirs": []
+  },
+  "moby/moby": {
+    "sha": "9dffb89638cd5ef82103cfe25926d0d7d2141f3c",
+    "date": "2026-12-10",
+    "dirs": [
+      "daemon/libnetwork"
+    ]
   }
 }

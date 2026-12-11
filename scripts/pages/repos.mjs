@@ -3324,4 +3324,105 @@ export const REPOS = [
       'Why does tsc still write JavaScript when there are type errors?',
     ],
   },
+  {
+    repo: 'moby/moby',
+    slug: 'docker',
+    name: 'Docker',
+    kind: 'container engine (Docker Engine)',
+    one: 'A container is an ordinary program on your computer, started so that it gets its own files, its own network and its own list of processes, with limits on what it can use.',
+    like: 'A hotel room: the same building, pipes and power as everyone else, but your own door and key, and a meter on the electricity.',
+    parts: [
+      {
+        icon: '🌐',
+        name: 'The API',
+        does: 'dockerd listens for requests like create and start. The docker command only sends them.',
+        path: 'daemon/server/router/container/container_routes.go',
+      },
+      {
+        icon: '📦',
+        name: 'Images',
+        does: 'Pulled from a registry layer by layer, and kept by containerd.',
+        path: 'daemon/containerd/image_pull.go',
+      },
+      {
+        icon: '🧾',
+        name: 'The container record',
+        does: 'A container’s settings, its state, and what is mounted where.',
+        path: 'daemon/container/container.go',
+      },
+      {
+        icon: '📐',
+        name: 'The spec',
+        does: 'Turns your options into a standard description: which namespaces, which limits, which mounts.',
+        path: 'daemon/oci_linux.go',
+      },
+      {
+        icon: '🔌',
+        name: 'Networking',
+        does: 'Gives each container its own network, joined to the host by a bridge, with the ports you publish.',
+        path: 'daemon/libnetwork',
+      },
+      {
+        icon: '🚀',
+        name: 'containerd',
+        does: 'Docker hands it the spec, and it starts the process through runc.',
+        path: 'daemon/internal/libcontainerd/remote/client.go',
+      },
+    ],
+    journey: {
+      title: 'You run docker run -p 8080:80 nginx',
+      steps: [
+        {
+          t: 'The docker command asks dockerd’s API to create a container, then to start it.',
+          path: 'daemon/server/router/container/container_routes.go',
+        },
+        {
+          t: 'If the nginx image isn’t on your computer yet, it is pulled, one layer at a time.',
+          path: 'daemon/containerd/image_pull.go',
+        },
+        {
+          t: 'Create writes down the container’s settings and gives it a writable layer on top of the image’s.',
+          path: 'daemon/create.go',
+        },
+        {
+          t: 'Start gives it a network of its own, joined to the docker0 bridge, and sends port 8080 on your computer to port 80 inside.',
+          path: 'daemon/libnetwork/drivers/bridge/port_mapping_linux.go',
+        },
+        {
+          t: 'Your options become a spec: separate namespaces for processes, network, mounts and more, and cgroup limits on CPU and memory.',
+          path: 'daemon/oci_linux.go',
+        },
+        {
+          t: 'containerd is handed the spec and starts nginx through runc. To your computer, it’s one more process.',
+          path: 'daemon/internal/libcontainerd/remote/client.go',
+        },
+      ],
+    },
+    clever: {
+      title: 'A container is just a process with blinkers on',
+      md: 'There is no little computer inside a container. Linux can start a process with its own namespaces, so it sees only its own files, network and processes, and inside a cgroup, which caps the CPU and memory it can use. Docker’s job is mostly writing that down: `oci_linux.go` turns `docker run`’s options into a spec listing the namespaces and limits, and runc asks Linux for them. That’s why a container starts in a fraction of a second. Nothing boots, a process just starts.',
+      path: 'daemon/oci_linux.go',
+    },
+    terms: [
+      {
+        term: 'image',
+        plain: 'The files a container starts from, stored as layers that can be shared.',
+      },
+      { term: 'container', plain: 'A process started from an image, kept apart from the others.' },
+      {
+        term: 'namespace',
+        plain: 'A Linux feature that gives a process its own view of something, like the network.',
+      },
+      {
+        term: 'cgroup',
+        plain: 'A Linux feature that limits the CPU and memory a process can use.',
+      },
+      { term: 'OCI spec', plain: 'A standard description of how to start a container.' },
+    ],
+    ask: [
+      'Why does a container start so much faster than a virtual machine?',
+      'How does port 8080 on my computer reach port 80 inside?',
+      'What is an image layer, and why are layers shared?',
+    ],
+  },
 ];

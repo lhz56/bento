@@ -243,5 +243,12 @@
   "repo": "microsoft/TypeScript",
   "kind": "type checker and compiler, now written in Go",
   "find": "It reads your .ts files, works out the type of every value, tells you where they don’t fit, and writes plain JavaScript with the types taken out. Four checkers, and who works with whom You run tsc on a project The scanner The parser The binder The checker The program The emitter"
+ },
+ {
+  "slug": "docker",
+  "name": "Docker",
+  "repo": "moby/moby",
+  "kind": "container engine (Docker Engine)",
+  "find": "A container is an ordinary program on your computer, started so that it gets its own files, its own network and its own list of processes, with limits on what it can use. A container is just a process with blinkers on You run docker run -p 8080:80 nginx The API Images The container record The spec Networking containerd"
  }
 ]
