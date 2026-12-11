@@ -2,6 +2,7 @@
 // jsDelivr, a public mirror, when GitHub's hourly limit for this connection is used up). The reading itself is the Mac
 // app's (electron/atlas-core.cjs). No server of Bento's and no AI is involved.
 import * as core from '../../electron/atlas-core.cjs';
+import { gh, getToken } from './github.js';
 
 const RAW = 'https://raw.githubusercontent.com';
 const API = 'https://api.github.com/repos';
@@ -27,16 +28,20 @@ const keepOpen = (root, project) => {
 const fullOf = (root) => (String(root).startsWith('gh:') ? String(root).slice(3) : null);
 
 const OFFLINE = 'Couldn’t reach GitHub. Check your connection, then try again.';
+// (GitHub's API goes with your token if you added one: web/github.js)
 const ask = (url, opts) =>
-  fetch(url, opts).catch(() => {
+  gh(url, opts).catch(() => {
     throw new Error(OFFLINE);
   });
+/** with a token, the repos it reads come from GitHub's API, which works for private ones too */
+const PRIVATE = new Set();
 
 export async function meta(full) {
   if (!REPO.test(full)) return null;
   const res = await ask(`${API}/${full}`);
   if (!res.ok) return null;
   const repo = await res.json();
+  if (repo.private) PRIVATE.add(repo.full_name);
   return {
     full: repo.full_name,
     description: repo.description,
@@ -67,7 +72,9 @@ async function listFiles(full) {
   if (res.status === 409) throw new Error(`${full} is empty: there’s no code in it yet.`);
   if (res.status === 404)
     throw new Error(
-      `Couldn’t find ${full} on GitHub. Is the name right, and is it public? Private projects need the Mac app.`,
+      getToken()
+        ? `Couldn’t find ${full} on GitHub, even with your token. Is the name right, and can the token read it?`
+        : `Couldn’t find ${full} on GitHub. Is the name right? If it’s private, add a GitHub token below.`,
     );
   // GitHub's hourly limit for this connection: the mirror has most projects' file lists
   const mirror = await fetch(`${LIST}/${full}@HEAD?structure=flat`).catch(() => null);
@@ -85,6 +92,15 @@ async function listFiles(full) {
 }
 
 async function fetchText(full, path) {
+  // with a token, files come through the API, which reads private repos too (the raw and mirror addresses don't take
+  // a token); a private one has nowhere else to come from
+  if (getToken() || PRIVATE.has(full)) {
+    const res = await gh(`${API}/${full}/contents/${enc(path)}`, {
+      headers: { accept: 'application/vnd.github.raw' },
+    }).catch(() => null);
+    if (res?.ok) return res.text();
+    if (PRIVATE.has(full) || res?.status === 404) return null;
+  }
   const raw = await fetch(`${RAW}/${full}/HEAD/${enc(path)}`).catch(() => null);
   if (raw?.ok) return raw.text();
   if (raw && raw.status === 404) return null;

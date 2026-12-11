@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { WEB, aiReady } from '../../web.js';
 import { AskedBanner } from './AskBar.jsx';
+import GitHubToken from './GitHubToken.jsx';
 
 export function AtlasLoading({ atlas, facts, onRetry, onBig, asked, onIdeaInstead }) {
   const steps = [
@@ -49,6 +50,9 @@ export function AtlasLoading({ atlas, facts, onRetry, onBig, asked, onIdeaInstea
               Try again
             </button>
           </div>
+          {WEB && atlas.src?.kind === 'github' && /on GitHub/.test(atlas.error || '') && (
+            <GitHubToken onSaved={onRetry} />
+          )}
         </div>
       ) : (
         <div className="al-steps">

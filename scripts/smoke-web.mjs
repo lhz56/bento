@@ -135,8 +135,41 @@ for (const { label, type, device, launch = {} } of browsers) {
   };
   const asked = [];
   let limited = false; // GitHub's hourly limit reached
+  // a private repo of yours: GitHub answers only with your token, and only through its API
+  const TOKEN = 'github_pat_TESTONLY0123456789abcdefghij';
+  const SECRET = {
+    'package.json': '{"name":"secret","dependencies":{"express":"4"}}',
+    'src/app.js': "import { price } from './price.js';\nprice(3);",
+    'src/price.js': 'export const price = (n) => n * 2;',
+  };
+  const sentToken = []; // every address the token went to
+  context.on('request', (r) => {
+    if ((r.headers().authorization || '').includes(TOKEN)) sentToken.push(new URL(r.url()).host);
+  });
   await context.route('https://api.github.com/**', (route) => {
     const url = route.request().url();
+    if (/\/repos\/me\/secret\b/.test(url)) {
+      if (route.request().headers().authorization !== `Bearer ${TOKEN}`)
+        return route.fulfill(json({ message: 'Not Found' }, 404));
+      if (/\/git\/trees\//.test(url))
+        return route.fulfill(
+          json({
+            tree: Object.entries(SECRET).map(([p, x]) => ({
+              path: p,
+              type: 'blob',
+              size: x.length,
+            })),
+          }),
+        );
+      const file = decodeURIComponent(url.split('/contents/')[1] || '').split('?')[0];
+      if (file)
+        return SECRET[file]
+          ? route.fulfill({ ...json(null), contentType: 'text/plain', body: SECRET[file] })
+          : route.fulfill(json({ message: 'Not Found' }, 404));
+      return route.fulfill(
+        json({ full_name: 'me/secret', description: 'A private app', private: true, owner: {} }),
+      );
+    }
     if (limited) return route.fulfill(json({ message: 'rate limit' }, 403));
     if (/\/git\/trees\//.test(url))
       return route.fulfill(
@@ -700,6 +733,27 @@ for (const { label, type, device, launch = {} } of browsers) {
       await page.locator('.plain-card').waitFor({ timeout: 15000 });
       if (await page.evaluate(() => sessionStorage.getItem('bento.web.signin')))
         throw new Error('the unfinished sign-in was kept');
+    },
+  );
+
+  await step(
+    'a private repo opens once you add a GitHub token, and the token goes only to GitHub',
+    async () => {
+      await page.goto(`${base}/try/`);
+      await page.locator('.ex-start-i').first().waitFor();
+      await enter('https://github.com/me/secret');
+      await page.locator('.story-err .ght input').waitFor({ timeout: 15000 });
+      await page.locator('.story-err .ght input').fill(TOKEN);
+      await page.locator('.story-err .ght').evaluate((form) => form.requestSubmit());
+      await page.locator('.plain-card').waitFor({ timeout: 15000 });
+      const text = await page.locator('.atlas').innerText();
+      if (!/A private app/.test(text)) throw new Error('its facts are missing');
+      const where = [...new Set(sentToken)];
+      if (!where.length || where.some((h) => h !== 'api.github.com'))
+        throw new Error(`the token went to ${where.join(', ') || 'nowhere'}`);
+      // (forgotten again, so the steps after this one run without it)
+      await page.evaluate(() => localStorage.removeItem('bento.web.gh'));
+      return where.join(', ');
     },
   );
 

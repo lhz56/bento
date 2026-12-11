@@ -1,6 +1,8 @@
 // What changed in a GitHub project since you took it apart, for someone coming back to the web version: how many
 // commits, then (only when asked) which files. Straight from GitHub in the visitor's browser, one request each, and
 // remembered for this tab so the start screen never asks twice. Any failure is "don't know": nothing is shown.
+import { gh } from './github.js';
+
 const API = 'https://api.github.com/repos';
 const SEEN = 'bento.web.news';
 const FRESH = 30 * 60_000; // how long an answer is good for in this tab
@@ -70,9 +72,7 @@ export async function newsOf(full, at) {
   const had = recall()[full];
   if (had && had.at === at && Date.now() - had.asked < FRESH) return had;
   try {
-    const res = await fetch(
-      `${API}/${full}/commits?since=${new Date(at).toISOString()}&per_page=30`,
-    );
+    const res = await gh(`${API}/${full}/commits?since=${new Date(at).toISOString()}&per_page=30`);
     if (!res.ok) return null;
     const sum = sumUp(await res.json());
     if (!sum) return null;
@@ -88,7 +88,7 @@ export async function newsOf(full, at) {
 export async function changedFiles(full, base) {
   if (!base) return null;
   try {
-    const res = await fetch(`${API}/${full}/compare/${base}...HEAD?per_page=1`);
+    const res = await gh(`${API}/${full}/compare/${base}...HEAD?per_page=1`);
     return res.ok ? filesOf(await res.json()) : null;
   } catch {
     return null;

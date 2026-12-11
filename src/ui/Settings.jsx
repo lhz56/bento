@@ -9,6 +9,7 @@ import { useDialog } from './a11y.js';
 import { agentCommand } from '../agent.js';
 import DevicesRow, { ThisDeviceRow } from './Devices.jsx';
 import { WEB } from '../web.js';
+import { getToken, setToken } from '../web/github.js';
 
 const REMOTE = !!window.bentoRemote;
 const VOICES = [
@@ -279,6 +280,7 @@ export default function Settings({
             />
           </div>
         )}
+        {WEB && <TokenRow />}
         {REMOTE ? (
           <div className="set-row">
             <div>
@@ -755,6 +757,29 @@ function AgentRow() {
               'Run it once in Terminal, then start a new chat with your agent. Bento opens by itself when the agent needs it.',
             )}
       </span>
+    </div>
+  );
+}
+
+// the web version: a GitHub token added for private repos, and a way to forget it
+function TokenRow() {
+  const [has, setHas] = useState(() => !!getToken());
+  if (!has) return null;
+  return (
+    <div className="set-row">
+      <div>
+        <b>{t('GitHub token')}</b>
+        <span>{t('Saved in this browser, for private repos. Only ever sent to GitHub.')}</span>
+      </div>
+      <button
+        className="btn ghost"
+        onClick={() => {
+          setToken('');
+          setHas(false);
+        }}
+      >
+        {t('Forget it')}
+      </button>
     </div>
   );
 }
