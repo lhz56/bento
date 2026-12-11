@@ -41,7 +41,7 @@ export default function Coach({ screen, ready }) {
     let raf;
     let tries = 0;
     const find = () => {
-      const el = document.querySelector(step[0]);
+      const el = document.querySelector('.drawer') ? null : document.querySelector(step[0]);
       if (el) {
         const r = el.getBoundingClientRect();
         setBox({ x: r.left, y: r.top, w: r.width, h: r.height });
@@ -52,7 +52,8 @@ export default function Coach({ screen, ready }) {
     addEventListener('resize', re);
     // the thing it points at can go (another Atlas tab, a closed pane): the tip waits, and comes back with it
     const watch = setInterval(() => {
-      const el = document.querySelector(step[0]);
+      // (and it waits while a file or a walk through the project is open over it)
+      const el = document.querySelector('.drawer') ? null : document.querySelector(step[0]);
       const rect = el?.getBoundingClientRect();
       setBox((prev) =>
         !rect || !rect.width
