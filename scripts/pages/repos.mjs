@@ -2846,4 +2846,191 @@ export const REPOS = [
       'What makes a page render ahead of time and not on every request?',
     ],
   },
+  {
+    repo: 'babel/babel',
+    slug: 'babel',
+    name: 'Babel',
+    kind: 'JavaScript compiler',
+    one: 'It reads your code into a tree, lets plugins rewrite parts of the tree, and prints the tree back out as code that older browsers understand.',
+    like: 'A translator who diagrams every sentence first, lets editors rewrite pieces of the diagram, then reads the diagram back aloud.',
+    parts: [
+      {
+        icon: '🔍',
+        name: 'The parser',
+        does: 'Reads the code, character by character, into a tree of nodes.',
+        path: 'packages/babel-parser/src',
+      },
+      {
+        icon: '🧭',
+        name: 'Traverse',
+        does: 'Walks the tree, calls each plugin at the kinds of node it asked for, and knows which names are declared where.',
+        path: 'packages/babel-traverse/src',
+      },
+      {
+        icon: '🧩',
+        name: 'Plugins',
+        does: 'Each one changes one thing, like turning arrow functions into ordinary ones.',
+        path: 'packages/babel-plugin-transform-arrow-functions/src/index.ts',
+      },
+      {
+        icon: '🧱',
+        name: 'Types',
+        does: 'Every kind of node there is, with helpers to check and build them.',
+        path: 'packages/babel-types/src/definitions/core.ts',
+      },
+      {
+        icon: '🖨️',
+        name: 'The generator',
+        does: 'Prints the tree back out as code, with a source map that points back at your lines.',
+        path: 'packages/babel-generator/src/printer.ts',
+      },
+      {
+        icon: '⚙️',
+        name: 'Core',
+        does: 'Reads your config and runs the steps in order: parse, change, print.',
+        path: 'packages/babel-core/src/transformation/index.ts',
+      },
+    ],
+    journey: {
+      title: 'Babel turns () => this.x into a plain function',
+      steps: [
+        {
+          t: 'Core reads your config and works out which plugins to run, and in how many passes.',
+          path: 'packages/babel-core/src/config/full.ts',
+        },
+        {
+          t: 'The parser reads the file into a tree. The arrow becomes an ArrowFunctionExpression node.',
+          path: 'packages/babel-core/src/transformation/normalize-file.ts',
+        },
+        {
+          t: 'Every plugin’s visitor is merged into one, and the tree is walked once.',
+          path: 'packages/babel-core/src/transformation/index.ts',
+        },
+        {
+          t: 'At the arrow, the arrow plugin asks for it to become an ordinary function.',
+          path: 'packages/babel-plugin-transform-arrow-functions/src/index.ts',
+        },
+        {
+          t: 'An ordinary function has its own this, so the outer this is saved in a variable like _this just above it, and used inside instead.',
+          path: 'packages/babel-traverse/src/path/conversion.ts',
+        },
+        {
+          t: 'The generator prints the changed tree back out as code.',
+          path: 'packages/babel-core/src/transformation/file/generate.ts',
+        },
+      ],
+    },
+    clever: {
+      title: 'One walk for every plugin',
+      md: 'A project can use dozens of plugins, and walking a big file’s tree once for each would be slow. So before the walk, Babel merges every plugin’s visitor into one: for each kind of node, the plugins that want it, in order. Then it walks the tree once and, at each node, calls only those plugins. A set of plugins that needs to see the tree after the others are done can run in a pass of its own.',
+      path: 'packages/babel-traverse/src/visitors.ts',
+    },
+    terms: [
+      { term: 'AST', plain: 'The tree a parser makes from code: one node for each piece of it.' },
+      {
+        term: 'visitor',
+        plain: 'An object that says what to do when the walk reaches a kind of node.',
+      },
+      { term: 'plugin', plain: 'A visitor that changes the tree in one way.' },
+      { term: 'source map', plain: 'A file that maps each line of the output back to your code.' },
+    ],
+    ask: [
+      'Why does Babel need a tree at all, instead of changing the text?',
+      'How does the arrow plugin keep this working inside the new function?',
+      'What happens when two plugins want the same kind of node?',
+    ],
+  },
+  {
+    repo: 'prettier/prettier',
+    slug: 'prettier',
+    name: 'Prettier',
+    kind: 'code formatter',
+    one: 'It throws away how your code was laid out, keeps only what it means, and prints it again the one way that fits your line width.',
+    like: 'A typesetter who ignores the old line breaks in a manuscript and sets the whole thing again so every line fits the page.',
+    parts: [
+      {
+        icon: '🔍',
+        name: 'Parsers',
+        does: 'Read the code into a tree. The spaces and line breaks you typed are not kept.',
+        path: 'src/language-js/parse',
+      },
+      {
+        icon: '💬',
+        name: 'Comments',
+        does: 'Comments aren’t part of the tree, so each one is attached to the node next to it, to be printed with it.',
+        path: 'src/main/comments/attach.js',
+      },
+      {
+        icon: '✏️',
+        name: 'The JavaScript printer',
+        does: 'Turns each kind of node into a doc: text, plus the places where a line may break.',
+        path: 'src/language-js/print/estree.js',
+      },
+      {
+        icon: '🧩',
+        name: 'Doc builders',
+        does: 'The few pieces every doc is made of: group, indent, line and softline.',
+        path: 'src/document/builders',
+      },
+      {
+        icon: '📏',
+        name: 'The doc printer',
+        does: 'Decides, group by group, whether it fits on one line, and writes the final text.',
+        path: 'src/document/printer/printer.js',
+      },
+      {
+        icon: '🚪',
+        name: 'Core',
+        does: 'Parse, turn the tree into a doc, print the doc. That’s the whole run.',
+        path: 'src/main/core.js',
+      },
+    ],
+    journey: {
+      title: 'You save a file with a long function call',
+      steps: [
+        {
+          t: 'The code is parsed into a tree. How you had laid it out is gone.',
+          path: 'src/main/core.js',
+        },
+        {
+          t: 'Each comment is attached to the node next to it.',
+          path: 'src/main/comments/attach.js',
+        },
+        {
+          t: 'The call becomes a group: its name, then its arguments, with a possible line break between each.',
+          path: 'src/language-js/print/call-arguments.js',
+        },
+        {
+          t: 'The doc printer tries the group flat, every break a space. If it fits in what’s left of the line (80 characters by default), that’s the answer.',
+          path: 'src/document/printer/printer.js',
+        },
+        {
+          t: 'If it doesn’t fit, the group breaks: every break in it becomes a new line, and each argument gets a line of its own.',
+          path: 'src/document/printer/printer.js',
+        },
+      ],
+    },
+    clever: {
+      title: 'Fits, or breaks',
+      md: 'Prettier never edits your layout. Its printers describe code as a doc made of groups, and every group can be printed two ways: flat, on one line, or broken, with each of its breaks a new line. The doc printer walks the doc from the outside in and, at each group, measures whether the flat version fits in the space left on the line. That one rule gives the same output whoever wrote the code and however it was laid out. The method is from Philip Wadler’s paper “A prettier printer”.',
+      path: 'src/document/printer/printer.js',
+    },
+    terms: [
+      { term: 'AST', plain: 'The tree a parser makes from code: one node for each piece of it.' },
+      {
+        term: 'doc',
+        plain: 'Prettier’s plan for printing: text, plus the places a line may break.',
+      },
+      { term: 'group', plain: 'A part of the doc that goes on one line if it fits, or breaks.' },
+      {
+        term: 'print width',
+        plain: 'The line length Prettier tries to stay within: 80 by default.',
+      },
+    ],
+    ask: [
+      'Why does Prettier ignore the line breaks I typed?',
+      'How does it decide where a long line breaks?',
+      'Where do comments go if they aren’t in the tree?',
+    ],
+  },
 ];

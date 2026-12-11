@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>How Prettier works: its parts, in plain words · Bento</title>
+    <meta name="description" content="It throws away how your code was laid out, keeps only what it means, and prints it again the one way that fits your line width. The parts of Prettier,…" />
+    <meta property="og:title" content="How Prettier works: its parts, in plain words · Bento" />
+    <meta property="og:description" content="It throws away how your code was laid out, keeps only what it means, and prints it again the one way that fits your line width. The parts of Prettier,…" />
+    <meta property="og:image" content="https://takeitapart.app/media/social.png" />
+    <meta property="og:url" content="https://takeitapart.app/how/prettier/" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Bento" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://takeitapart.app/how/prettier/" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/img/icon-96.png" type="image/png" sizes="96x96" />
+    <link rel="icon" href="/img/logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/pages.css" />
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "headline": "How Prettier works",
+      "description": "It throws away how your code was laid out, keeps only what it means, and prints it again the one way that fits your line width.",
+      "about": {
+        "@type": "SoftwareSourceCode",
+        "name": "Prettier",
+        "codeRepository": "https://github.com/prettier/prettier"
+      },
+      "inLanguage": "en",
+      "isAccessibleForFree": true,
+      "dateModified": "2026-12-10",
+      "author": {
+        "@type": "Person",
+        "name": "Lin Zaw"
+      },
+      "isPartOf": {
+        "@id": "https://takeitapart.app/#site"
+      },
+      "url": "https://takeitapart.app/how/prettier/",
+      "breadcrumb": {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Bento",
+            "item": "https://takeitapart.app/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "How it works",
+            "item": "https://takeitapart.app/how/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "Prettier",
+            "item": "https://takeitapart.app/how/prettier/"
+          }
+        ]
+      }
+    }
+  ]
+}
+    </script>
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href="/" aria-label="Bento, home"
+        ><img src="/img/logo.svg" alt="" width="22" height="22" />Bento</a
+      >
+      <nav class="links" aria-label="Sections">
+        <a href="/how/">How it works</a>
+        <a href="/algorithms/">Algorithms</a>
+        <a href="/system-design/">System design</a>
+        <a href="/#open">Open source</a>
+      </nav>
+      <div class="nav-end">
+        <a class="stars" href="https://github.com/lhz56/bento" aria-label="Bento on GitHub"
+          ><img src="/img/github.svg" alt="" width="16" height="16" /><span data-stars></span
+        ></a>
+        <a class="btn sm" href="/try/?from=page">Try it</a>
+      </div>
+    </header>
+
+    <main id="top" class="page pg">
+      <nav class="pg-crumbs" aria-label="You are here">
+        <a href="/">Bento</a><i aria-hidden="true">/</i><a href="/how/">How it works</a><i aria-hidden="true">/</i><span>Prettier</span>
+      </nav>
+      <section class="pg-head">
+        <p class="eyebrow">How it works · code formatter</p>
+        <h1 class="pg-h1">How Prettier works</h1>
+        <p class="sub">It throws away how your code was laid out, keeps only what it means, and prints it again the one way that fits your line width.</p>
+      </section>
+
+      <section class="pg-sec pg-top">
+        
+        <p class="pg-like"><b>Think of it like this.</b> A typesetter who ignores the old line breaks in a manuscript and sets the whole thing again so every line fits the page.</p>
+        
+        <ol class="pg-flow" aria-label="The parts of Prettier, in the order things flow">
+          <li>
+            <i aria-hidden="true">🔍</i>
+            <b>Parsers</b>
+            <span>Read the code into a tree. The spaces and line breaks you typed are not kept.</span>
+            <a class="pg-file" href="https://github.com/prettier/prettier/tree/acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4/src/language-js/parse">src/language-js/parse</a>
+          </li>
+          <li>
+            <i aria-hidden="true">💬</i>
+            <b>Comments</b>
+            <span>Comments aren’t part of the tree, so each one is attached to the node next to it, to be printed with it.</span>
+            <a class="pg-file" href="https://github.com/prettier/prettier/blob/acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4/src/main/comments/attach.js">src/main/comments/attach.js</a>
+          </li>
+          <li>
+            <i aria-hidden="true">✏️</i>
+            <b>The JavaScript printer</b>
+            <span>Turns each kind of node into a doc: text, plus the places where a line may break.</span>
+            <a class="pg-file" href="https://github.com/prettier/prettier/blob/acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4/src/language-js/print/estree.js">src/language-js/print/estree.js</a>
+          </li>
+          <li>
+            <i aria-hidden="true">🧩</i>
+            <b>Doc builders</b>
+            <span>The few pieces every doc is made of: group, indent, line and softline.</span>
+            <a class="pg-file" href="https://github.com/prettier/prettier/tree/acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4/src/document/builders">src/document/builders</a>
+          </li>
+          <li>
+            <i aria-hidden="true">📏</i>
+            <b>The doc printer</b>
+            <span>Decides, group by group, whether it fits on one line, and writes the final text.</span>
+            <a class="pg-file" href="https://github.com/prettier/prettier/blob/acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4/src/document/printer/printer.js">src/document/printer/printer.js</a>
+          </li>
+          <li>
+            <i aria-hidden="true">🚪</i>
+            <b>Core</b>
+            <span>Parse, turn the tree into a doc, print the doc. That’s the whole run.</span>
+            <a class="pg-file" href="https://github.com/prettier/prettier/blob/acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4/src/main/core.js">src/main/core.js</a>
+          </li>
+        </ol>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>Follow one thing through: You save a file with a long function call</h2>
+        <ol class="pg-steps">
+          <li><span>The code is parsed into a tree. How you had laid it out is gone.</span><a class="pg-file" href="https://github.com/prettier/prettier/blob/acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4/src/main/core.js">src/main/core.js</a></li>
+          <li><span>Each comment is attached to the node next to it.</span><a class="pg-file" href="https://github.com/prettier/prettier/blob/acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4/src/main/comments/attach.js">src/main/comments/attach.js</a></li>
+          <li><span>The call becomes a group: its name, then its arguments, with a possible line break between each.</span><a class="pg-file" href="https://github.com/prettier/prettier/blob/acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4/src/language-js/print/call-arguments.js">src/language-js/print/call-arguments.js</a></li>
+          <li><span>The doc printer tries the group flat, every break a space. If it fits in what’s left of the line (80 characters by default), that’s the answer.</span><a class="pg-file" href="https://github.com/prettier/prettier/blob/acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4/src/document/printer/printer.js">src/document/printer/printer.js</a></li>
+          <li><span>If it doesn’t fit, the group breaks: every break in it becomes a new line, and each argument gets a line of its own.</span><a class="pg-file" href="https://github.com/prettier/prettier/blob/acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4/src/document/printer/printer.js">src/document/printer/printer.js</a></li>
+        </ol>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>The clever bit: Fits, or breaks</h2>
+        <p class="pg-clever">Prettier never edits your layout. Its printers describe code as a doc made of groups, and every group can be printed two ways: flat, on one line, or broken, with each of its breaks a new line. The doc printer walks the doc from the outside in and, at each group, measures whether the flat version fits in the space left on the line. That one rule gives the same output whoever wrote the code and however it was laid out. The method is from Philip Wadler’s paper “A prettier printer”.</p>
+        <p><a class="pg-file" href="https://github.com/prettier/prettier/blob/acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4/src/document/printer/printer.js">src/document/printer/printer.js</a></p>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>Words you’ll meet</h2>
+        <dl class="pg-terms">
+          <div><dt>AST</dt><dd>The tree a parser makes from code: one node for each piece of it.</dd></div>
+          <div><dt>doc</dt><dd>Prettier’s plan for printing: text, plus the places a line may break.</dd></div>
+          <div><dt>group</dt><dd>A part of the doc that goes on one line if it fits, or breaks.</dd></div>
+          <div><dt>print width</dt><dd>The line length Prettier tries to stay within: 80 by default.</dd></div>
+        </dl>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>Good questions to ask next</h2>
+        <ul class="pg-asks"><li>Why does Prettier ignore the line breaks I typed?</li><li>How does it decide where a long line breaks?</li><li>Where do comments go if they aren’t in the tree?</li></ul>
+        <p>Open Prettier in Bento and ask them there. It reads the project in your browser, draws its parts as a map you can press, and opens the real code behind each one.</p>
+      </section>
+
+      <section class="last pg-last">
+        <h2>Take Prettier apart yourself.</h2>
+        <div class="ctas">
+          <a class="btn" href="/try/?repo=prettier/prettier&from=page">Open prettier/prettier in your browser</a>
+          <a
+            class="btn ghost"
+            href="https://github.com/lhz56/bento-releases/releases/latest/download/Bento-arm64.dmg"
+            data-dl
+            >Download for Mac</a
+          >
+        </div>
+        <p class="fine">Free and open source. Opens in your browser, no account.</p>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>More projects, taken apart</h2>
+        <div class="pg-cards"><a class="pg-card" href="/how/react/"><b>How React works</b><span>You describe what the screen should look like. React works out the smallest set of changes to make it so.</span></a><a class="pg-card" href="/how/express/"><b>How Express works</b><span>A request comes in and passes through a list of functions, in order, until one of them answers.</span></a><a class="pg-card" href="/how/flask/"><b>How Flask works</b><span>You write a function for each address. Flask finds the right one for a request, calls it, and turns what it…</span></a><a class="pg-card" href="/how/redis/"><b>How Redis works</b><span>One big dictionary held in memory, answered by a single loop that takes one command at a time.</span></a><a class="pg-card" href="/how/nanogpt/"><b>How nanoGPT works</b><span>Text becomes numbers, a model learns to guess the next number, and guessing again and again writes new text.</span></a><a class="pg-card" href="/how/micrograd/"><b>How micrograd works</b><span>Every number remembers how it was made, so the answer can be traced back to say how much each input mattered.</span></a><a class="pg-card" href="/how/sqlite/"><b>How SQLite works</b><span>Your SQL is compiled into a small program, and a tiny virtual machine runs it against one file on disk.</span></a><a class="pg-card" href="/how/fastapi/"><b>How FastAPI works</b><span>You write a function with type hints. FastAPI reads the hints to check the request, convert the values and…</span></a><a class="pg-card" href="/how/vue/"><b>How Vue works</b><span>Vue notices which data each part of the screen reads, so when that data changes it knows exactly what to…</span></a><a class="pg-card" href="/how/requests/"><b>How Requests works</b><span>One friendly line, requests.get(url), on top of the fiddly work of opening connections and speaking HTTP.</span></a><a class="pg-card" href="/how/redux/"><b>How Redux works</b><span>All of an app’s state lives in one place, and the only way to change it is to describe what happened.</span></a><a class="pg-card" href="/how/git/"><b>How Git works</b><span>Every version of every file is stored under a name made from its own contents, and a commit is a small note…</span></a><a class="pg-card" href="/how/preact/"><b>How Preact works</b><span>The same idea as React, in a few kilobytes: you describe the screen, and Preact changes only what is…</span></a><a class="pg-card" href="/how/zustand/"><b>How Zustand works</b><span>A store is a value, a way to change it, and a list of who wants to know. The whole core is about a hundred…</span></a><a class="pg-card" href="/how/axios/"><b>How Axios works</b><span>One way to make web requests that works the same in a browser and in Node, with hooks before and after every…</span></a><a class="pg-card" href="/how/htmx/"><b>How htmx works</b><span>Any element can ask the server for a piece of HTML and put it into the page. You write attributes, not…</span></a><a class="pg-card" href="/how/leveldb/"><b>How LevelDB works</b><span>A store for keys and values that makes writing fast by never changing a file: it only adds, and tidies up…</span></a><a class="pg-card" href="/how/raft/"><b>How etcd’s Raft works</b><span>Several servers keep the same list of changes in the same order, even when some of them crash. This is the…</span></a><a class="pg-card" href="/how/ollama/"><b>How Ollama works</b><span>One program that downloads a model, starts it when you ask something, and frees the memory when you stop.</span></a><a class="pg-card" href="/how/llama-cpp/"><b>How llama.cpp works</b><span>It loads a model file, turns your text into numbers, and predicts the next piece of text, again and again.</span></a><a class="pg-card" href="/how/vite/"><b>How Vite works</b><span>While you develop, it doesn’t bundle your app. The browser asks for each file, and Vite prepares only that…</span></a><a class="pg-card" href="/how/django/"><b>How Django works</b><span>A request comes in, its address picks one of your Python functions, and that function usually reads the…</span></a><a class="pg-card" href="/how/ripgrep/"><b>How ripgrep works</b><span>It searches every file in a folder for a pattern, skips what Git ignores, and uses all your processor’s…</span></a><a class="pg-card" href="/how/esbuild/"><b>How esbuild works</b><span>It reads your starting file, follows every import, and writes everything out again as a few small files,…</span></a><a class="pg-card" href="/how/svelte/"><b>How Svelte works</b><span>You write components. A compiler turns each one into plain JavaScript that builds the page and then updates…</span></a><a class="pg-card" href="/how/tailwindcss/"><b>How Tailwind CSS works</b><span>You write small class names in your markup. Tailwind scans your files for them and generates only the CSS…</span></a><a class="pg-card" href="/how/curl/"><b>How curl works</b><span>Give it a URL. It finds the server, opens a connection, speaks the right protocol, and hands you what comes…</span></a><a class="pg-card" href="/how/bitcoin/"><b>How Bitcoin Core works</b><span>A program that keeps its own full copy of the ledger, checks every transaction and block itself, and passes…</span></a><a class="pg-card" href="/how/nodejs/"><b>How Node.js works</b><span>It runs JavaScript outside a browser. One thread runs your code, and slow work like files and the network…</span></a><a class="pg-card" href="/how/nextjs/"><b>How Next.js works</b><span>Folders become pages. Components run on the server first and send finished HTML, and the browser takes over…</span></a><a class="pg-card" href="/how/babel/"><b>How Babel works</b><span>It reads your code into a tree, lets plugins rewrite parts of the tree, and prints the tree back out as code…</span></a></div>
+        <p class="pg-src">Written by hand from the code as it was on 2026-12-10 (<a href="https://github.com/prettier/prettier/tree/acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4">commit acd7b3e</a>). Prettier belongs to its authors; this page is an independent explanation. Spot a mistake? <a href="https://github.com/lhz56/bento/issues">Tell us</a>.</p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span class="who"
+        ><img src="/img/logo.svg" alt="" width="16" height="16" />Made by
+        <a href="https://github.com/lhz56">Lin Zaw</a></span
+      >
+      <nav aria-label="Links">
+        <a href="mailto:maxzaw2017@gmail.com">Contact: maxzaw2017@gmail.com</a>
+        <a href="https://github.com/lhz56/bento">GitHub</a>
+        <a href="/how/">How popular projects work</a>
+        <a href="/algorithms/">Algorithms, explained</a>
+        <a href="/system-design/">System design</a>
+        <a href="/compare/">Bento vs DeepWiki</a>
+        <a href="/badge/">Badge for your README</a>
+        <a href="/#faq">FAQ</a>
+        <a href="https://github.com/lhz56/bento/issues">Report a problem</a>
+      </nav>
+      <p class="count-note">
+        This site and the browser version count visits and clicks anonymously: no cookies, nothing
+        personal.
+      </p>
+    </footer>
+    <script src="/main.js" defer></script>
+  </body>
+</html>

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>How Babel works: its parts, in plain words · Bento</title>
+    <meta name="description" content="It reads your code into a tree, lets plugins rewrite parts of the tree, and prints the tree back out as code that older browsers understand. The parts of…" />
+    <meta property="og:title" content="How Babel works: its parts, in plain words · Bento" />
+    <meta property="og:description" content="It reads your code into a tree, lets plugins rewrite parts of the tree, and prints the tree back out as code that older browsers understand. The parts of…" />
+    <meta property="og:image" content="https://takeitapart.app/media/social.png" />
+    <meta property="og:url" content="https://takeitapart.app/how/babel/" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Bento" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://takeitapart.app/how/babel/" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/img/icon-96.png" type="image/png" sizes="96x96" />
+    <link rel="icon" href="/img/logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/pages.css" />
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "headline": "How Babel works",
+      "description": "It reads your code into a tree, lets plugins rewrite parts of the tree, and prints the tree back out as code that older browsers understand.",
+      "about": {
+        "@type": "SoftwareSourceCode",
+        "name": "Babel",
+        "codeRepository": "https://github.com/babel/babel"
+      },
+      "inLanguage": "en",
+      "isAccessibleForFree": true,
+      "dateModified": "2026-12-11",
+      "author": {
+        "@type": "Person",
+        "name": "Lin Zaw"
+      },
+      "isPartOf": {
+        "@id": "https://takeitapart.app/#site"
+      },
+      "url": "https://takeitapart.app/how/babel/",
+      "breadcrumb": {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Bento",
+            "item": "https://takeitapart.app/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "How it works",
+            "item": "https://takeitapart.app/how/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "Babel",
+            "item": "https://takeitapart.app/how/babel/"
+          }
+        ]
+      }
+    }
+  ]
+}
+    </script>
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href="/" aria-label="Bento, home"
+        ><img src="/img/logo.svg" alt="" width="22" height="22" />Bento</a
+      >
+      <nav class="links" aria-label="Sections">
+        <a href="/how/">How it works</a>
+        <a href="/algorithms/">Algorithms</a>
+        <a href="/system-design/">System design</a>
+        <a href="/#open">Open source</a>
+      </nav>
+      <div class="nav-end">
+        <a class="stars" href="https://github.com/lhz56/bento" aria-label="Bento on GitHub"
+          ><img src="/img/github.svg" alt="" width="16" height="16" /><span data-stars></span
+        ></a>
+        <a class="btn sm" href="/try/?from=page">Try it</a>
+      </div>
+    </header>
+
+    <main id="top" class="page pg">
+      <nav class="pg-crumbs" aria-label="You are here">
+        <a href="/">Bento</a><i aria-hidden="true">/</i><a href="/how/">How it works</a><i aria-hidden="true">/</i><span>Babel</span>
+      </nav>
+      <section class="pg-head">
+        <p class="eyebrow">How it works · JavaScript compiler</p>
+        <h1 class="pg-h1">How Babel works</h1>
+        <p class="sub">It reads your code into a tree, lets plugins rewrite parts of the tree, and prints the tree back out as code that older browsers understand.</p>
+      </section>
+
+      <section class="pg-sec pg-top">
+        
+        <p class="pg-like"><b>Think of it like this.</b> A translator who diagrams every sentence first, lets editors rewrite pieces of the diagram, then reads the diagram back aloud.</p>
+        
+        <ol class="pg-flow" aria-label="The parts of Babel, in the order things flow">
+          <li>
+            <i aria-hidden="true">🔍</i>
+            <b>The parser</b>
+            <span>Reads the code, character by character, into a tree of nodes.</span>
+            <a class="pg-file" href="https://github.com/babel/babel/tree/92fea05ad52f497056d9260cc0def5a5d6d082ea/packages/babel-parser/src">packages/babel-parser/src</a>
+          </li>
+          <li>
+            <i aria-hidden="true">🧭</i>
+            <b>Traverse</b>
+            <span>Walks the tree, calls each plugin at the kinds of node it asked for, and knows which names are declared where.</span>
+            <a class="pg-file" href="https://github.com/babel/babel/tree/92fea05ad52f497056d9260cc0def5a5d6d082ea/packages/babel-traverse/src">packages/babel-traverse/src</a>
+          </li>
+          <li>
+            <i aria-hidden="true">🧩</i>
+            <b>Plugins</b>
+            <span>Each one changes one thing, like turning arrow functions into ordinary ones.</span>
+            <a class="pg-file" href="https://github.com/babel/babel/blob/92fea05ad52f497056d9260cc0def5a5d6d082ea/packages/babel-plugin-transform-arrow-functions/src/index.ts">packages/babel-plugin-transform-arrow-functions/src/index.ts</a>
+          </li>
+          <li>
+            <i aria-hidden="true">🧱</i>
+            <b>Types</b>
+            <span>Every kind of node there is, with helpers to check and build them.</span>
+            <a class="pg-file" href="https://github.com/babel/babel/blob/92fea05ad52f497056d9260cc0def5a5d6d082ea/packages/babel-types/src/definitions/core.ts">packages/babel-types/src/definitions/core.ts</a>
+          </li>
+          <li>
+            <i aria-hidden="true">🖨️</i>
+            <b>The generator</b>
+            <span>Prints the tree back out as code, with a source map that points back at your lines.</span>
+            <a class="pg-file" href="https://github.com/babel/babel/blob/92fea05ad52f497056d9260cc0def5a5d6d082ea/packages/babel-generator/src/printer.ts">packages/babel-generator/src/printer.ts</a>
+          </li>
+          <li>
+            <i aria-hidden="true">⚙️</i>
+            <b>Core</b>
+            <span>Reads your config and runs the steps in order: parse, change, print.</span>
+            <a class="pg-file" href="https://github.com/babel/babel/blob/92fea05ad52f497056d9260cc0def5a5d6d082ea/packages/babel-core/src/transformation/index.ts">packages/babel-core/src/transformation/index.ts</a>
+          </li>
+        </ol>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>Follow one thing through: Babel turns () =&gt; this.x into a plain function</h2>
+        <ol class="pg-steps">
+          <li><span>Core reads your config and works out which plugins to run, and in how many passes.</span><a class="pg-file" href="https://github.com/babel/babel/blob/92fea05ad52f497056d9260cc0def5a5d6d082ea/packages/babel-core/src/config/full.ts">packages/babel-core/src/config/full.ts</a></li>
+          <li><span>The parser reads the file into a tree. The arrow becomes an ArrowFunctionExpression node.</span><a class="pg-file" href="https://github.com/babel/babel/blob/92fea05ad52f497056d9260cc0def5a5d6d082ea/packages/babel-core/src/transformation/normalize-file.ts">packages/babel-core/src/transformation/normalize-file.ts</a></li>
+          <li><span>Every plugin’s visitor is merged into one, and the tree is walked once.</span><a class="pg-file" href="https://github.com/babel/babel/blob/92fea05ad52f497056d9260cc0def5a5d6d082ea/packages/babel-core/src/transformation/index.ts">packages/babel-core/src/transformation/index.ts</a></li>
+          <li><span>At the arrow, the arrow plugin asks for it to become an ordinary function.</span><a class="pg-file" href="https://github.com/babel/babel/blob/92fea05ad52f497056d9260cc0def5a5d6d082ea/packages/babel-plugin-transform-arrow-functions/src/index.ts">packages/babel-plugin-transform-arrow-functions/src/index.ts</a></li>
+          <li><span>An ordinary function has its own this, so the outer this is saved in a variable like _this just above it, and used inside instead.</span><a class="pg-file" href="https://github.com/babel/babel/blob/92fea05ad52f497056d9260cc0def5a5d6d082ea/packages/babel-traverse/src/path/conversion.ts">packages/babel-traverse/src/path/conversion.ts</a></li>
+          <li><span>The generator prints the changed tree back out as code.</span><a class="pg-file" href="https://github.com/babel/babel/blob/92fea05ad52f497056d9260cc0def5a5d6d082ea/packages/babel-core/src/transformation/file/generate.ts">packages/babel-core/src/transformation/file/generate.ts</a></li>
+        </ol>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>The clever bit: One walk for every plugin</h2>
+        <p class="pg-clever">A project can use dozens of plugins, and walking a big file’s tree once for each would be slow. So before the walk, Babel merges every plugin’s visitor into one: for each kind of node, the plugins that want it, in order. Then it walks the tree once and, at each node, calls only those plugins. A set of plugins that needs to see the tree after the others are done can run in a pass of its own.</p>
+        <p><a class="pg-file" href="https://github.com/babel/babel/blob/92fea05ad52f497056d9260cc0def5a5d6d082ea/packages/babel-traverse/src/visitors.ts">packages/babel-traverse/src/visitors.ts</a></p>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>Words you’ll meet</h2>
+        <dl class="pg-terms">
+          <div><dt>AST</dt><dd>The tree a parser makes from code: one node for each piece of it.</dd></div>
+          <div><dt>visitor</dt><dd>An object that says what to do when the walk reaches a kind of node.</dd></div>
+          <div><dt>plugin</dt><dd>A visitor that changes the tree in one way.</dd></div>
+          <div><dt>source map</dt><dd>A file that maps each line of the output back to your code.</dd></div>
+        </dl>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>Good questions to ask next</h2>
+        <ul class="pg-asks"><li>Why does Babel need a tree at all, instead of changing the text?</li><li>How does the arrow plugin keep this working inside the new function?</li><li>What happens when two plugins want the same kind of node?</li></ul>
+        <p>Open Babel in Bento and ask them there. It reads the project in your browser, draws its parts as a map you can press, and opens the real code behind each one.</p>
+      </section>
+
+      <section class="last pg-last">
+        <h2>Take Babel apart yourself.</h2>
+        <div class="ctas">
+          <a class="btn" href="/try/?repo=babel/babel&from=page">Open babel/babel in your browser</a>
+          <a
+            class="btn ghost"
+            href="https://github.com/lhz56/bento-releases/releases/latest/download/Bento-arm64.dmg"
+            data-dl
+            >Download for Mac</a
+          >
+        </div>
+        <p class="fine">Free and open source. Opens in your browser, no account.</p>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>More projects, taken apart</h2>
+        <div class="pg-cards"><a class="pg-card" href="/how/react/"><b>How React works</b><span>You describe what the screen should look like. React works out the smallest set of changes to make it so.</span></a><a class="pg-card" href="/how/express/"><b>How Express works</b><span>A request comes in and passes through a list of functions, in order, until one of them answers.</span></a><a class="pg-card" href="/how/flask/"><b>How Flask works</b><span>You write a function for each address. Flask finds the right one for a request, calls it, and turns what it…</span></a><a class="pg-card" href="/how/redis/"><b>How Redis works</b><span>One big dictionary held in memory, answered by a single loop that takes one command at a time.</span></a><a class="pg-card" href="/how/nanogpt/"><b>How nanoGPT works</b><span>Text becomes numbers, a model learns to guess the next number, and guessing again and again writes new text.</span></a><a class="pg-card" href="/how/micrograd/"><b>How micrograd works</b><span>Every number remembers how it was made, so the answer can be traced back to say how much each input mattered.</span></a><a class="pg-card" href="/how/sqlite/"><b>How SQLite works</b><span>Your SQL is compiled into a small program, and a tiny virtual machine runs it against one file on disk.</span></a><a class="pg-card" href="/how/fastapi/"><b>How FastAPI works</b><span>You write a function with type hints. FastAPI reads the hints to check the request, convert the values and…</span></a><a class="pg-card" href="/how/vue/"><b>How Vue works</b><span>Vue notices which data each part of the screen reads, so when that data changes it knows exactly what to…</span></a><a class="pg-card" href="/how/requests/"><b>How Requests works</b><span>One friendly line, requests.get(url), on top of the fiddly work of opening connections and speaking HTTP.</span></a><a class="pg-card" href="/how/redux/"><b>How Redux works</b><span>All of an app’s state lives in one place, and the only way to change it is to describe what happened.</span></a><a class="pg-card" href="/how/git/"><b>How Git works</b><span>Every version of every file is stored under a name made from its own contents, and a commit is a small note…</span></a><a class="pg-card" href="/how/preact/"><b>How Preact works</b><span>The same idea as React, in a few kilobytes: you describe the screen, and Preact changes only what is…</span></a><a class="pg-card" href="/how/zustand/"><b>How Zustand works</b><span>A store is a value, a way to change it, and a list of who wants to know. The whole core is about a hundred…</span></a><a class="pg-card" href="/how/axios/"><b>How Axios works</b><span>One way to make web requests that works the same in a browser and in Node, with hooks before and after every…</span></a><a class="pg-card" href="/how/htmx/"><b>How htmx works</b><span>Any element can ask the server for a piece of HTML and put it into the page. You write attributes, not…</span></a><a class="pg-card" href="/how/leveldb/"><b>How LevelDB works</b><span>A store for keys and values that makes writing fast by never changing a file: it only adds, and tidies up…</span></a><a class="pg-card" href="/how/raft/"><b>How etcd’s Raft works</b><span>Several servers keep the same list of changes in the same order, even when some of them crash. This is the…</span></a><a class="pg-card" href="/how/ollama/"><b>How Ollama works</b><span>One program that downloads a model, starts it when you ask something, and frees the memory when you stop.</span></a><a class="pg-card" href="/how/llama-cpp/"><b>How llama.cpp works</b><span>It loads a model file, turns your text into numbers, and predicts the next piece of text, again and again.</span></a><a class="pg-card" href="/how/vite/"><b>How Vite works</b><span>While you develop, it doesn’t bundle your app. The browser asks for each file, and Vite prepares only that…</span></a><a class="pg-card" href="/how/django/"><b>How Django works</b><span>A request comes in, its address picks one of your Python functions, and that function usually reads the…</span></a><a class="pg-card" href="/how/ripgrep/"><b>How ripgrep works</b><span>It searches every file in a folder for a pattern, skips what Git ignores, and uses all your processor’s…</span></a><a class="pg-card" href="/how/esbuild/"><b>How esbuild works</b><span>It reads your starting file, follows every import, and writes everything out again as a few small files,…</span></a><a class="pg-card" href="/how/svelte/"><b>How Svelte works</b><span>You write components. A compiler turns each one into plain JavaScript that builds the page and then updates…</span></a><a class="pg-card" href="/how/tailwindcss/"><b>How Tailwind CSS works</b><span>You write small class names in your markup. Tailwind scans your files for them and generates only the CSS…</span></a><a class="pg-card" href="/how/curl/"><b>How curl works</b><span>Give it a URL. It finds the server, opens a connection, speaks the right protocol, and hands you what comes…</span></a><a class="pg-card" href="/how/bitcoin/"><b>How Bitcoin Core works</b><span>A program that keeps its own full copy of the ledger, checks every transaction and block itself, and passes…</span></a><a class="pg-card" href="/how/nodejs/"><b>How Node.js works</b><span>It runs JavaScript outside a browser. One thread runs your code, and slow work like files and the network…</span></a><a class="pg-card" href="/how/nextjs/"><b>How Next.js works</b><span>Folders become pages. Components run on the server first and send finished HTML, and the browser takes over…</span></a><a class="pg-card" href="/how/prettier/"><b>How Prettier works</b><span>It throws away how your code was laid out, keeps only what it means, and prints it again the one way that…</span></a></div>
+        <p class="pg-src">Written by hand from the code as it was on 2026-12-11 (<a href="https://github.com/babel/babel/tree/92fea05ad52f497056d9260cc0def5a5d6d082ea">commit 92fea05</a>). Babel belongs to its authors; this page is an independent explanation. Spot a mistake? <a href="https://github.com/lhz56/bento/issues">Tell us</a>.</p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span class="who"
+        ><img src="/img/logo.svg" alt="" width="16" height="16" />Made by
+        <a href="https://github.com/lhz56">Lin Zaw</a></span
+      >
+      <nav aria-label="Links">
+        <a href="mailto:maxzaw2017@gmail.com">Contact: maxzaw2017@gmail.com</a>
+        <a href="https://github.com/lhz56/bento">GitHub</a>
+        <a href="/how/">How popular projects work</a>
+        <a href="/algorithms/">Algorithms, explained</a>
+        <a href="/system-design/">System design</a>
+        <a href="/compare/">Bento vs DeepWiki</a>
+        <a href="/badge/">Badge for your README</a>
+        <a href="/#faq">FAQ</a>
+        <a href="https://github.com/lhz56/bento/issues">Report a problem</a>
+      </nav>
+      <p class="count-note">
+        This site and the browser version count visits and clicks anonymously: no cookies, nothing
+        personal.
+      </p>
+    </footer>
+    <script src="/main.js" defer></script>
+  </body>
+</html>

@@ -1,7 +1,7 @@
 {
   "facebook/react": {
-    "sha": "ec57b8ff4b6e9ae7f2de1f71968648c99b252130",
-    "date": "2026-12-07",
+    "sha": "b5cdbc463b4b45680bad4fec214bf58ccad2323d",
+    "date": "2026-12-10",
     "dirs": [
       "packages/react",
       "packages/react-dom-bindings",
@@ -20,8 +20,8 @@
     "dirs": []
   },
   "redis/redis": {
-    "sha": "58954a2c900ad7456b1e65365e450a059faee9e4",
-    "date": "2026-12-08",
+    "sha": "2cf3b4e0ea45fbffb74e856a200dad9080f535ec",
+    "date": "2026-12-11",
     "dirs": []
   },
   "karpathy/nanoGPT": {
@@ -37,18 +37,18 @@
     "dirs": []
   },
   "sqlite/sqlite": {
-    "sha": "e524460b1b24fd5eff4a5952f8ece42115006d4f",
-    "date": "2026-12-08",
+    "sha": "453b6dfb15ca949c0105d961cedc39eb39686142",
+    "date": "2026-12-10",
     "dirs": []
   },
   "fastapi/fastapi": {
-    "sha": "23f37aecf66e23d027c0603f9f04b40a400b9f1b",
-    "date": "2026-12-09",
+    "sha": "db70c3c1a3369c2a0ae26ceb92239abaf305e17b",
+    "date": "2026-12-10",
     "dirs": []
   },
   "vuejs/core": {
-    "sha": "13c67bd85bc1c8205a7c03ac4f2d25d226326596",
-    "date": "2026-12-08",
+    "sha": "c38f697f17840716c2ce6cdaba26ed7853b1c1e3",
+    "date": "2026-12-10",
     "dirs": [
       "packages/compiler-core",
       "packages/compiler-sfc",
@@ -68,8 +68,8 @@
     "dirs": []
   },
   "git/git": {
-    "sha": "dbf0ae4b031f87a2770f0f1c1d9c7db24354236f",
-    "date": "2026-12-07",
+    "sha": "effcdde351a5f37d13f21ce6d2af9c61f156cfe6",
+    "date": "2026-12-10",
     "dirs": []
   },
   "preactjs/preact": {
@@ -109,8 +109,8 @@
     "dirs": []
   },
   "ollama/ollama": {
-    "sha": "71716689cea7a39ea61fd0a27d4bb056c65ad001",
-    "date": "2026-12-09",
+    "sha": "41f5fe100f885aee7cf57b4b88292525d1e1739a",
+    "date": "2026-12-11",
     "dirs": [
       "cmd",
       "discover",
@@ -119,16 +119,16 @@
     ]
   },
   "ggml-org/llama.cpp": {
-    "sha": "1352b6e50fec1ad22dbeb400da6966e391ca7d4e",
-    "date": "2026-12-09",
+    "sha": "d3178706c44cca43ac5f4c37b60715f9aa254938",
+    "date": "2026-12-11",
     "dirs": [
       "ggml/src",
       "tools/server"
     ]
   },
   "vitejs/vite": {
-    "sha": "f6409546af8c321e4c70bd8dbe2fa5391a529981",
-    "date": "2026-12-09",
+    "sha": "a94217f563098f90c9e8f2d80dfc4750823e1bf3",
+    "date": "2026-12-11",
     "dirs": [
       "packages/vite/src/client",
       "packages/vite/src/node/optimizer",
@@ -136,8 +136,8 @@
     ]
   },
   "django/django": {
-    "sha": "772fe0ac781c31cba6827337dcaeb7f08b7473b2",
-    "date": "2026-12-08",
+    "sha": "27c5302811c4141416842c28ab675a35681187b4",
+    "date": "2026-12-10",
     "dirs": [
       "django/core/handlers",
       "django/db/models",
@@ -171,8 +171,8 @@
     ]
   },
   "sveltejs/svelte": {
-    "sha": "a096d546d72fc0cb7586a8f111724f3da8b4e6c6",
-    "date": "2026-12-08",
+    "sha": "9774d54315906cdb6a607a524b294de1b6314f94",
+    "date": "2026-12-11",
     "dirs": [
       "packages/svelte/src/compiler/phases/1-parse",
       "packages/svelte/src/compiler/phases/2-analyze",
@@ -182,16 +182,16 @@
     ]
   },
   "tailwindlabs/tailwindcss": {
-    "sha": "ca814191bda1d89d736dd67e66df3cf04832e9d1",
-    "date": "2026-12-08",
+    "sha": "4a74dde2ee972de7f58548ac6f8b626ffc19f002",
+    "date": "2026-12-09",
     "dirs": [
       "crates/oxide",
       "packages/@tailwindcss-vite"
     ]
   },
   "curl/curl": {
-    "sha": "247091fdf1c253e17d6e35fef513adab4a786ce3",
-    "date": "2026-12-08",
+    "sha": "e9a38cc47b2cc5ed0533fb1161dfd94f145b6186",
+    "date": "2026-12-10",
     "dirs": [
       "lib",
       "lib/vtls",
@@ -199,13 +199,13 @@
     ]
   },
   "bitcoin/bitcoin": {
-    "sha": "aa38c399a16365a2728a9879f65f8eb63674d3a9",
-    "date": "2026-12-08",
+    "sha": "f3136990412781b6d7e95ee34d405712fe6559a8",
+    "date": "2026-12-10",
     "dirs": []
   },
   "nodejs/node": {
-    "sha": "30718d411d52f37b9638be3ea29b9230b22f5dc4",
-    "date": "2026-12-09",
+    "sha": "4d8f7d5cc6b571e6f9614cb481e9601115a64c8c",
+    "date": "2026-12-11",
     "dirs": [
       "deps/uv",
       "deps/v8",
@@ -215,13 +215,29 @@
     ]
   },
   "vercel/next.js": {
-    "sha": "de16387083468d91ff499345ddc2db9cc2d045a0",
-    "date": "2026-12-09",
+    "sha": "c7783028bfd8f299ba0243466d969938420ec744",
+    "date": "2026-12-11",
     "dirs": [
       "packages/next/src/build",
       "packages/next/src/client/components",
       "packages/next/src/server/app-render",
       "turbopack"
+    ]
+  },
+  "babel/babel": {
+    "sha": "92fea05ad52f497056d9260cc0def5a5d6d082ea",
+    "date": "2026-12-11",
+    "dirs": [
+      "packages/babel-parser/src",
+      "packages/babel-traverse/src"
+    ]
+  },
+  "prettier/prettier": {
+    "sha": "acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4",
+    "date": "2026-12-10",
+    "dirs": [
+      "src/document/builders",
+      "src/language-js/parse"
     ]
   }
 }

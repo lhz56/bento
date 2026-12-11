@@ -208,5 +208,19 @@
   "repo": "vercel/next.js",
   "kind": "React framework for whole web apps",
   "find": "Folders become pages. Components run on the server first and send finished HTML, and the browser takes over from there. A page is a tree, and only the changed branch is replaced Someone opens /blog/hello The router server The server The app renderer The client router The build Turbopack"
+ },
+ {
+  "slug": "babel",
+  "name": "Babel",
+  "repo": "babel/babel",
+  "kind": "JavaScript compiler",
+  "find": "It reads your code into a tree, lets plugins rewrite parts of the tree, and prints the tree back out as code that older browsers understand. One walk for every plugin Babel turns () => this.x into a plain function The parser Traverse Plugins Types The generator Core"
+ },
+ {
+  "slug": "prettier",
+  "name": "Prettier",
+  "repo": "prettier/prettier",
+  "kind": "code formatter",
+  "find": "It throws away how your code was laid out, keeps only what it means, and prints it again the one way that fits your line width. Fits, or breaks You save a file with a long function call Parsers Comments The JavaScript printer Doc builders The doc printer Core"
  }
 ]

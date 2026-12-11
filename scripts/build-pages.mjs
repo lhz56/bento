@@ -28,7 +28,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(root, 'site');
 const LOCK = path.join(root, 'scripts/pages/repos.lock.json');
 const ORIGIN = 'https://takeitapart.app';
-const UPDATED = '2026-12-09'; // the day the pages' words last changed (the sitemap's lastmod)
+const UPDATED = '2026-12-11'; // the day the pages' words last changed (the sitemap's lastmod)
 const MODE = process.argv[2] || '';
 
 // ─────────────────────────────────────────────── small helpers
