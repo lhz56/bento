@@ -132,7 +132,8 @@ export function AskBar({ name, threadKey, onAsk, onQuick, onNeedAI, onOpen, init
   const [opened, setOpened] = useState(null); // an earlier answer you reopened (the latest one is always open)
   const list = useRef(null);
   const inp = useRef(null);
-  const ask = async (question, full) => {
+  /** @param {string} question @param {boolean} [full] @param {string} [intent] what a suggested question asks */
+  const ask = async (question, full, intent) => {
     question = String(question || '').trim();
     if (!question) return;
     if (full || !onQuick) return onAsk(question);
@@ -141,7 +142,7 @@ export function AskBar({ name, threadKey, onAsk, onQuick, onNeedAI, onOpen, init
     setThread((th) => [...th.slice(-7), { id, q: question, loading: true }]);
     let reply;
     try {
-      reply = await onQuick(question, history);
+      reply = await onQuick(question, history, intent);
     } catch {
       reply = {
         a: `That didn’t work. Try again, or press ${keys('⌘↵')} for a full lesson.`,
@@ -160,7 +161,7 @@ export function AskBar({ name, threadKey, onAsk, onQuick, onNeedAI, onOpen, init
   useEffect(() => {
     if (initial?.q && !askedOnce.has(initial.at)) {
       askedOnce.add(initial.at);
-      ask(initial.q, false);
+      ask(initial.q, false, initial.intent);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a question that brought you here is asked once, when it arrives
   }, [initial?.at]);
@@ -296,30 +297,49 @@ export function AskBar({ name, threadKey, onAsk, onQuick, onNeedAI, onOpen, init
                       <Md text={x.a} />
                     </div>
                     {x.found?.length > 0 && (
-                      <div className="aq-found">
+                      <div
+                        className={`aq-found${x.chain?.length ? ' aq-chain' : ''}${x.conf === 'unsure' && x.intent === 'start' ? ' aq-doors' : ''}`}
+                      >
                         {x.found
                           .filter((f) => okPath(f.p))
-                          .map((f) => (
-                            <button
-                              key={f.p}
-                              className="aq-hit"
-                              aria-label={`Open ${f.p}`}
-                              onClick={() => onOpen(f.p)}
-                            >
-                              <b title={f.p}>
-                                {f.p.split('/').length > 2
-                                  ? `…/${f.p.split('/').slice(-2).join('/')}`
-                                  : f.p}
-                              </b>
-                              {(f.line || f.note) && (
-                                <span>
-                                  {[f.line ? `${t('line')} ${f.line}` : '', f.note]
-                                    .filter(Boolean)
-                                    .join(' · ')}
+                          .map((f, i) => (
+                            <div key={f.p} className="aq-step">
+                              {x.chain?.length > 0 && (
+                                <span className="aq-n" aria-hidden="true">
+                                  {i + 1}
                                 </span>
                               )}
-                              {f.text && <code>{f.text}</code>}
-                            </button>
+                              <button
+                                className="aq-hit"
+                                aria-label={`Open ${f.p}${f.line ? ` at line ${f.line}` : ''}`}
+                                onClick={() => onOpen(f.p, f.line)}
+                              >
+                                <b title={f.p}>
+                                  {f.p.split('/').length > 2
+                                    ? `…/${f.p.split('/').slice(-2).join('/')}`
+                                    : f.p}
+                                </b>
+                                {f.why && <i className="aq-why">{f.why}</i>}
+                                {(f.line || f.note) && (
+                                  <span>
+                                    {[f.line ? `${t('line')} ${f.line}` : '', f.note]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </span>
+                                )}
+                                {f.text && <code>{f.text}</code>}
+                              </button>
+                              {f.then && okPath(f.then) && (
+                                <button
+                                  className="aq-then"
+                                  aria-label={`Open ${f.then}, where the real work is`}
+                                  onClick={() => onOpen(f.then)}
+                                >
+                                  <span aria-hidden="true">↳</span> {t('real work')}{' '}
+                                  <b>{f.then.split('/').slice(-2).join('/')}</b>
+                                </button>
+                              )}
+                            </div>
                           ))}
                       </div>
                     )}

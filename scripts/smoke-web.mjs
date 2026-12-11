@@ -130,8 +130,11 @@ for (const { label, type, device, launch = {} } of browsers) {
   });
   const FILES = {
     'package.json': '{"name":"tiny","dependencies":{"react":"18"}}',
-    'src/index.js': "import { add } from './add.js';\nimport React from 'react';\nadd(1, 2);",
+    'src/index.js':
+      "import { add } from './add.js';\nimport { start } from './app.js';\nimport { createRoot } from 'react-dom/client';\nadd(1, 2);\ncreateRoot(document.getElementById('root')).render(start());",
     'src/add.js': 'export const add = (a, b) => a + b;',
+    'src/app.js': "import { load } from './store.js';\nexport const start = () => load();",
+    'src/store.js': 'export const load = () => [];',
   };
   const asked = [];
   let limited = false; // GitHub's hourly limit reached
@@ -791,11 +794,22 @@ for (const { label, type, device, launch = {} } of browsers) {
       await page.locator('.dr-ask input').fill('what does add do?');
       await page.locator('.dr-ask input').press('Enter');
       await page.locator('.drawer').waitFor({ state: 'detached', timeout: 15000 });
-      await page.locator('.aq-turn:not(.aq-folded) .aq-hit').first().waitFor({ timeout: 15000 });
+      // (the new turn, answered: not the one before it, still open for a moment)
+      await page.waitForFunction(
+        () => {
+          const turns = document.querySelectorAll('.aq-turn:not(.aq-folded)');
+          const last = turns[turns.length - 1];
+          return (
+            !!last && /what does add do/.test(last.textContent) && !!last.querySelector('.aq-hit')
+          );
+        },
+        null,
+        { timeout: 15000 },
+      );
       await noSheet();
       const turn = await page.locator('.aq-turn:not(.aq-folded)').last().innerText();
       if (!/what does add do\?/.test(turn) || !/add\.js/.test(turn))
-        throw new Error('it found the wrong place');
+        throw new Error(`it found the wrong place: ${turn.replace(/\s+/g, ' ')}`);
       await press('.aq-dock-h .ib:last-child'); // (the conversation is cleared for the steps after this one)
     },
   );
@@ -822,6 +836,75 @@ for (const { label, type, device, launch = {} } of browsers) {
       await page.locator('.drawer-veil').waitFor({ state: 'detached' });
       await press('.aq-dock-h .ib:last-child');
       return label;
+    },
+  );
+
+  await step(
+    'with no AI, the suggested questions are answered from how the files fit together',
+    async () => {
+      const chip = (name) =>
+        page
+          .getByRole('button', { name, exact: false })
+          .first()
+          .evaluate((el) => el.click());
+      const lastTurn = () => page.locator('.aq-turn:not(.aq-folded)').last();
+      // where it starts: the file, why, and its line; pressing it opens the code there, lit
+      await chip('Where does this app start?');
+      await lastTurn().locator('.aq-hit').first().waitFor({ timeout: 15000 });
+      const start = await lastTurn().locator('.aq-hit').first().innerText();
+      if (
+        !/src\/index\.js/.test(start) ||
+        !/draws the app on the page/.test(start) ||
+        !/line 5/.test(start)
+      )
+        throw new Error(`where it starts: ${start}`);
+      if (!/createRoot/.test(start)) throw new Error('the line isn’t shown');
+      await noSheet();
+      await lastTurn()
+        .locator('.aq-hit')
+        .first()
+        .evaluate((el) => el.click());
+      // (on a phone the drawer opens straight on the code, where the path isn't shown)
+      await page
+        .locator('.drawer .dr-path', { hasText: 'src/index.js' })
+        .waitFor({ state: 'attached', timeout: 15000 });
+      await page.locator('.drawer .cm-hl-step').waitFor({ timeout: 15000 });
+      const lit = await page.locator('.drawer .cm-hl-step').innerText();
+      if (!/createRoot/.test(lit)) throw new Error(`the lit line is: ${lit}`);
+      await press('.dr-x');
+      await page.locator('.drawer-veil').waitFor({ state: 'detached' });
+      // what to read first: three files, in order, each with why
+      await chip('Which file should I read first?');
+      await page.waitForFunction(() => document.querySelectorAll('.aq-turn').length >= 2);
+      await lastTurn().locator('.aq-hit').first().waitFor({ timeout: 15000 });
+      const first = await lastTurn().locator('.aq-hit b').allInnerTexts();
+      if (first[0] !== 'src/index.js' || first.length < 2) throw new Error(`read first: ${first}`);
+      if ((await lastTurn().locator('.aq-why').count()) !== first.length)
+        throw new Error('a file has no reason');
+      // who calls on whom: numbered steps, each importing the next
+      await chip('How does data flow through it?');
+      await page.waitForFunction(() => document.querySelectorAll('.aq-turn').length >= 3);
+      await lastTurn().locator('.aq-chain .aq-hit').first().waitFor({ timeout: 15000 });
+      const chain = await lastTurn().locator('.aq-chain .aq-hit b').allInnerTexts();
+      if (chain.join(' → ') !== 'src/index.js → src/app.js → src/store.js')
+        throw new Error(`the chain: ${chain.join(' → ')}`);
+      if (!/No AI read it/.test(await lastTurn().innerText()))
+        throw new Error('it doesn’t say no AI');
+      // a typed question asking the same is answered the same way: never a search for “start”
+      await page.locator('#atlas-ask').fill('where is the entry point?');
+      await page.locator('#atlas-ask').press('Enter');
+      await page.waitForFunction(() => document.querySelectorAll('.aq-turn').length >= 4);
+      await lastTurn().locator('.aq-hit').first().waitFor({ timeout: 15000 });
+      if (!/src\/index\.js/.test(await lastTurn().locator('.aq-hit').first().innerText()))
+        throw new Error('a typed question was searched');
+      // counted: which answer, how sure; never the question or the repo
+      if (!counted.some((b) => /try:answer-start-(sure|likely|unsure)/.test(b)))
+        throw new Error('the start answer wasn’t counted');
+      if (!counted.some((b) => /try:answer-flow-/.test(b))) throw new Error('flow wasn’t counted');
+      if (counted.some((b) => /Where does|entry point|index\.js|tiny/.test(b)))
+        throw new Error('the question or a path was sent');
+      await press('.aq-dock-h .ib:last-child');
+      return chain.join(' → ');
     },
   );
 

@@ -9,6 +9,7 @@ import {
   planIssue,
 } from '../atlas/questions.js';
 import { TOUCH, keys } from '../platform.js';
+import { detectStack } from '../atlas/analyze.js';
 import { aiReady, needsMac, used, WEB } from '../web.js';
 import Atlas from '../ui/Atlas.jsx';
 import { modelLabel } from '../ui/Side.jsx';
@@ -98,16 +99,25 @@ export default function AtlasScreen({
             }
           : null
       }
-      onQuick={async (question, history = []) => {
-        // the web version with no AI yet: where the code says it, found by searching (and counted, never what was asked)
+      onQuick={async (question, history = [], intent) => {
+        // the web version with no AI yet: answered from the project's structure (where it starts, what to read first,
+        // who calls on whom, what it is) or, for anything else, by searching the code. Counted as which kind of
+        // answer it was and how sure, never what was asked.
         if (WEB && !aiReady()) {
           const reply = await answerFromCode({
             atlas,
             question,
+            intent,
             readFile: api.readFile,
             search: api.atlasSearch,
+            tools: detectStack(atlas.facts)
+              .filter((x) => !x.workshop)
+              .map((x) => x.name),
           });
-          used(reply.found.length ? 'repo-ask' : 'repo-ask-none');
+          if (reply.intent === 'search') {
+            used(reply.found.length ? 'repo-ask' : 'repo-ask-none');
+            used('answer-search');
+          } else used(`answer-${reply.intent}-${reply.conf || 'likely'}`);
           return reply;
         }
         return answerAboutProject({

@@ -381,7 +381,7 @@ function classify(filePath, lang) {
   const dirs = parts.slice(0, -1);
   if (
     /\.(test|spec|e2e|stories|story)\.[a-z]+$/.test(name) ||
-    /^test_.*\.py$|_test\.(py|go)$/.test(name) ||
+    /^test_.*\.py$|_test\.(py|go)$|^tests\.py$/.test(name) ||
     has(dirs, TEST_D) ||
     name === 'conftest.py'
   )
@@ -1644,6 +1644,16 @@ function rankEntries({ files, idx, all, read, name, declared, layersOk, partial 
     if (real <= 25 && local.length === 1) e.then = files[local[0]].p;
     else if (local.length === 1 && /\bimport\(\s*['"][^'"]*\/dist\//.test(t))
       e.then = files[local[0]].p;
+    // (the line that hands over, when nothing else marks one)
+    if (e.then && !e.line) {
+      const name = e.then
+        .split('/')
+        .pop()
+        .replace(/\.[^.]+$/, '')
+        .replace(/[^\w-]/g, '');
+      const at = name && lineOf(t, new RegExp(`(?:require|import|from)\\b[^\\n]*\\b${name}\\b`));
+      if (at) e.line = at;
+    }
   }
   const top = out[0];
   const second = out.find((e, i) => i > 0 && e.p !== top?.then);
@@ -1656,7 +1666,16 @@ function rankEntries({ files, idx, all, read, name, declared, layersOk, partial 
         : top.tier === 'C' && second && top.score < 1.3 * second.score
           ? 'unsure'
           : 'likely';
-  return { entries: out.slice(0, 6), kind, entryConf, parts: partKinds, mainPart };
+  // (and the parts named after the main one, which are its own: serde_core and serde_derive beside serde)
+  const family =
+    !mono && primary && !rootDeclares
+      ? subParts
+          .filter(
+            (x) => x !== primary && x.published && bare(x.name).startsWith(bare(primary.name)),
+          )
+          .map((x) => x.dir)
+      : [];
+  return { entries: out.slice(0, 6), kind, entryConf, parts: partKinds, mainPart, family };
 }
 
 // the languages whose imports are followed in files outside the sample, and how much of that is read: about 250 MB
@@ -2395,7 +2414,9 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
     kind: ranked.kind,
     entries: ranked.entries,
     entryConf: ranked.entryConf,
-    ...(ranked.parts.length ? { parts: ranked.parts, mainPart: ranked.mainPart } : {}),
+    ...(ranked.parts.length ? { parts: ranked.parts } : {}),
+    ...(ranked.mainPart ? { mainPart: ranked.mainPart } : {}),
+    ...(ranked.family.length ? { family: ranked.family } : {}),
     readOf: of,
     // (a big project) how many files outside the sample had their imports followed, of how many there are
     ...(followed.read ? { followed: followed.read, followedOf: followed.of } : {}),

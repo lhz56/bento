@@ -23,7 +23,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const LABELS = JSON.parse(fs.readFileSync(path.join(here, 'bench/labels.json'), 'utf8'));
 const verbose = process.argv.includes('--verbose');
 // the gate, on the tuning set (holdout is reported, never gated: it would be tuned on otherwise)
-const GATE = { top1: 0.9, confidentWrong: 0.05, forbidHits: 0, on: false };
+const GATE = { top1: 0.9, confidentWrong: 0.05, forbidHits: 0, on: true };
 
 // the questions as the project page's suggested chips ask them (an intent id, and the words on the chip)
 const ASK = {

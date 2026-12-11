@@ -1,5 +1,6 @@
 // What to learn from a project, on a phone.
 import { useState } from 'react';
+import { ASKS } from '../../../atlas/asks.js';
 import { Head, I, Group, FileRow, Chev } from './kit.jsx';
 
 // ---------------------------------------------------------------- learning from it
@@ -17,13 +18,8 @@ export function Learn({
 }) {
   const [feat, setFeat] = useState('');
   const [path, setPath] = useState(null);
-  const qs = narration?.learn?.length
-    ? narration.learn
-    : [
-        'Where does this app start?',
-        'How does data flow through it?',
-        'Which file should I read first?',
-      ];
+  /** @type {{ q: string, intent?: string }[]} */
+  const qs = narration?.learn?.length ? narration.learn.map((q) => ({ q })) : ASKS;
   const build = narration?.build;
   return (
     <section className="asec" id="sec-study">
@@ -111,8 +107,8 @@ export function Learn({
             : 'Each one opens a lesson built on the real files.'
         }
       >
-        {qs.map((question, i) => (
-          <button key={i} className="ph-cell" onClick={() => onAsk(question)}>
+        {qs.map(({ q: question, intent }, i) => (
+          <button key={i} className="ph-cell" onClick={() => onAsk(question, undefined, intent)}>
             <span className="ph-ic round sm" style={{ '--c': 'var(--violet)' }}>
               <I n="spark" s={14} w={2.2} />
             </span>

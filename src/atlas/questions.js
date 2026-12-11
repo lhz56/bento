@@ -10,6 +10,7 @@ import {
   projectParts,
   searchWords,
 } from './analyze.js';
+import { firstAnswer, flowAnswer, intentOf, overviewAnswer, startAnswer } from './structure.js';
 
 /**
  * @typedef {(model: string, prompt: string) => Promise<string>} Quick
@@ -135,9 +136,10 @@ export async function answerAboutProject({
 
 // folders of tests under other names (test-d, test_utils), which a search for where something lives should pass over
 const TEST_FOLDER = /(^|\/)(test|tests|spec|e2e)[-_][\w-]+\//i;
-// words that ask, and name nothing in the code
+// words that ask, and name nothing in the code (nor do start, read and first: those questions are answered from
+// the project's structure, never by searching for the word)
 const ASKING = new Set(
-  'where what which who when why how does did are was were the this that these those and for with from into about file files code function defined used use find show can you tell there here has have its it is'.split(
+  'where what which who when why how does did are was were the this that these those and for with from into about file files code function defined used use find show can you tell there here has have its it is start starts started starting read reading first begin begins'.split(
     ' ',
   ),
 );
@@ -174,37 +176,71 @@ export function lineFor(text, words) {
   return { line: best + 1, text: shown.length > 140 ? `${shown.slice(0, 139)}…` : shown };
 }
 
+// the project's own description of where it starts, for facts read before Bento ranked entries (a featured
+// project's ready-made facts): the files it marked as entry points, never said for sure
+/** @param {any} facts */
+const withEntries = (facts) =>
+  facts.entries
+    ? facts
+    : {
+        ...facts,
+        entries: facts.files
+          .filter((f) => f.entry && f.lang && f.sub !== 'tests' && f.sub !== 'docs')
+          .sort((a, b) => (b.used || 0) - (a.used || 0))
+          .slice(0, 3)
+          .map((f) => ({ p: f.p, score: 10, tier: 'D', why: 'named like a start' })),
+        entryConf: 'unsure',
+      };
+
 /**
- * A question about the project answered with no AI: where the code says it. An overview question gets the main
- * parts and the file to start from in each; any other gets the files that mention its words, each with the line.
- * @param {{ atlas: Atlas, question: string,
+ * A question about the project answered with no AI. Where it starts, what to read first, who calls on whom and what
+ * it is are answered from its structure (structure.js); any other question gets the files that mention its words,
+ * each with the line.
+ * @param {{ atlas: Atlas, question: string, intent?: import('./structure.js').Intent,
  *   readFile: (root: string, path: string) => Promise<string>,
- *   search?: (root: string, words: string[], files: string[]) => Promise<SearchHit[]> }} args
- * @returns {Promise<{ a: string, files: string[], plain: true,
- *   found: { p: string, line?: number, text?: string, note?: string }[] }>}
+ *   search?: (root: string, words: string[], files: string[]) => Promise<SearchHit[]>, tools?: string[] }} args
+ * @returns {Promise<{ a: string, files: string[], plain: true, intent: string, conf?: string, chain?: string[],
+ *   found: { p: string, line?: number, text?: string, note?: string, why?: string, then?: string, step?: number }[] }>}
  */
-export async function answerFromCode({ atlas, question, readFile, search }) {
+export async function answerFromCode({ atlas, question, intent, readFile, search, tools = [] }) {
   const usedBy = new Map(atlas.facts.files.map((f) => [f.p, /** @type {any} */ (f).used || 0]));
   const uses = (p) => {
     const n = usedBy.get(p) || 0;
     return n > 1 ? `${n} files use it` : '';
   };
-  if (isOverviewQuestion(question)) {
-    const parts = projectParts(atlas.facts, 8)
-      .filter((part) => !TEST_FOLDER.test(`${part.area}/`))
-      .slice(0, 5);
-    if (parts.length)
-      return {
-        plain: true,
-        a: `**${atlas.name}** has ${parts.length === 1 ? 'one main part' : `${parts.length} main parts`}. For each, this is the file the rest of it leans on most, so it’s a good place to start reading.`,
-        files: [],
-        found: parts.map((part) => ({
-          p: part.top.p,
-          note: [`${part.area} · ${part.files} files`, uses(part.top.p)]
-            .filter(Boolean)
-            .join(' · '),
-        })),
-      };
+  const asking = intentOf(question, intent);
+  if (asking !== 'search') {
+    const facts = withEntries(/** @type {any} */ (atlas.facts));
+    const reply =
+      asking === 'start'
+        ? startAnswer(facts)
+        : asking === 'first'
+          ? firstAnswer(facts)
+          : asking === 'flow'
+            ? flowAnswer(facts)
+            : overviewAnswer(facts, /** @type {any} */ (atlas).meta, tools);
+    // each file's line, as the code says it
+    const found = await Promise.all(
+      reply.found.map(async (f) => {
+        if (!f.line) return f;
+        try {
+          const lines = String(await readFile(atlas.src.root, f.p)).split('\n');
+          const text = lines[f.line - 1]?.trim();
+          return text ? { ...f, text: text.length > 140 ? `${text.slice(0, 139)}…` : text } : f;
+        } catch {
+          return f;
+        }
+      }),
+    );
+    return {
+      plain: true,
+      intent: asking,
+      conf: reply.conf,
+      a: reply.a,
+      files: [],
+      found,
+      ...('chain' in reply ? { chain: reply.chain } : {}),
+    };
   }
   // (a tutor's search skips everyday words like "add" and "list"; here they may be the very name being asked about)
   const named = searchWords(question);
@@ -240,6 +276,7 @@ export async function answerFromCode({ atlas, question, readFile, search }) {
   const list = said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0];
   return {
     plain: true,
+    intent: 'search',
     a: found.length
       ? `The code mentions ${list} here.`
       : words.length

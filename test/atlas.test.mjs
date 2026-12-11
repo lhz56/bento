@@ -1208,4 +1208,84 @@ fs.rmSync(root, { recursive: true, force: true });
     prefer,
   );
 }
+// ------------------------------------------------------------------ questions its structure answers, with no AI
+{
+  const { analyzeFiles } = require('../electron/atlas-core.cjs');
+  const { intentOf } = await import('../src/atlas/structure.js');
+  const { answerFromCode } = await import('../src/atlas/questions.js');
+  const asks = {
+    'Where does this app start?': 'start',
+    'what is the entry point': 'start',
+    'Which file should I read first?': 'first',
+    'where should I start reading?': 'first',
+    'How does data flow through it?': 'flow',
+    'how do the parts fit together': 'flow',
+    'what is this project?': 'overview',
+    'how does it work?': 'overview',
+    'where is add?': 'search',
+    'what does add do?': 'search',
+  };
+  const wrong = Object.entries(asks).filter(([q, want]) => intentOf(q) !== want);
+  check(
+    'each question goes to the answer it asks for',
+    !wrong.length,
+    wrong.map(([q]) => `${q} → ${intentOf(q)}`),
+  );
+  check(
+    'a suggested question’s intent wins over its words',
+    intentOf('anything', 'flow') === 'flow',
+  );
+  const files = {
+    'package.json': JSON.stringify({ name: 'shop', bin: { shop: 'bin/shop.js' } }),
+    'bin/shop.js': "require('../lib/cli.js')();\n",
+    'lib/cli.js': "const cart = require('./cart');\nmodule.exports = () => cart.total([]);\n",
+    'lib/cart.js': "const price = require('./price');\nexports.total = (xs) => xs.map(price.of);\n",
+    'lib/price.js': 'exports.of = (x) => x.n * 2;\n',
+    'lib/utils.js': 'exports.id = (x) => x;\n',
+  };
+  const facts = analyzeFiles({
+    all: Object.keys(files),
+    read: (p) => files[p] ?? null,
+    root: 'gh:me/shop',
+    name: 'me/shop',
+  });
+  const atlas = { key: 'me/shop', name: 'me/shop', src: { root: 'gh:me/shop' }, facts };
+  const searched = [];
+  const ask = (question, intent) =>
+    answerFromCode({
+      atlas,
+      question,
+      intent,
+      readFile: async (_r, p) => files[p] ?? '',
+      search: async (_r, words) => (searched.push(...words), []),
+    });
+  const start = await ask('Where does this app start?', 'start');
+  check(
+    'where it starts: the file, why, its line, and where the real work is — never a search',
+    start.intent === 'start' &&
+      start.found[0]?.p === 'bin/shop.js' &&
+      start.found[0].why === 'bin in package.json' &&
+      start.found[0].then === 'lib/cli.js' &&
+      start.found[0].line === 1 &&
+      /require/.test(start.found[0].text || '') &&
+      !searched.length,
+    start,
+  );
+  const first = await ask('Which file should I read first?', 'first');
+  check(
+    'what to read first: where its work starts, then the files it leans on, each with why',
+    first.found[0]?.p === 'lib/cli.js' &&
+      first.found.length >= 2 &&
+      first.found.every((f) => f.why),
+    first.found,
+  );
+  const flow = await ask('How does data flow through it?', 'flow');
+  check(
+    'who calls on whom: a chain of imports from where it starts',
+    flow.chain?.join(' → ') === 'bin/shop.js → lib/cli.js → lib/cart.js → lib/price.js',
+    flow,
+  );
+  await ask('where should I start reading?');
+  check('the words start, read and first are never searched for', !searched.length, searched);
+}
 process.exit(fail ? 1 : 0);

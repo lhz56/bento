@@ -1,5 +1,5 @@
 // A file opened from the Atlas: its code, what it does, and the ripple (what uses it, and what that touches).
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { displayName, LAYER, langColor } from '../../atlas/analyze.js';
 import { walkFile } from '../../atlas/walk.js';
 import { used } from '../../web.js';
@@ -178,6 +178,7 @@ export function Drawer({
   onOthers,
   tour,
   p,
+  line,
   facts,
   pathIdx,
   role,
@@ -209,8 +210,22 @@ export function Drawer({
       ? 'about'
       : 'code';
   };
-  const [tab, setTab] = useState(first);
-  useEffect(() => setTab(first()), [p]); // eslint-disable-line react-hooks/exhaustive-deps -- a newly opened file starts on its first tab
+  // (opened at a line an answer named: on a phone, straight to the code)
+  const [tab, setTab] = useState(() => (line ? 'code' : first()));
+  useEffect(() => setTab(line ? 'code' : first()), [p, line]); // eslint-disable-line react-hooks/exhaustive-deps -- a newly opened file starts on its first tab
+  // the line an answer pointed at: scrolled to the middle and lit, once the code is in (the editor loads late)
+  const editor = useRef(/** @type {any} */ (null));
+  const lineMarks = useMemo(() => (line ? { step: line } : undefined), [line]);
+  useEffect(() => {
+    if (!line || text == null) return undefined;
+    let tries = 0;
+    const id = setInterval(() => {
+      const view = editor.current?.view?.();
+      if (view || ++tries > 40) clearInterval(id);
+      if (view) editor.current.scrollToLine(line);
+    }, 50);
+    return () => clearInterval(id);
+  }, [line, text, tab]);
   // a file outside the analysed sample: what we know from its name and its text
   const file = facts.files[pathIdx.get(p)] || {
     p,
@@ -438,9 +453,11 @@ export function Drawer({
               </div>
             ) : (
               <Editor
+                ref={editor}
                 value={text.length > 60000 ? text.slice(0, 60000) + '\n// …' : text}
                 lang={edLang(file.lang)}
                 readOnly
+                marks={lineMarks}
                 lens="code"
                 notes={walking ? walkNotes : undefined}
                 onNoteHover={(r) => r && setNoteAt(r[0])}

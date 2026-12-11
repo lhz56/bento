@@ -98,13 +98,15 @@ export default function Atlas({
   const [drawer, setDrawer] = useState(null);
   // The web version with no AI connected: a question about this project (a suggested one, or asked about a file) is
   // answered by searching the code, in the ask box, instead of a sheet asking for an AI first. The answer offers one.
-  const [found, setFound] = useState(/** @type {{ q: string, at: number } | null} */ (null));
-  /** @param {string} q @param {string} [focus] */
-  const ask = (q, focus) => {
+  const [found, setFound] = useState(
+    /** @type {{ q: string, at: number, intent?: string } | null} */ (null),
+  );
+  /** @param {string} q @param {string} [focus] @param {string} [intent] what a suggested question asks */
+  const ask = (q, focus, intent) => {
     if (!onNeedAI || aiReady()) return onAsk(q, focus);
     used('repo-ask-find');
     setDrawer(null);
-    setFound({ q, at: Date.now() });
+    setFound({ q, at: Date.now(), intent });
   };
   const [tourAt, setTourAt] = useState(null);
   const [section, setSection] = useState('overview');
@@ -137,12 +139,17 @@ export default function Atlas({
     narration?.roles?.[p] ||
     (facts && pathIdx.has(p) ? guessRole(facts.files[pathIdx.get(p)]) : '');
   // any file in the project can open, even ones the big-project sampling didn't analyse (answers can point at them)
-  const openFile = (p) => {
+  // (at a line, when an answer names one: the drawer opens there with it lit)
+  const [drawerLine, setDrawerLine] = useState(/** @type {number | null} */ (null));
+  /** @param {string} p @param {number} [line] */
+  const openFile = (p, line) => {
     if (
       pathIdx.has(p) ||
       (atlas.src?.root && typeof p === 'string' && /^[\w@.\-+/ ]+$/.test(p) && !p.includes('..'))
-    )
+    ) {
       setDrawer(p);
+      setDrawerLine(typeof line === 'number' && line > 0 ? line : null);
+    }
   };
   // (counted on the web: the 1st and 3rd different file opened in a project, never which)
   useEffect(() => {
@@ -150,7 +157,7 @@ export default function Atlas({
   }, [drawer, atlas.key]);
   useEffect(() => {
     if (initialFile && facts && pathIdx.has(initialFile)) {
-      setDrawer(initialFile);
+      openFile(initialFile);
       onInitialFileShown?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- opens the asked-for file once, when it and the project's facts are in; pathIdx comes from facts
@@ -327,12 +334,13 @@ export default function Atlas({
                   return;
                 }
                 setTourAt(i);
-                setDrawer(st[i].p);
+                openFile(st[i].p);
               },
             }
           : null
       }
       p={drawer}
+      line={drawerLine}
       facts={facts}
       pathIdx={pathIdx}
       role={role}
@@ -566,7 +574,7 @@ export default function Atlas({
           onTour={(i) => {
             const st = (narration?.tour || []).filter((t) => pathIdx.has(t.p));
             setTourAt(i);
-            setDrawer(st[i].p);
+            openFile(st[i].p);
           }}
           slots={{
             grow: atlas.src?.kind === 'github' ? <Grow full={atlas.src.full || meta.full} /> : null,
@@ -741,7 +749,7 @@ export default function Atlas({
             onTour={(i) => {
               const st = (narration?.tour || []).filter((t) => pathIdx.has(t.p));
               setTourAt(i);
-              setDrawer(st[i].p);
+              openFile(st[i].p);
             }}
           />
           {atlas.src?.kind === 'github' && (
