@@ -28,7 +28,7 @@ Those tools write documentation or draw diagrams of a codebase for developers wh
 
 ## Explainers on the site
 
-- How popular open-source projects work (React, Next.js, Svelte, Vue, Express, Flask, Django, FastAPI, Node.js, Redis, SQLite, Git, Vite, esbuild, Tailwind CSS, Redux, Requests, curl, ripgrep, Ollama, llama.cpp, Bitcoin Core, PostgreSQL, webpack, Babel, Prettier, nanoGPT, micrograd), each with its parts, one request followed through the real files, and the clever idea inside: https://takeitapart.app/how/
+- How popular open-source projects work (React, Next.js, Svelte, Vue, Express, Flask, Django, FastAPI, Node.js, Redis, SQLite, Git, Vite, esbuild, Tailwind CSS, Redux, Requests, curl, ripgrep, Ollama, llama.cpp, Bitcoin Core, PostgreSQL, TypeScript, webpack, Babel, Prettier, nanoGPT, micrograd), each with its parts, one request followed through the real files, and the clever idea inside: https://takeitapart.app/how/
 - Algorithms explained from the slow way to the fast way, with code that runs in the browser: interview classics (Two Sum, binary search, LRU cache) and real-world ones (Bloom filters, consistent hashing, Raft, HyperLogLog): https://takeitapart.app/algorithms/
 - System design learned by breaking designs on purpose (payments, power grid control, ChatGPT): https://takeitapart.app/system-design/
 

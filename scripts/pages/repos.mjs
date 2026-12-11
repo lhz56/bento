@@ -3230,4 +3230,98 @@ export const REPOS = [
       'Why is almost everything in webpack a plugin?',
     ],
   },
+  {
+    repo: 'microsoft/TypeScript',
+    slug: 'typescript',
+    name: 'TypeScript',
+    kind: 'type checker and compiler, now written in Go',
+    one: 'It reads your .ts files, works out the type of every value, tells you where they don’t fit, and writes plain JavaScript with the types taken out.',
+    like: 'A building inspector with the plans for every room, who checks each beam against them and lists the ones that don’t fit before anyone moves in.',
+    parts: [
+      {
+        icon: '🔤',
+        name: 'The scanner',
+        does: 'Splits your code into tokens: names, symbols, strings and numbers.',
+        path: 'tsc/internal/scanner/scanner.go',
+      },
+      {
+        icon: '🌳',
+        name: 'The parser',
+        does: 'Builds a tree from the tokens.',
+        path: 'tsc/internal/parser/parser.go',
+      },
+      {
+        icon: '🔗',
+        name: 'The binder',
+        does: 'Records every name a file declares, and which scope it belongs to.',
+        path: 'tsc/internal/binder/binder.go',
+      },
+      {
+        icon: '🧠',
+        name: 'The checker',
+        does: 'Works out every type and checks they fit. At about 1.5 MB it is by far the biggest file in the compiler.',
+        path: 'tsc/internal/checker/checker.go',
+      },
+      {
+        icon: '🗂️',
+        name: 'The program',
+        does: 'Finds every file your project uses, parses them, and shares out the checking.',
+        path: 'tsc/internal/compiler/program.go',
+      },
+      {
+        icon: '🖨️',
+        name: 'The emitter',
+        does: 'Takes the types out and prints JavaScript.',
+        path: 'tsc/internal/compiler/emitter.go',
+      },
+    ],
+    journey: {
+      title: 'You run tsc on a project',
+      steps: [
+        {
+          t: 'tsc finds tsconfig.json and reads which files and options it names.',
+          path: 'tsc/internal/execute/tsc.go',
+        },
+        {
+          t: 'Files are parsed many at a time, and every import found adds another file to parse.',
+          path: 'tsc/internal/compiler/filesparser.go',
+        },
+        {
+          t: 'The binder records what each file declares.',
+          path: 'tsc/internal/binder/binder.go',
+        },
+        {
+          t: 'The files are shared out between four checkers by default, and files that import each other go to the same one.',
+          path: 'tsc/internal/compiler/checkerpool.go',
+        },
+        {
+          t: 'Each checker works out the types in its files and reports where they don’t fit.',
+          path: 'tsc/internal/checker/checker.go',
+        },
+        {
+          t: 'Each file is printed as JavaScript with its types erased. This happens even when there are type errors, unless you set noEmitOnError.',
+          path: 'tsc/internal/compiler/emitter.go',
+        },
+      ],
+    },
+    clever: {
+      title: 'Four checkers, and who works with whom',
+      md: 'The Go compiler checks types on several threads at once: four checkers by default, each with its own memory of the types it has worked out. That raises a question: which files go to which checker? Files that import each other need the same types, so splitting them up makes two checkers work the same types out twice. But putting everything on one checker leaves the others idle. The compiler treats it as a graph problem: files are points, imports are lines between them, and it uses a published method called FENNEL to cut the graph into balanced pieces that keep friends together. The comment above it lists the settings they tried on VS Code, MUI and XState, and why they kept the ones they did.',
+      path: 'tsc/internal/compiler/checkerpool.go',
+    },
+    terms: [
+      { term: 'type', plain: 'What kind of value something is: a number, a string, a User.' },
+      {
+        term: 'type checker',
+        plain: 'The part that works out every type and finds the ones that don’t fit.',
+      },
+      { term: 'binder', plain: 'The step that records which names are declared where.' },
+      { term: 'emit', plain: 'Writing the JavaScript output.' },
+    ],
+    ask: [
+      'Why was the TypeScript compiler rewritten in Go?',
+      'How does the checker know a value is a string?',
+      'Why does tsc still write JavaScript when there are type errors?',
+    ],
+  },
 ];

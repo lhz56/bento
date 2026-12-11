@@ -253,5 +253,10 @@
     "sha": "699f67620d779d22beae0d62956e2e7083a19985",
     "date": "2026-12-11",
     "dirs": []
+  },
+  "microsoft/TypeScript": {
+    "sha": "146917f31206688ff52423ab1a236d5d238c8a9c",
+    "date": "2026-12-10",
+    "dirs": []
   }
 }

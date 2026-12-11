@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>How TypeScript works: its parts, in plain words · Bento</title>
+    <meta name="description" content="It reads your .ts files, works out the type of every value, tells you where they don’t fit, and writes plain JavaScript with the types taken out. The…" />
+    <meta property="og:title" content="How TypeScript works: its parts, in plain words · Bento" />
+    <meta property="og:description" content="It reads your .ts files, works out the type of every value, tells you where they don’t fit, and writes plain JavaScript with the types taken out. The…" />
+    <meta property="og:image" content="https://takeitapart.app/media/social.png" />
+    <meta property="og:url" content="https://takeitapart.app/how/typescript/" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Bento" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://takeitapart.app/how/typescript/" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/img/icon-96.png" type="image/png" sizes="96x96" />
+    <link rel="icon" href="/img/logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/pages.css" />
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "headline": "How TypeScript works",
+      "description": "It reads your .ts files, works out the type of every value, tells you where they don’t fit, and writes plain JavaScript with the types taken out.",
+      "about": {
+        "@type": "SoftwareSourceCode",
+        "name": "TypeScript",
+        "codeRepository": "https://github.com/microsoft/TypeScript"
+      },
+      "inLanguage": "en",
+      "isAccessibleForFree": true,
+      "dateModified": "2026-12-10",
+      "author": {
+        "@type": "Person",
+        "name": "Lin Zaw"
+      },
+      "isPartOf": {
+        "@id": "https://takeitapart.app/#site"
+      },
+      "url": "https://takeitapart.app/how/typescript/",
+      "breadcrumb": {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Bento",
+            "item": "https://takeitapart.app/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "How it works",
+            "item": "https://takeitapart.app/how/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "TypeScript",
+            "item": "https://takeitapart.app/how/typescript/"
+          }
+        ]
+      }
+    }
+  ]
+}
+    </script>
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href="/" aria-label="Bento, home"
+        ><img src="/img/logo.svg" alt="" width="22" height="22" />Bento</a
+      >
+      <nav class="links" aria-label="Sections">
+        <a href="/how/">How it works</a>
+        <a href="/algorithms/">Algorithms</a>
+        <a href="/system-design/">System design</a>
+        <a href="/#open">Open source</a>
+      </nav>
+      <div class="nav-end">
+        <a class="stars" href="https://github.com/lhz56/bento" aria-label="Bento on GitHub"
+          ><img src="/img/github.svg" alt="" width="16" height="16" /><span data-stars></span
+        ></a>
+        <a class="btn sm" href="/try/?from=page">Try it</a>
+      </div>
+    </header>
+
+    <main id="top" class="page pg">
+      <nav class="pg-crumbs" aria-label="You are here">
+        <a href="/">Bento</a><i aria-hidden="true">/</i><a href="/how/">How it works</a><i aria-hidden="true">/</i><span>TypeScript</span>
+      </nav>
+      <section class="pg-head">
+        <p class="eyebrow">How it works · type checker and compiler, now written in Go</p>
+        <h1 class="pg-h1">How TypeScript works</h1>
+        <p class="sub">It reads your .ts files, works out the type of every value, tells you where they don’t fit, and writes plain JavaScript with the types taken out.</p>
+      </section>
+
+      <section class="pg-sec pg-top">
+        
+        <p class="pg-like"><b>Think of it like this.</b> A building inspector with the plans for every room, who checks each beam against them and lists the ones that don’t fit before anyone moves in.</p>
+        
+        <ol class="pg-flow" aria-label="The parts of TypeScript, in the order things flow">
+          <li>
+            <i aria-hidden="true">🔤</i>
+            <b>The scanner</b>
+            <span>Splits your code into tokens: names, symbols, strings and numbers.</span>
+            <a class="pg-file" href="https://github.com/microsoft/TypeScript/blob/146917f31206688ff52423ab1a236d5d238c8a9c/tsc/internal/scanner/scanner.go">tsc/internal/scanner/scanner.go</a>
+          </li>
+          <li>
+            <i aria-hidden="true">🌳</i>
+            <b>The parser</b>
+            <span>Builds a tree from the tokens.</span>
+            <a class="pg-file" href="https://github.com/microsoft/TypeScript/blob/146917f31206688ff52423ab1a236d5d238c8a9c/tsc/internal/parser/parser.go">tsc/internal/parser/parser.go</a>
+          </li>
+          <li>
+            <i aria-hidden="true">🔗</i>
+            <b>The binder</b>
+            <span>Records every name a file declares, and which scope it belongs to.</span>
+            <a class="pg-file" href="https://github.com/microsoft/TypeScript/blob/146917f31206688ff52423ab1a236d5d238c8a9c/tsc/internal/binder/binder.go">tsc/internal/binder/binder.go</a>
+          </li>
+          <li>
+            <i aria-hidden="true">🧠</i>
+            <b>The checker</b>
+            <span>Works out every type and checks they fit. At about 1.5 MB it is by far the biggest file in the compiler.</span>
+            <a class="pg-file" href="https://github.com/microsoft/TypeScript/blob/146917f31206688ff52423ab1a236d5d238c8a9c/tsc/internal/checker/checker.go">tsc/internal/checker/checker.go</a>
+          </li>
+          <li>
+            <i aria-hidden="true">🗂️</i>
+            <b>The program</b>
+            <span>Finds every file your project uses, parses them, and shares out the checking.</span>
+            <a class="pg-file" href="https://github.com/microsoft/TypeScript/blob/146917f31206688ff52423ab1a236d5d238c8a9c/tsc/internal/compiler/program.go">tsc/internal/compiler/program.go</a>
+          </li>
+          <li>
+            <i aria-hidden="true">🖨️</i>
+            <b>The emitter</b>
+            <span>Takes the types out and prints JavaScript.</span>
+            <a class="pg-file" href="https://github.com/microsoft/TypeScript/blob/146917f31206688ff52423ab1a236d5d238c8a9c/tsc/internal/compiler/emitter.go">tsc/internal/compiler/emitter.go</a>
+          </li>
+        </ol>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>Follow one thing through: You run tsc on a project</h2>
+        <ol class="pg-steps">
+          <li><span>tsc finds tsconfig.json and reads which files and options it names.</span><a class="pg-file" href="https://github.com/microsoft/TypeScript/blob/146917f31206688ff52423ab1a236d5d238c8a9c/tsc/internal/execute/tsc.go">tsc/internal/execute/tsc.go</a></li>
+          <li><span>Files are parsed many at a time, and every import found adds another file to parse.</span><a class="pg-file" href="https://github.com/microsoft/TypeScript/blob/146917f31206688ff52423ab1a236d5d238c8a9c/tsc/internal/compiler/filesparser.go">tsc/internal/compiler/filesparser.go</a></li>
+          <li><span>The binder records what each file declares.</span><a class="pg-file" href="https://github.com/microsoft/TypeScript/blob/146917f31206688ff52423ab1a236d5d238c8a9c/tsc/internal/binder/binder.go">tsc/internal/binder/binder.go</a></li>
+          <li><span>The files are shared out between four checkers by default, and files that import each other go to the same one.</span><a class="pg-file" href="https://github.com/microsoft/TypeScript/blob/146917f31206688ff52423ab1a236d5d238c8a9c/tsc/internal/compiler/checkerpool.go">tsc/internal/compiler/checkerpool.go</a></li>
+          <li><span>Each checker works out the types in its files and reports where they don’t fit.</span><a class="pg-file" href="https://github.com/microsoft/TypeScript/blob/146917f31206688ff52423ab1a236d5d238c8a9c/tsc/internal/checker/checker.go">tsc/internal/checker/checker.go</a></li>
+          <li><span>Each file is printed as JavaScript with its types erased. This happens even when there are type errors, unless you set noEmitOnError.</span><a class="pg-file" href="https://github.com/microsoft/TypeScript/blob/146917f31206688ff52423ab1a236d5d238c8a9c/tsc/internal/compiler/emitter.go">tsc/internal/compiler/emitter.go</a></li>
+        </ol>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>The clever bit: Four checkers, and who works with whom</h2>
+        <p class="pg-clever">The Go compiler checks types on several threads at once: four checkers by default, each with its own memory of the types it has worked out. That raises a question: which files go to which checker? Files that import each other need the same types, so splitting them up makes two checkers work the same types out twice. But putting everything on one checker leaves the others idle. The compiler treats it as a graph problem: files are points, imports are lines between them, and it uses a published method called FENNEL to cut the graph into balanced pieces that keep friends together. The comment above it lists the settings they tried on VS Code, MUI and XState, and why they kept the ones they did.</p>
+        <p><a class="pg-file" href="https://github.com/microsoft/TypeScript/blob/146917f31206688ff52423ab1a236d5d238c8a9c/tsc/internal/compiler/checkerpool.go">tsc/internal/compiler/checkerpool.go</a></p>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>Words you’ll meet</h2>
+        <dl class="pg-terms">
+          <div><dt>type</dt><dd>What kind of value something is: a number, a string, a User.</dd></div>
+          <div><dt>type checker</dt><dd>The part that works out every type and finds the ones that don’t fit.</dd></div>
+          <div><dt>binder</dt><dd>The step that records which names are declared where.</dd></div>
+          <div><dt>emit</dt><dd>Writing the JavaScript output.</dd></div>
+        </dl>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>Good questions to ask next</h2>
+        <ul class="pg-asks"><li>Why was the TypeScript compiler rewritten in Go?</li><li>How does the checker know a value is a string?</li><li>Why does tsc still write JavaScript when there are type errors?</li></ul>
+        <p>Open TypeScript in Bento and ask them there. It reads the project in your browser, draws its parts as a map you can press, and opens the real code behind each one.</p>
+      </section>
+
+      <section class="last pg-last">
+        <h2>Take TypeScript apart yourself.</h2>
+        <div class="ctas">
+          <a class="btn" href="/try/?repo=microsoft/TypeScript&from=page">Open microsoft/TypeScript in your browser</a>
+          <a
+            class="btn ghost"
+            href="https://github.com/lhz56/bento-releases/releases/latest/download/Bento-arm64.dmg"
+            data-dl
+            >Download for Mac</a
+          >
+        </div>
+        <p class="fine">Free and open source. Opens in your browser, no account.</p>
+      </section>
+
+      <section class="pg-sec ">
+        <h2>More projects, taken apart</h2>
+        <div class="pg-cards"><a class="pg-card" href="/how/react/"><b>How React works</b><span>You describe what the screen should look like. React works out the smallest set of changes to make it so.</span></a><a class="pg-card" href="/how/express/"><b>How Express works</b><span>A request comes in and passes through a list of functions, in order, until one of them answers.</span></a><a class="pg-card" href="/how/flask/"><b>How Flask works</b><span>You write a function for each address. Flask finds the right one for a request, calls it, and turns what it…</span></a><a class="pg-card" href="/how/redis/"><b>How Redis works</b><span>One big dictionary held in memory, answered by a single loop that takes one command at a time.</span></a><a class="pg-card" href="/how/nanogpt/"><b>How nanoGPT works</b><span>Text becomes numbers, a model learns to guess the next number, and guessing again and again writes new text.</span></a><a class="pg-card" href="/how/micrograd/"><b>How micrograd works</b><span>Every number remembers how it was made, so the answer can be traced back to say how much each input mattered.</span></a><a class="pg-card" href="/how/sqlite/"><b>How SQLite works</b><span>Your SQL is compiled into a small program, and a tiny virtual machine runs it against one file on disk.</span></a><a class="pg-card" href="/how/fastapi/"><b>How FastAPI works</b><span>You write a function with type hints. FastAPI reads the hints to check the request, convert the values and…</span></a><a class="pg-card" href="/how/vue/"><b>How Vue works</b><span>Vue notices which data each part of the screen reads, so when that data changes it knows exactly what to…</span></a><a class="pg-card" href="/how/requests/"><b>How Requests works</b><span>One friendly line, requests.get(url), on top of the fiddly work of opening connections and speaking HTTP.</span></a><a class="pg-card" href="/how/redux/"><b>How Redux works</b><span>All of an app’s state lives in one place, and the only way to change it is to describe what happened.</span></a><a class="pg-card" href="/how/git/"><b>How Git works</b><span>Every version of every file is stored under a name made from its own contents, and a commit is a small note…</span></a><a class="pg-card" href="/how/preact/"><b>How Preact works</b><span>The same idea as React, in a few kilobytes: you describe the screen, and Preact changes only what is…</span></a><a class="pg-card" href="/how/zustand/"><b>How Zustand works</b><span>A store is a value, a way to change it, and a list of who wants to know. The whole core is about a hundred…</span></a><a class="pg-card" href="/how/axios/"><b>How Axios works</b><span>One way to make web requests that works the same in a browser and in Node, with hooks before and after every…</span></a><a class="pg-card" href="/how/htmx/"><b>How htmx works</b><span>Any element can ask the server for a piece of HTML and put it into the page. You write attributes, not…</span></a><a class="pg-card" href="/how/leveldb/"><b>How LevelDB works</b><span>A store for keys and values that makes writing fast by never changing a file: it only adds, and tidies up…</span></a><a class="pg-card" href="/how/raft/"><b>How etcd’s Raft works</b><span>Several servers keep the same list of changes in the same order, even when some of them crash. This is the…</span></a><a class="pg-card" href="/how/ollama/"><b>How Ollama works</b><span>One program that downloads a model, starts it when you ask something, and frees the memory when you stop.</span></a><a class="pg-card" href="/how/llama-cpp/"><b>How llama.cpp works</b><span>It loads a model file, turns your text into numbers, and predicts the next piece of text, again and again.</span></a><a class="pg-card" href="/how/vite/"><b>How Vite works</b><span>While you develop, it doesn’t bundle your app. The browser asks for each file, and Vite prepares only that…</span></a><a class="pg-card" href="/how/django/"><b>How Django works</b><span>A request comes in, its address picks one of your Python functions, and that function usually reads the…</span></a><a class="pg-card" href="/how/ripgrep/"><b>How ripgrep works</b><span>It searches every file in a folder for a pattern, skips what Git ignores, and uses all your processor’s…</span></a><a class="pg-card" href="/how/esbuild/"><b>How esbuild works</b><span>It reads your starting file, follows every import, and writes everything out again as a few small files,…</span></a><a class="pg-card" href="/how/svelte/"><b>How Svelte works</b><span>You write components. A compiler turns each one into plain JavaScript that builds the page and then updates…</span></a><a class="pg-card" href="/how/tailwindcss/"><b>How Tailwind CSS works</b><span>You write small class names in your markup. Tailwind scans your files for them and generates only the CSS…</span></a><a class="pg-card" href="/how/curl/"><b>How curl works</b><span>Give it a URL. It finds the server, opens a connection, speaks the right protocol, and hands you what comes…</span></a><a class="pg-card" href="/how/bitcoin/"><b>How Bitcoin Core works</b><span>A program that keeps its own full copy of the ledger, checks every transaction and block itself, and passes…</span></a><a class="pg-card" href="/how/nodejs/"><b>How Node.js works</b><span>It runs JavaScript outside a browser. One thread runs your code, and slow work like files and the network…</span></a><a class="pg-card" href="/how/nextjs/"><b>How Next.js works</b><span>Folders become pages. Components run on the server first and send finished HTML, and the browser takes over…</span></a><a class="pg-card" href="/how/babel/"><b>How Babel works</b><span>It reads your code into a tree, lets plugins rewrite parts of the tree, and prints the tree back out as code…</span></a><a class="pg-card" href="/how/prettier/"><b>How Prettier works</b><span>It throws away how your code was laid out, keeps only what it means, and prints it again the one way that…</span></a><a class="pg-card" href="/how/postgresql/"><b>How PostgreSQL works</b><span>Your SQL is read, checked, turned into a plan, and run against tables kept in fixed-size pages on disk. An…</span></a><a class="pg-card" href="/how/webpack/"><b>How webpack works</b><span>It starts at one file, follows every import to every other file, and writes them all out as a few files a…</span></a></div>
+        <p class="pg-src">Written by hand from the code as it was on 2026-12-10 (<a href="https://github.com/microsoft/TypeScript/tree/146917f31206688ff52423ab1a236d5d238c8a9c">commit 146917f</a>). TypeScript belongs to its authors; this page is an independent explanation. Spot a mistake? <a href="https://github.com/lhz56/bento/issues">Tell us</a>.</p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span class="who"
+        ><img src="/img/logo.svg" alt="" width="16" height="16" />Made by
+        <a href="https://github.com/lhz56">Lin Zaw</a></span
+      >
+      <nav aria-label="Links">
+        <a href="mailto:maxzaw2017@gmail.com">Contact: maxzaw2017@gmail.com</a>
+        <a href="https://github.com/lhz56/bento">GitHub</a>
+        <a href="/how/">How popular projects work</a>
+        <a href="/algorithms/">Algorithms, explained</a>
+        <a href="/system-design/">System design</a>
+        <a href="/compare/">Bento vs DeepWiki</a>
+        <a href="/badge/">Badge for your README</a>
+        <a href="/#faq">FAQ</a>
+        <a href="https://github.com/lhz56/bento/issues">Report a problem</a>
+      </nav>
+      <p class="count-note">
+        This site and the browser version count visits and clicks anonymously: no cookies, nothing
+        personal.
+      </p>
+    </footer>
+    <script src="/main.js" defer></script>
+  </body>
+</html>
