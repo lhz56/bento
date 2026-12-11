@@ -16,7 +16,7 @@ const CAT_ORDER = Object.keys(CATS);
 
 // the version of what electron/atlas.cjs finds in a project (its facts.v); a saved project from an older version is
 // read again when it's opened. Keep the two equal.
-export const ANALYSIS_VERSION = 10;
+export const ANALYSIS_VERSION = 11;
 
 const norm = (s) => String(s).toLowerCase().replace(/_/g, '-');
 
@@ -512,7 +512,11 @@ export const areaOf = (p) => {
   const s = p.split('/');
   return s.length > 2 && MONO_AREA.test(s[0]) ? `${s[0]}/${s[1]}` : s.length > 1 ? s[0] : '.';
 };
-export function projectParts(facts, max = 10) {
+/**
+ * @param {{ files: any[] }} facts @param {number} [max]
+ * @param {{ top?: boolean }} [opts] top: count the code at the top of the repo as a part too ('.')
+ */
+export function projectParts(facts, max = 10, { top = false } = {}) {
   const by = new Map();
   for (const file of facts.files) {
     if (
@@ -524,7 +528,10 @@ export function projectParts(facts, max = 10) {
     )
       continue;
     const area = areaOf(file.p);
-    if (area === '.' || /^(\.github|docs?|scripts|infra|evals?|third-party.*)$/.test(area))
+    if (
+      (area === '.' && !top) ||
+      /^(\.github|docs?|scripts|infra|evals?|third-party.*)$/.test(area)
+    )
       continue;
     const x = by.get(area) || { area: area, files: 0, lines: 0, top: null };
     x.files++;

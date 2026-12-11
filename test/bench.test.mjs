@@ -120,6 +120,8 @@ for (const label of LABELS.repos) {
     chain,
     kind: facts.kind,
     kindOk: facts.kind === label.kind,
+    // (the engine's own ranking, whatever the answer makes of it)
+    engineTop1: label.entryAnyOf.includes(facts.entries?.[0]?.p),
   });
   if (verbose)
     console.log(
@@ -135,7 +137,7 @@ for (const set of ['tuning', 'holdout']) {
   const count = (k) => rs.filter((r) => r[k]).length;
   const forbidHits = rs.reduce((a, r) => a + r.hits.length, 0);
   console.log(
-    `\n${set} (${n} repos): start top-1 ${pct(count('top1'), n)} · top-3 ${pct(count('top3'), n)} · abstain ${pct(count('abstain'), n)} · confident-wrong ${pct(count('confidentWrong'), n)} · read-first ${pct(count('firstOk'), n)} · flow ${pct(count('flowOk'), n)} · kind ${pct(count('kindOk'), n)} · forbidden files named ${forbidHits}`,
+    `\n${set} (${n} repos): start top-1 ${pct(count('top1'), n)} · top-3 ${pct(count('top3'), n)} · abstain ${pct(count('abstain'), n)} · confident-wrong ${pct(count('confidentWrong'), n)} · read-first ${pct(count('firstOk'), n)} · flow ${pct(count('flowOk'), n)} · kind ${pct(count('kindOk'), n)} · engine top-1 ${pct(count('engineTop1'), n)} · forbidden files named ${forbidHits}`,
   );
   for (const r of rs.filter((x) => !x.top1 || !x.firstOk || !x.flowOk || x.hits.length))
     console.log(

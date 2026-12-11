@@ -1035,4 +1035,177 @@ fs.rmSync(root, { recursive: true, force: true });
     walkFile('package main\n\nfunc Run(n int) {}\n', 'Go')[0]?.label === 'Run',
   );
 }
+// ------------------------------------------------------------------ what kind of project, and where it starts
+{
+  const { analyzeFiles, entryCandidates, pickFiles } = require('../electron/atlas-core.cjs');
+  /** @param {Record<string, string>} files */
+  const take = (files, name = 'me/thing', max) =>
+    analyzeFiles({
+      all: Object.keys(files),
+      read: (p) => files[p] ?? null,
+      root: 'gh:x',
+      name,
+      max,
+    });
+  // a command-line tool: package.json's bin, even in bin/ (a folder of scripts everywhere else)
+  const cli = take({
+    'package.json': JSON.stringify({ name: 'thing', bin: { thing: './bin/thing.js' } }),
+    'bin/thing.js': "#!/usr/bin/env node\nrequire('../lib/run.js')(process.argv);\n",
+    'lib/run.js': "const x = require('./x');\nmodule.exports = (a) => x(a);\n",
+    'lib/x.js': 'module.exports = (a) => a;\n',
+    'test/run.test.js': "require('../lib/run.js');\n",
+  });
+  check(
+    'a command-line tool starts at its bin, and its short start hands over to the real work',
+    cli.kind === 'cli' &&
+      cli.entries[0]?.p === 'bin/thing.js' &&
+      cli.entries[0].why === 'bin in package.json' &&
+      cli.entries[0].then === 'lib/run.js' &&
+      cli.entryConf === 'sure',
+    cli.entries,
+  );
+  // a library: Node's own index.js when package.json names nothing, and a dist path stands for its source
+  const lib = take({
+    'package.json': JSON.stringify({ name: 'thing' }),
+    'index.js': "module.exports = require('./lib/thing');\n",
+    'lib/thing.js': 'module.exports = {};\n',
+  });
+  check(
+    'a library with no main starts at index.js',
+    lib.kind === 'lib' &&
+      lib.entries[0]?.p === 'index.js' &&
+      lib.entries[0].then === 'lib/thing.js',
+    lib.entries,
+  );
+  const built = take({
+    'package.json': JSON.stringify({
+      name: 'thing',
+      exports: { '.': { import: './dist/index.mjs' } },
+    }),
+    'src/index.ts': "export * from './core';\n",
+    'src/core.ts': 'export const a = 1;\n',
+  });
+  check(
+    'exports pointing at dist/ mean the source in src/',
+    built.entries[0]?.p === 'src/index.ts',
+    built.entries,
+  );
+  // Python: the command in pyproject.toml, at its function's line; a library's own package beats its helper command
+  const py = take({
+    'pyproject.toml': '[project]\nname = "thing"\n\n[project.scripts]\nthing = "thing.cli:main"\n',
+    'thing/__init__.py': '',
+    'thing/cli.py': 'import sys\nfrom .core import go\n\ndef main():\n    go(sys.argv)\n',
+    'thing/core.py': 'def go(a):\n    return a\n',
+  });
+  check(
+    'a Python command starts at its function, on its line',
+    py.kind === 'cli' &&
+      py.entries[0]?.p === 'thing/cli.py' &&
+      py.entries[0].line === 4 &&
+      py.entries[0].why === 'command in pyproject.toml',
+    py.entries,
+  );
+  const pylib = take({
+    'pyproject.toml': '[project]\nname = "thing"\n\n[project.scripts]\nthing = "thing.cli:main"\n',
+    'thing/__init__.py':
+      'from .app import App\nfrom .ctx import ctx\nfrom .helpers import a, b\nfrom .globals import g\nfrom .cli import main\n',
+    'thing/app.py': 'class App:\n    pass\n',
+    'thing/ctx.py': 'ctx = 1\n',
+    'thing/helpers.py': 'a = b = 1\n',
+    'thing/globals.py': 'g = 1\n',
+    'thing/cli.py': 'def main():\n    pass\n',
+  });
+  check(
+    'a library with a helper command starts at its package',
+    pylib.kind === 'lib' && pylib.entries[0]?.p === 'thing/__init__.py',
+    { kind: pylib.kind, entries: pylib.entries },
+  );
+  // the code says so: Go's func main, C's int main (but not one kept for a test build), Rust's mod tree
+  const go = take({
+    'go.mod': 'module example.com/thing\n',
+    'main.go': 'package main\n\nimport "example.com/thing/run"\n\nfunc main() {\n\trun.Go()\n}\n',
+    'run/run.go': 'package run\n\nfunc Go() {}\n',
+  });
+  check(
+    'Go starts at func main(), and says which line',
+    go.entries[0]?.p === 'main.go' &&
+      go.entries[0].line === 5 &&
+      go.entries[0].why === 'defines main()',
+    go.entries,
+  );
+  const c = take({
+    'src/server.c': '#include "server.h"\n\nint main(int argc, char **argv) {\n  return 0;\n}\n',
+    'src/server.h': '#define X 1\n',
+    'src/sha.c': '#include "sha.h"\n#ifdef SHA_TEST\nint main(void) { return 0; }\n#endif\n',
+    'src/sha.h': '',
+  });
+  check(
+    'C: a main() kept for a test build is not where it starts; #include is followed',
+    c.entries[0]?.p === 'src/server.c' &&
+      !c.entries.some((e) => e.p === 'src/sha.c') &&
+      c.files.find((f) => f.p === 'src/server.c').imp.length === 1,
+    c.entries,
+  );
+  const rs = take({
+    'Cargo.toml': '[package]\nname = "thing"\n',
+    'src/main.rs': 'mod flags;\nmod search;\n\nfn main() {\n    search::go();\n}\n',
+    'src/flags.rs': 'pub fn parse() {}\n',
+    'src/search.rs': 'use crate::flags;\npub fn go() { flags::parse(); }\n',
+    'build.rs': 'fn main() {}\n',
+  });
+  check(
+    'Rust: src/main.rs, its mod tree followed, never build.rs',
+    rs.entries[0]?.p === 'src/main.rs' &&
+      rs.entries[0].line === 4 &&
+      rs.files.find((f) => f.p === 'src/main.rs').imp.length === 2 &&
+      rs.files.find((f) => f.p === 'src/search.rs').imp.length === 1 &&
+      !rs.entries.slice(0, 2).some((e) => e.p === 'build.rs'),
+    rs.entries,
+  );
+  // an app: what index.html loads, and Next.js' layout
+  const web = take({
+    'package.json': JSON.stringify({
+      name: 'site',
+      private: true,
+      scripts: { dev: 'vite' },
+      dependencies: { react: '18', 'react-dom': '18' },
+    }),
+    'index.html': '<div id="root"></div><script type="module" src="/src/main.jsx"></script>',
+    'src/main.jsx':
+      "import { createRoot } from 'react-dom/client';\nimport App from './App';\ncreateRoot(document.getElementById('root')).render(<App />);\n",
+    'src/App.jsx': 'export default function App() { return null; }\n',
+  });
+  check(
+    'an app starts at the script its page loads',
+    web.kind === 'app' &&
+      web.entries[0]?.p === 'src/main.jsx' &&
+      web.entries[0].why === 'index.html loads it',
+    web.entries,
+  );
+  // nothing says where: Bento says it isn't sure
+  const unsure = take({ 'a.py': 'x = 1\n', 'b.py': 'import a\n' });
+  check('with nothing to go on, it says it isn’t sure', unsure.entryConf === 'unsure', unsure);
+  // examples and tests never come first
+  const ex = take({
+    'package.json': JSON.stringify({ name: 'thing', main: 'thing.js' }),
+    'thing.js': 'module.exports = 1;\n',
+    'examples/server/index.js': "const app = require('express')();\napp.listen(3000);\n",
+  });
+  check(
+    'an example that starts a server is not where a library starts',
+    ex.entries[0]?.p === 'thing.js',
+    ex.entries,
+  );
+  // a big project: where it starts is read even when the sample would leave it out
+  const big = { 'package.json': JSON.stringify({ name: 'big', bin: 'zz/deep/start.js' }) };
+  for (let i = 0; i < 60; i++) big[`src/f${i}.js`] = 'module.exports = 1;\n';
+  big['zz/deep/start.js'] = "require('../../src/f1.js');\n";
+  const prefer = entryCandidates(Object.keys(big), (p) => big[p] ?? null);
+  const { picked } = pickFiles(Object.keys(big), 20, undefined, prefer);
+  check(
+    'the sample always holds where it starts and what that imports',
+    picked.includes('zz/deep/start.js') && picked.includes('src/f1.js'),
+    prefer,
+  );
+}
 process.exit(fail ? 1 : 0);

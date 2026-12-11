@@ -5,7 +5,7 @@
 
 // the version of what analyze() finds; saved projects from an older one are read again (keep it equal to
 // ANALYSIS_VERSION in src/atlas/analyze.js)
-const ANALYSIS_VERSION = 10;
+const ANALYSIS_VERSION = 11;
 
 const SKIP = new Set([
   'node_modules',
@@ -798,7 +798,7 @@ const MANIFEST =
   /(^|\/)(readme(\.[a-z]+)?|package\.json|pyproject\.toml|setup\.py|setup\.cfg|go\.mod|go\.work|cargo\.toml|dockerfile|procfile|manage\.py|index\.html|pnpm-workspace\.yaml|lerna\.json|tsconfig\.json|jsconfig\.json|requirements[^/]*\.txt|gemfile|composer\.json|pubspec\.yaml|deno\.jsonc?)$/i;
 // folders whose manifests are someone else's example, never the project's own
 const ASIDE =
-  /(^|\/)(examples?|samples?|demos?|playgrounds?|fixtures?|templates?|template-[\w-]+|sandbox|benchmarks?|bench|e2e|docs?|website|site)(\/|$)/i;
+  /(^|\/)(examples?|samples?|demos?|playgrounds?|fixtures?|templates?|template-[\w-]+|sandbox|benchmarks?|bench|benchsuite|perf|e2e|docs?|website|site|vendor|test_suite|testsuite|fuzz)(\/|$)/i;
 /** the manifests and readme a reading needs before choosing its sample @param {string[]} all */
 function fetchFirst(all) {
   return all
@@ -922,12 +922,21 @@ function declaredEntries(all, read) {
       for (const k of ['source', 'module', 'main'])
         if (typeof j[k] === 'string')
           add(sourceOf(set, dir, j[k]), `${k} in package.json`, 'main', dir);
+      // (no main, exports or bin: Node starts a package at its index.js)
+      if (!j.main && !j.exports && !j.bin && !j.module && !j.private)
+        add(
+          findJs(set, posix.join(dir || '.', 'index')),
+          'what Node loads (no main in package.json)',
+          'main',
+          dir,
+        );
       const scripts = j.scripts || {};
       const deps = { ...j.dependencies, ...j.devDependencies };
       for (const key of ['start', 'dev', 'serve', 'start:server', 'server'])
         for (const run of runsOf(scripts, scripts[key])) {
           for (const tok of run.match(/[\w./@()[\]-]+\.(?:[cm]?[jt]sx?|py)\b/g) || [])
-            add(sourceOf(set, dir, tok), `${key} script in package.json`, 'start', dir);
+            if (!/(^|\/)[^/]*(\.config\.|rc\.)[^/]*$/.test(tok))
+              add(sourceOf(set, dir, tok), `${key} script in package.json`, 'start', dir);
           const into = /(?:--dir|--prefix|--cwd|-C)\s+([\w./-]+)|\bcd\s+([\w./-]+)\s*&&/.exec(run);
           if (into) {
             const sub = posix.join(dir || '.', into[1] || into[2]);
@@ -1199,6 +1208,457 @@ async function gatherFiles({
   return { texts, picked, of, wanted: [...first, ...second, ...third, ...fourth] };
 }
 
+// --------------------------------------------------------------------------- what kind of project, and where it starts
+// Each file that could be where the project starts gets a score from four kinds of evidence, strongest first:
+//   A  the project says so (a manifest names it: bin, exports, main, a start script, a Dockerfile, Next.js' layout)
+//   B  the code says so (func main(), int main(), if __name__ == "__main__", app.listen(, createRoot(, Flask(…))
+//   C  the imports say so (nothing imports it, and what it imports reaches much of the project)
+//   D  only its name (main, index, app, server, cli)
+// and loses points for living with tests, examples, docs, scripts or copied-in code. What counts most depends on the
+// kind of project: a library starts at what it exports, a command-line tool at its command, an app where it runs.
+const WHY_CODE = {
+  gomain: 'defines main()',
+  cmain: 'defines main()',
+  rsmain: 'defines main()',
+  pymain: 'runs when started directly',
+  listen: 'starts a server',
+  mount: 'draws the app on the page',
+  window: 'opens the app window',
+  pyapp: 'makes the web app',
+};
+const NOT_THE_PROJECT =
+  /(^|\/)(examples?|samples?|demos?|playgrounds?|sandbox|benchmarks?|bench|benchsuite|fuzz|perf|profiling|e2e|integration|docs?|website|site|gallery|scripts?|tools?|devscripts|ci|contrib|extras?|hack|misc|test_suite|testsuite|vendor|templates?|template-[\w-]+)(\/|$)|^utils?\//i;
+const START_NAME = /^(main|index|app|server|cli|__main__|manage|run|start|bin)$/;
+/** the line a pattern is first on (1-based), or undefined */
+const lineOf = (text, rx) => {
+  const m = rx.exec(text);
+  return m
+    ? text.slice(0, m.index + (m[0].length - m[0].trimStart().length)).split('\n').length
+    : undefined;
+};
+/** C: is this main() inside an #if that's only for a test or demo build? */
+const cTestMain = (text, at) => {
+  const stack = [];
+  const lines = text.split('\n');
+  for (let i = 0; i < at - 1 && i < lines.length; i++) {
+    const l = lines[i];
+    if (/^\s*#\s*if/.test(l)) stack.push(l);
+    else if (/^\s*#\s*endif/.test(l)) stack.pop();
+  }
+  return stack.some((l) => /TEST|DEMO|EXAMPLE|SELFTEST|BENCH|STANDALONE|_MAIN\b/i.test(l));
+};
+/**
+ * @param {{ files: any[], idx: Map<string, number>, all: string[], read: (p: string) => string | null, name: string,
+ *   declared: ReturnType<typeof declaredEntries>, layersOk: { ui: boolean, server: boolean }, partial: boolean }} o
+ */
+function rankEntries({ files, idx, all, read, name, declared, layersOk, partial }) {
+  const set = new Set(all);
+  const repoName = String(name || '')
+    .split('/')
+    .pop()
+    .toLowerCase()
+    .replace(/\.(js|py|rs|go)$/, '');
+  const textOf = (p) => files[idx.get(p)]?._t ?? (idx.has(p) ? null : read(p));
+  const own = files.filter((f) => f.lang && !f.vendored && f.sub !== 'tests' && f.sub !== 'docs');
+  const ownIdx = new Set(own.map((f) => idx.get(f.p)));
+
+  // ---- the project's parts: each package.json / pyproject / Cargo.toml folder (a monorepo has several)
+  const rootPkg = jsonLoose(read('package.json') || '') || null;
+  const rootCargo = read('Cargo.toml') || '';
+  const workspaces =
+    !!(rootPkg && rootPkg.workspaces) ||
+    set.has('pnpm-workspace.yaml') ||
+    set.has('lerna.json') ||
+    set.has('go.work') ||
+    /^\[workspace\]/m.test(rootCargo);
+  const parts = [];
+  for (const m of fetchFirst(all)) {
+    const base = m.split('/').pop().toLowerCase();
+    if (!['package.json', 'cargo.toml', 'pyproject.toml', 'setup.py', 'go.mod'].includes(base))
+      continue;
+    const dir = posix.dirname(m) === '.' ? '' : posix.dirname(m);
+    if (parts.some((x) => x.dir === dir)) continue;
+    const text = read(m) || '';
+    let partName = '';
+    let published = true;
+    if (base === 'package.json') {
+      const j = jsonLoose(text);
+      partName = j?.name || '';
+      published = !!j && !j.private;
+    } else if (base === 'cargo.toml') {
+      partName = /^\[package\][\s\S]*?^\s*name\s*=\s*"([^"]+)"/m.exec(text)?.[1] || '';
+      published = !!partName && !/^\s*publish\s*=\s*false/m.test(text);
+    } else if (base === 'go.mod')
+      partName = /^module\s+(\S+)/m.exec(text)?.[1]?.split('/').pop() || '';
+    else partName = /^\s*name\s*=\s*["']([^"']+)/m.exec(text)?.[1] || '';
+    parts.push({ dir, name: partName, published, manifest: m });
+  }
+  const bare = (n) =>
+    String(n || '')
+      .replace(/^@[^/]+\//, '')
+      .toLowerCase();
+  const rootDeclares =
+    (rootPkg &&
+      (rootPkg.bin || rootPkg.main || rootPkg.exports || rootPkg.module) &&
+      !rootPkg.private) ||
+    /^\[package\]/m.test(rootCargo) ||
+    declared.some((d) => d.dir === '' && ['bin', 'script', 'main'].includes(d.how));
+  const subParts = parts.filter(
+    (x) => x.dir && !ASIDE.test(`${x.dir}/`) && !TESTY.test(`${x.dir}/`),
+  );
+  const primary =
+    subParts.find((x) => bare(x.name) === repoName) ||
+    subParts.find((x) => x.dir.split('/').pop().toLowerCase() === repoName) ||
+    null;
+  const others = subParts.filter(
+    (x) =>
+      x !== primary && x.published && !(primary && bare(x.name).startsWith(bare(primary.name))),
+  );
+  const mono = workspaces && !rootDeclares && others.length >= 2;
+
+  // ---- each file's evidence
+  /**
+   * @typedef {{ p: string, b: number, d: number, whys: string[], line?: number, how?: string, fn?: string,
+   *   code?: string, pkg?: boolean, gopkg?: boolean, declared?: ReturnType<typeof declaredEntries> }} Cand
+   * @type {Map<string, Cand>}
+   */
+  const cands = new Map();
+  const cand = (p) => {
+    if (!cands.has(p)) cands.set(p, { p, b: 0, d: 0, whys: [] });
+    return cands.get(p);
+  };
+  const pyRoots = parts.filter((x) => /pyproject|setup/.test(x.manifest));
+  for (const d of declared) {
+    const c = cand(d.p);
+    c.how = c.how || d.how;
+    if (!c.whys.includes(d.why)) c.whys.push(d.why);
+    c.declared = [...(c.declared || []), d];
+    if (d.fn) {
+      c.fn = d.fn;
+      const t = textOf(d.p);
+      if (t)
+        c.line = lineOf(t, new RegExp(`^\\s*(?:async\\s+)?def\\s+${d.fn}\\s*\\(`, 'm')) || c.line;
+    }
+  }
+  const codeFiles = files.filter(
+    (f) => f.lang && !/\.(css|scss|sass|less|html?|json|md)$/i.test(f.p),
+  );
+  for (const f of codeFiles) {
+    const t = f._t;
+    if (!t) continue;
+    let kind = null;
+    let line;
+    if (f.lang === 'Go' && /^package\s+main\b/m.test(t) && /^func\s+main\s*\(\s*\)/m.test(t)) {
+      kind = 'gomain';
+      line = lineOf(t, /^func\s+main\s*\(/m);
+    } else if ((f.lang === 'C' || f.lang === 'C++') && /\.(c|cc|cpp|cxx)$/.test(f.p)) {
+      const at = lineOf(t, /^(?:int|void)\s+main\s*\(|^main\s*\(|^int\s*\n\s*main\s*\(/m);
+      if (at && !cTestMain(t, at)) [kind, line] = ['cmain', at];
+    } else if (
+      f.lang === 'Rust' &&
+      /(^|\/)(main\.rs|src\/bin\/.+\.rs)$/.test(f.p) &&
+      /^\s*(?:pub\s+)?(?:async\s+)?fn\s+main\s*\(/m.test(t)
+    ) {
+      [kind, line] = ['rsmain', lineOf(t, /^\s*(?:pub\s+)?(?:async\s+)?fn\s+main\s*\(/m)];
+    } else if (f.lang === 'Python') {
+      const app =
+        /^(?:from|import)\s+(?:flask|fastapi|quart|sanic|starlette|litestar)\b/m.test(t) &&
+        lineOf(t, /^\w+\s*=\s*(?:Flask|FastAPI|Quart|Sanic|Starlette|Litestar)\(/m);
+      const runs = lineOf(t, /^if\s+__name__\s*==\s*['"]__main__['"]/m);
+      if (app) [kind, line] = ['pyapp', app];
+      else if (runs) [kind, line] = ['pymain', runs];
+    } else if (/Script/.test(f.lang || '') || f.lang === 'Vue') {
+      const mount = lineOf(
+        t,
+        /\bcreateRoot\s*\(|\bReactDOM\.render\s*\(|\bcreateApp\s*\([\s\S]{0,200}?\)\s*\.mount\(|\bnew\s+Vue\s*\(|\bhydrateRoot\s*\(/,
+      );
+      const listen = lineOf(
+        t,
+        /\b(?:app|server|httpServer|fastify|srv|io)\.listen\s*\(\s*(?:\d|process\.env|port|PORT|config|options?\.port|args?\.port|\{\s*port)|\bserve\s*\(\s*\{[^}]*\bfetch\b|\bBun\.serve\s*\(/,
+      );
+      const win = lineOf(t, /\bnew\s+BrowserWindow\s*\(|\bapp\.whenReady\s*\(/);
+      if (win) [kind, line] = ['window', win];
+      else if (mount) [kind, line] = ['mount', mount];
+      else if (listen) [kind, line] = ['listen', listen];
+    }
+    if (kind) {
+      const c = cand(f.p);
+      c.b = Math.max(c.b, 1);
+      c.code = kind;
+      c.line = c.line || line;
+      if (!c.whys.includes(WHY_CODE[kind])) c.whys.push(WHY_CODE[kind]);
+    }
+    const base = (f.p.split('/').pop() || '').replace(/\.[^.]+$/, '').toLowerCase();
+    if (START_NAME.test(base) && f.p.split('/').length <= 4) cand(f.p).d = 1;
+  }
+  // Go libraries: the file named after the package (gin.go in package gin)
+  for (const f of codeFiles)
+    if (f.lang === 'Go' && f._t && !f.p.endsWith('_test.go')) {
+      const pkg = /^package\s+(\w+)/m.exec(f._t)?.[1];
+      const base = (f.p.split('/').pop() || '').replace(/\.go$/, '');
+      if (pkg && pkg !== 'main' && base === pkg && f.p.split('/').length <= 2) {
+        const c = cand(f.p);
+        c.gopkg = true;
+        if (!c.whys.includes('named after its package')) c.whys.push('named after its package');
+      }
+    }
+  // Python libraries: the package the project is named after (its __init__.py)
+  for (const part of pyRoots.length ? pyRoots : [{ dir: '', name: repoName }]) {
+    const pkg = String(part.name || repoName)
+      .toLowerCase()
+      .replace(/-/g, '_');
+    const init = pyFile(set, part.dir, pkg);
+    if (init && /__init__\.py$/.test(init)) {
+      const c = cand(init);
+      c.pkg = true;
+      if (!c.whys.includes('the package itself')) c.whys.push('the package itself');
+    }
+  }
+
+  // ---- what the imports say: how much of the project's own code a file reaches
+  const reachOf = (p) => {
+    const i = idx.get(p);
+    if (i == null) return 0;
+    const seen = new Set([i]);
+    const queue = [i];
+    while (queue.length)
+      for (const j of files[queue.pop()].imp) if (!seen.has(j)) (seen.add(j), queue.push(j));
+    let n = 0;
+    for (const j of seen) if (ownIdx.has(j)) n++;
+    return own.length ? (n - 1) / own.length : 0;
+  };
+
+  // ---- kinds: of the project, and of each part of a monorepo
+  const lib2 = (init) => {
+    // a package's __init__.py that only passes on what its modules define: a library's front door
+    const t = textOf(init) || '';
+    const lines = t.split('\n').filter((l) => l.trim() && !/^\s*#/.test(l));
+    const imports = lines.filter((l) => /^\s*(from|import)\s/.test(l)).length;
+    return (
+      imports >= 4 && lines.length < 200 && (imports >= lines.length * 0.4 || /__all__/.test(t))
+    );
+  };
+  const kindIn = (dir) => {
+    const inDir = (p) => !dir || p === dir || p.startsWith(`${dir}/`);
+    const d = declared.filter(
+      (x) => inDir(x.p) && !NOT_THE_PROJECT.test(x.p.slice(dir ? dir.length + 1 : 0)),
+    );
+    const hasHow = (...h) => d.some((x) => h.includes(x.how));
+    const codes = [...cands.values()].filter(
+      (c) =>
+        inDir(c.p) &&
+        c.code &&
+        !TESTY.test(c.p) &&
+        !NOT_THE_PROJECT.test(c.p.slice(dir ? dir.length + 1 : 0)),
+    );
+    const has = (k) => codes.some((c) => c.code === k);
+    if (
+      hasHow('framework') ||
+      d.some(
+        (x) => x.how === 'start' && /Django|Dockerfile|Procfile|index\.html|electron/.test(x.why),
+      ) ||
+      has('window') ||
+      has('pyapp')
+    )
+      return 'app';
+    if (
+      (has('listen') || has('mount')) &&
+      !d.some((x) => x.how === 'main' && /exports|main in/.test(x.why))
+    )
+      return 'app';
+    const scripts = d.filter(
+      (x) =>
+        x.how === 'script' &&
+        !x.optional &&
+        !(/__init__\.py$/.test(x.p) && lib2(x.p) && !x.p.endsWith('__main__.py')),
+    );
+    // a Python package's command inside a library (flask.cli:main): the library is the project
+    const pyLib =
+      d.some((x) => x.how === 'script') &&
+      [...cands.values()].some((c) => c.pkg && inDir(c.p) && lib2(c.p));
+    if (hasHow('bin') || (scripts.length && !pyLib)) {
+      if ((has('gomain') || has('cmain')) && layersOk.server) return 'app';
+      return 'cli';
+    }
+    if (has('gomain') || has('cmain') || has('rsmain'))
+      return (layersOk.server && !hasHow('main')) ||
+        codes.some((c) => /main$/.test(c.code || '') && /(^|\/)server\.\w+$/.test(c.p))
+        ? 'app'
+        : 'cli';
+    if (hasHow('start') && !hasHow('main')) return 'app';
+    if (layersOk.ui && !hasHow('main') && !d.length) return 'app';
+    return 'lib';
+  };
+  const kind = mono ? 'monorepo' : kindIn(primary && !rootDeclares ? primary.dir : '');
+  const partKinds = mono
+    ? subParts
+        .filter((x) => x.published || x === primary || !x.name || /app|web|server|site/.test(x.dir))
+        .slice(0, 12)
+        .map((x) => ({ dir: x.dir, name: x.name, kind: kindIn(x.dir) }))
+    : [];
+  // the part a monorepo is mostly about: the one named like the repo, an app, or the biggest
+  const linesIn = (dir) => own.reduce((n, f) => n + (f.p.startsWith(`${dir}/`) ? f.lines : 0), 0);
+  const mainPart = mono
+    ? primary?.dir ||
+      partKinds.find((x) => x.kind === 'app' && !ASIDE.test(x.dir))?.dir ||
+      [...partKinds].sort((a, b) => linesIn(b.dir) - linesIn(a.dir))[0]?.dir ||
+      ''
+    : primary && !rootDeclares
+      ? primary.dir
+      : '';
+  const kindAt = (p) => {
+    if (!mono) return kind;
+    const part = partKinds
+      .filter((x) => p.startsWith(`${x.dir}/`))
+      .sort((a, b) => b.dir.length - a.dir.length)[0];
+    return part?.kind || 'app';
+  };
+
+  // ---- the score
+  const A = {
+    lib: { main: 100, bin: 60, script: 55, start: 45, framework: 60, pymain: 40 },
+    cli: { main: 70, bin: 110, script: 110, start: 60, framework: 60, pymain: 95 },
+    app: { main: 90, bin: 70, script: 70, start: 105, framework: 100, pymain: 60 },
+  };
+  const B = {
+    lib: {
+      gomain: 40,
+      cmain: 40,
+      rsmain: 40,
+      pymain: 20,
+      listen: 25,
+      mount: 25,
+      window: 40,
+      pyapp: 40,
+    },
+    cli: {
+      gomain: 100,
+      cmain: 95,
+      rsmain: 95,
+      pymain: 50,
+      listen: 40,
+      mount: 30,
+      window: 60,
+      pyapp: 50,
+    },
+    app: {
+      gomain: 100,
+      cmain: 95,
+      rsmain: 90,
+      pymain: 45,
+      listen: 80,
+      mount: 85,
+      window: 95,
+      pyapp: 85,
+    },
+  };
+  /** @type {{ p: string, score: number, tier: string, why: string, whys: string[], line?: number, fn?: string, then?: string }[]} */
+  const out = [];
+  for (const c of cands.values()) {
+    const k = kindAt(c.p);
+    const kk = k === 'monorepo' ? 'lib' : k;
+    const f = files[idx.get(c.p)];
+    let score = 0;
+    let tier = 'D';
+    for (const d of c.declared || []) {
+      const s = (A[kk][d.how] || 50) * (d.optional ? 0.6 : 1);
+      if (s > score) [score, tier] = [s, 'A'];
+    }
+    if (c.pkg) {
+      const s = kk === 'lib' ? 95 : 45;
+      if (s > score) [score, tier] = [s, 'A'];
+    }
+    if (c.gopkg && kk === 'lib' && 90 > score) [score, tier] = [90, 'A'];
+    if (c.code) {
+      const s = B[kk][c.code] || 30;
+      if (s > score) [score, tier] = [s, tier === 'A' ? 'A' : 'B'];
+      else score += 10;
+    }
+    const reach = reachOf(c.p);
+    const usedBy = f?.used || 0;
+    if (!usedBy && reach > 0.15) {
+      const s = 15 + 35 * Math.min(1, reach);
+      if (s > score) [score, tier] = [s, 'C'];
+      else score += 10 * Math.min(1, reach);
+    }
+    if (c.d) {
+      if (10 > score) [score, tier] = [10, 'D'];
+      else score += 4;
+    }
+    if (!score) continue;
+    // where it lives
+    const rel =
+      mono && mainPart && c.p.startsWith(`${mainPart}/`) ? c.p.slice(mainPart.length + 1) : c.p;
+    const declaredBin = (c.declared || []).some((d) => d.how === 'bin' || d.how === 'script');
+    if (
+      TESTY.test(c.p) ||
+      /(^|\/)test_[^/]*\.py$|_test\.(go|c|py)$|(^|\/)(test|tests)\.py$/.test(c.p)
+    )
+      score *= 0.04;
+    else if (NOT_THE_PROJECT.test(rel) && !declaredBin) score *= 0.12;
+    if (f?.vendored || isVendored(c.p)) score *= 0.05;
+    if (/(^|\/)build\.rs$/.test(c.p)) score *= 0.05;
+    const partOf = parts
+      .filter((x) => x.dir && c.p.startsWith(`${x.dir}/`))
+      .sort((a, b) => b.dir.length - a.dir.length)[0];
+    if (partOf && !partOf.published && partOf !== primary && !mono) score *= 0.4;
+    if (!mono && primary && !rootDeclares && !c.p.startsWith(`${primary.dir}/`)) score *= 0.5;
+    if (/\.d\.[cm]?ts$/.test(c.p) || (f && f.sub === 'config' && !c.declared)) score *= 0.2;
+    if (
+      /(^|[-_/])(bench(mark)?s?|tests?|check|example|demo|gen[-_]?docs?|docs?gen|fuzz)([-_.]|$)/i.test(
+        c.p
+          .split('/')
+          .pop()
+          .replace(/\.[^.]+$/, ''),
+      ) ||
+      /(^|\/)cmd\/[^/]*(docs?|gen|bench|test|tool)[^/]*\//.test(c.p)
+    )
+      score *= 0.25;
+    const depth = rel.split('/').length;
+    score *= Math.max(0.6, 1 - 0.05 * Math.max(0, depth - 2));
+    if (mono && mainPart && !c.p.startsWith(`${mainPart}/`)) score *= 0.7;
+    // two files with the same evidence: the one that reaches more of the project, then the bigger one
+    score += 6 * Math.min(1, reach) + Math.min(4, Math.log10(1 + (f?.lines || 0)));
+    out.push({
+      p: c.p,
+      score: Math.round(score * 10) / 10,
+      tier,
+      why: c.whys[0] || (c.d ? 'named like a start' : 'reaches much of the code'),
+      whys: c.whys.slice(0, 3),
+      ...(c.line ? { line: c.line } : {}),
+      ...(c.fn ? { fn: c.fn } : {}),
+    });
+  }
+  out.sort((a, b) => b.score - a.score || a.p.length - b.p.length);
+  // a short file that only hands over to one other: say where the real work is
+  for (const e of out.slice(0, 5)) {
+    const f = files[idx.get(e.p)];
+    const t = textOf(e.p);
+    if (!f || !t) continue;
+    const real = t
+      .split('\n')
+      .filter((l) => l.trim() && !/^\s*(\/\/|#|\*|\/\*|"""|''')/.test(l)).length;
+    const local = [...new Set(f.imp.filter((j) => ownIdx.has(j) || files[j].lang))].filter(
+      (j) => !/\.(css|scss|json|h|hh|hpp)$/.test(files[j].p),
+    );
+    if (real <= 25 && local.length === 1) e.then = files[local[0]].p;
+    else if (local.length === 1 && /\bimport\(\s*['"][^'"]*\/dist\//.test(t))
+      e.then = files[local[0]].p;
+  }
+  const top = out[0];
+  const second = out.find((e, i) => i > 0 && e.p !== top?.then);
+  const declaredAny = out.some((e) => e.tier === 'A');
+  const entryConf =
+    !top || top.tier === 'D' || (partial && !declaredAny)
+      ? 'unsure'
+      : (top.tier === 'A' || top.tier === 'B') && (!second || top.score >= 2 * second.score)
+        ? 'sure'
+        : top.tier === 'C' && second && top.score < 1.3 * second.score
+          ? 'unsure'
+          : 'likely';
+  return { entries: out.slice(0, 6), kind, entryConf, parts: partKinds, mainPart };
+}
+
 // the languages whose imports are followed in files outside the sample, and how much of that is read: about 250 MB
 // of text or 10 seconds, whichever comes first (a sample that says how far it got is better than a frozen window)
 const FOLLOWED = new Set(['TypeScript', 'JavaScript', 'Vue', 'Svelte', 'Astro', 'Python', 'Go']);
@@ -1225,6 +1685,7 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
   // copied-in code only counts as copied while it's a small part (decided on every file, before sampling)
   const ownCode = ownCodeOf(all);
   // where the project starts is always read, whatever the sample leaves out
+  const declared = declaredEntries(all, read);
   const { picked, of } = pickFiles(all, max, ownCode, entryCandidates(all, read));
   // .m is Objective-C beside C headers or an Xcode project, and MATLAB everywhere else
   const objc = all.some((p) => /\.(h|mm|pbxproj)$/.test(p));
@@ -1382,6 +1843,11 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
     if (base == null) return fromWorkspace(spec);
     const found = tryJs(base);
     if (found) return found;
+    // a built file the repo doesn't have (bin/vite.js imports ../dist/node/cli.js): the source it's built from
+    if (/(^|\/)(dist|build)\//.test(base)) {
+      const src = tryJs(base.replace(/(^|\/)(dist|build)\//, '$1src/').replace(/\.[cm]?js$/, ''));
+      if (src) return src;
+    }
     return catchAll ? fromWorkspace(spec) : '';
   };
   const pyRoots = ['', 'src/', 'app/'];
@@ -1484,6 +1950,30 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
     return found;
   };
 
+  // (C: a header found by its name when the include isn't beside the file; Rust: the folder of a crate's root)
+  let headers = null;
+  const headerByName = () => {
+    if (headers) return headers;
+    headers = new Map();
+    const seen = new Map();
+    for (const p of all)
+      if (/\.(h|hh|hpp)$/.test(p) && !isVendored(p)) {
+        const n = p.split('/').pop();
+        seen.set(n, (seen.get(n) || 0) + 1);
+        headers.set(n, p);
+      }
+    for (const [n, count] of seen) if (count > 1) headers.delete(n);
+    return headers;
+  };
+  /** @param {string} p */
+  const rustRoot = (p) => {
+    const parts = p.split('/');
+    for (let i = parts.length - 1; i > 0; i--) {
+      const dir = parts.slice(0, i).join('/');
+      if (set.has(`${dir}/lib.rs`) || set.has(`${dir}/main.rs`)) return dir;
+    }
+    return null;
+  };
   /** what one file imports: this project's files (paths) and outside libraries @param {{ p: string, lang: string | null }} file @param {string} text */
   const importsOf = (file, text) => {
     const imp = new Set(),
@@ -1590,6 +2080,32 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
         // (an import that shows none of its names, like a blank one: the package's first file stands for it)
         if (!named) imp.add(imported.standIn);
       }
+    } else if (/^(C|C\+\+|Objective-C)$/.test(file.lang || '')) {
+      // #include "x.h": beside the file, then from the top, then the one file of that name
+      const dir = posix.dirname(file.p);
+      for (const m of text.matchAll(/^[ \t]*#[ \t]*include[ \t]+"([^"]+)"/gm)) {
+        const near = posix.join(dir, m[1]);
+        const found = set.has(near)
+          ? near
+          : set.has(m[1])
+            ? m[1]
+            : headerByName().get(m[1].split('/').pop());
+        if (found) imp.add(found);
+      }
+    } else if (file.lang === 'Rust') {
+      // mod x; (x.rs or x/mod.rs beside it) and use crate::x (from the crate's own lib.rs or main.rs)
+      const dir = posix.dirname(file.p);
+      const own =
+        /(^|\/)(lib|main|mod)\.rs$/.test(file.p) || /\/src\/bin\/[^/]+\.rs$/.test(file.p)
+          ? dir
+          : file.p.replace(/\.rs$/, '');
+      for (const m of text.matchAll(/^[ \t]*(?:pub(?:\([^)]*\))?[ \t]+)?mod[ \t]+(\w+)[ \t]*;/gm))
+        for (const c of [`${own}/${m[1]}.rs`, `${own}/${m[1]}/mod.rs`]) if (set.has(c)) imp.add(c);
+      const crate = rustRoot(file.p);
+      if (crate)
+        for (const m of text.matchAll(/\buse[ \t]+crate::(\w+)/g))
+          for (const c of [`${crate}/${m[1]}.rs`, `${crate}/${m[1]}/mod.rs`])
+            if (set.has(c)) imp.add(c);
     }
     imp.delete(file.p);
     return { imp, ext };
@@ -1844,6 +2360,18 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
     return { p, head: (f._t || '').split('\n').slice(0, 70).join('\n').slice(0, 3200) };
   });
 
+  // what kind of project it is, and where it starts (ranked, with how sure Bento is)
+  const ranked = rankEntries({
+    files,
+    idx,
+    all,
+    read,
+    name,
+    declared,
+    layersOk: { ui: uiOk, server: serverOk },
+    partial: of > files.length,
+  });
+
   for (const f of files) delete f._t;
   return {
     root,
@@ -1864,6 +2392,10 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
     },
     analyzedAt: Date.now(),
     v: ANALYSIS_VERSION,
+    kind: ranked.kind,
+    entries: ranked.entries,
+    entryConf: ranked.entryConf,
+    ...(ranked.parts.length ? { parts: ranked.parts, mainPart: ranked.mainPart } : {}),
     readOf: of,
     // (a big project) how many files outside the sample had their imports followed, of how many there are
     ...(followed.read ? { followed: followed.read, followedOf: followed.of } : {}),
