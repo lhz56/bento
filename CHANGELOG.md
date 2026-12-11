@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, which is what "What's new" in the sidebar opens.
 Write for learners, not for developers.
 
+## Unreleased
+
+- **In Go, each file gets its own users.** A Go import names a folder, so all of a package’s users went to one of its files and the rest said “fairly safe to change”. Now the names a file uses (`gin.Context`) say which file it uses, and a package’s files are linked by the names they share. On gin, the files showing no users went from 51 of 58 to 4. Thanks to Leon GyeongMan Baek.
+
 ## 0.3.14
 
 - **Turn off an AI you don’t want used.** Settings → Connections → Manage now has a Turn off button beside each AI. One that’s off is never used, by any button: not the picker, not “ask another AI”, not Retry with another AI. Asked by jorge0136, for a work Mac where only one AI may be used.
