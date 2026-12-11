@@ -24,6 +24,7 @@ import { learnerText } from '../learner.js';
 import { modelLabel } from '../ui/Side.jsx';
 import { tidyLesson } from '../verify.js';
 import { WEB, aiReady, countOnce, lessonsNear, needsMac, nthLesson, used } from '../web.js';
+import { topicOf } from '../web/topics.js';
 import { SHOW_ID } from '../web/showLesson.js';
 
 export const RACE_LESSONS = RACES.map((r) => ({
@@ -141,6 +142,10 @@ export default function useLessons({
   // asking for a new lesson
   const askLesson = useCallback(
     (question, options = {}) => {
+      // the web version: what the question is about, as one word from a fixed list (never what was asked), so the
+      // lessons that ship with Bento can follow what people want
+      if (WEB && question && !options.context)
+        used(`q-${topicOf(question)}${aiReady() ? '' : '-noai'}`);
       // the web version with no AI connected yet: offer one, then come back to this question
       if (WEB && !aiReady()) {
         const { mode, lang, level } = options;

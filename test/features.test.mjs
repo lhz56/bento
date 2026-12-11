@@ -2473,4 +2473,33 @@ if (process.platform !== 'win32') {
   );
 }
 
+// ---------------------------------------------------------------- what a web question is about: one word from a fixed list
+{
+  const { topicOf, TOPICS } = await import('../src/web/topics.js');
+  const cases = {
+    'How does git rebase work?': 'git',
+    'what is a SQL join': 'sql',
+    'explain useEffect in React': 'react',
+    'how do transformers in GPT work': 'ai',
+    'how are passwords stored safely': 'security',
+    'how does DNS find a website': 'network',
+    'how would you design a URL shortener at scale': 'system-design',
+    'what is a hash map': 'data-structures',
+    'why is binary search fast': 'algorithms',
+    'teach me python loops': 'python',
+    'what is a variable': 'basics',
+    'what happens if I divide by zero': 'other',
+    '': 'other',
+  };
+  const got = Object.fromEntries(Object.keys(cases).map((q) => [q, topicOf(q)]));
+  check(
+    Object.entries(cases).every(([q, want]) => got[q] === want),
+    'web questions: each gets the topic it’s about, and a question about none is “other”',
+    got,
+  );
+  check(
+    TOPICS.every(([id]) => /^[a-z-]+$/.test(id) && `try:q-${id}-noai`.length <= 80),
+    'web questions: only fixed words are counted, short enough for the counter',
+  );
+}
 process.exit(fail ? 1 : 0);

@@ -108,7 +108,7 @@ Missing one? Bento installs it in Terminal, where you can watch every step.
 | **Your code** | Runs on your Mac. Python is real CPython in WebAssembly, in a sandbox. |
 | **Apps you take apart** | Only read, never run. |
 | **What leaves your Mac** | Your questions, to your own AI. The pages you ask for. Nothing else. |
-| **Telemetry** | None in the app: no analytics, no account. The website and `/try` count visits anonymously (one row per event, no cookies, no IP, no ID; [`src/web.js`](src/web.js)). |
+| **Telemetry** | None in the app: no analytics, no account. The website and `/try` count visits anonymously (one row per event, no cookies, no IP, no ID; [`src/web.js`](src/web.js)). A question asked in `/try` is counted only as one topic from a fixed list, like `python` or `git`, never the words ([`src/web/topics.js`](src/web/topics.js)). |
 
 **On your iPhone and iPad:** coming soon.
 

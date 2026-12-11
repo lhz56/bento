@@ -107,7 +107,12 @@ for (const { label, type, device, launch = {} } of browsers) {
   const browser = await type.launch(launch);
   const context = await browser.newContext(device);
   // nothing is counted, and the real clipboard is never touched
-  await context.route(/supabase\.co/, (route) => route.abort());
+  // (what the counter would have been sent, kept here to check nothing a person typed is in it)
+  const counted = [];
+  await context.route(/supabase\.co/, (route) => {
+    counted.push(route.request().postData() || '');
+    return route.abort();
+  });
   await context.addInitScript(() => {
     try {
       Object.defineProperty(navigator, 'clipboard', {
@@ -649,6 +654,11 @@ for (const { label, type, device, launch = {} } of browsers) {
       await page.locator('.ex-start-i').first().waitFor();
       await enter('zyxwv qponm lkjih');
       await page.locator('.web-sheet').waitFor();
+      // the counter hears what kind of question it was, one word from a fixed list, and never the question
+      if (!counted.some((b) => b.includes('try:q-other-noai')))
+        throw new Error('the question’s topic wasn’t counted');
+      if (counted.some((b) => /zyxwv|qponm|lkjih/.test(b)))
+        throw new Error('the question itself was sent');
       // nothing Bento has is about that: under "bring an AI" there are still lessons to open
       if ((await page.locator('.web-sheet .wst-opt.ready').count()) < 2)
         throw new Error('nothing to open on the sheet');
