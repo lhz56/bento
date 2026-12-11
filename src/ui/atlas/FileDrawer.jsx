@@ -1,11 +1,13 @@
 // A file opened from the Atlas: its code, what it does, and the ripple (what uses it, and what that touches).
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { displayName, LAYER, langColor } from '../../atlas/analyze.js';
+import { defLine } from '../../atlas/structure.js';
 import { walkFile } from '../../atlas/walk.js';
 import { used } from '../../web.js';
 import Brand from '../Brand.jsx';
 import Editor from '../EditorLazy.jsx';
 import Md from '../Md.jsx';
+import { TourCard } from './Tour5.jsx';
 
 const edLang = (l) =>
   l === 'Python' ? 'python' : l === 'TypeScript' ? 'typescript' : 'javascript';
@@ -178,7 +180,9 @@ export function Drawer({
   onOthers,
   tour,
   p,
-  line,
+  line: asked,
+  find,
+  full,
   facts,
   pathIdx,
   role,
@@ -193,6 +197,12 @@ export function Drawer({
   phone,
 }) {
   const [text, setText] = useState(null);
+  // the line to open at: the one asked for, or (a step of the 5-step walk) the one its code says matters
+  const line = useMemo(
+    () => asked || (find && text ? defLine(text, p, find) : null),
+    [asked, find, text, p],
+  );
+  const five = !!tour?.five;
   // with no AI (the web version before one is connected), "Explain it line by line" pins notes read from the code
   // itself to its lines (atlas/walk.js), and offers an AI for the rest
   const [walking, setWalking] = useState(false);
@@ -211,8 +221,28 @@ export function Drawer({
       : 'code';
   };
   // (opened at a line an answer named: on a phone, straight to the code)
-  const [tab, setTab] = useState(() => (line ? 'code' : first()));
-  useEffect(() => setTab(line ? 'code' : first()), [p, line]); // eslint-disable-line react-hooks/exhaustive-deps -- a newly opened file starts on its first tab
+  const [tab, setTab] = useState(() => (asked || find ? 'code' : first()));
+  useEffect(() => setTab(asked || find ? 'code' : first()), [p, asked, find]); // eslint-disable-line react-hooks/exhaustive-deps -- a newly opened file starts on its first tab
+  // a phone, on the 5-step walk: a swipe sideways is the next step or the last one (not on the code: it scrolls)
+  const swipe = useRef(/** @type {{ x: number, y: number } | null} */ (null));
+  const swipeProps =
+    phone && five
+      ? {
+          onTouchStart: (e) => {
+            const t = e.touches[0];
+            swipe.current = e.target.closest?.('.dr-code') ? null : { x: t.clientX, y: t.clientY };
+          },
+          onTouchEnd: (e) => {
+            const from = swipe.current;
+            swipe.current = null;
+            const t = e.changedTouches[0];
+            if (!from || !t) return;
+            const dx = t.clientX - from.x;
+            if (Math.abs(dx) > 60 && Math.abs(t.clientY - from.y) < 45)
+              tour.go(tour.i + (dx < 0 ? 1 : -1));
+          },
+        }
+      : {};
   // the line an answer pointed at: scrolled to the middle and lit, once the code is in (the editor loads late)
   const editor = useRef(/** @type {any} */ (null));
   const lineMarks = useMemo(() => (line ? { step: line } : undefined), [line]);
@@ -274,7 +304,11 @@ export function Drawer({
   return (
     <>
       <div className="drawer-veil" onClick={onClose} />
-      <aside className={`drawer ${phone ? `tab-${tab}` : ''}`} aria-label="File">
+      <aside
+        className={`drawer ${phone ? `tab-${tab}` : ''} ${five ? 'five' : ''}`}
+        aria-label="File"
+        {...swipeProps}
+      >
         <div className="dr-top">
           <span className="dr-layer" style={{ '--c': lcolor }}>
             {lname}
@@ -288,7 +322,8 @@ export function Drawer({
             ✕
           </button>
         </div>
-        {tour && (
+        {five && <TourCard i={tour.i} steps={tour.steps} go={tour.go} facts={facts} full={full} />}
+        {tour && !five && (
           <div className="dr-tour">
             <span className="tour-n">{tour.i + 1}</span>
             <div>
@@ -355,7 +390,7 @@ export function Drawer({
           )}
         </div>
         {others && others !== 'busy' && <div className="dr-note">{others}</div>}
-        {phone && (
+        {phone && !five && (
           <div className="dr-tabs" role="tablist">
             <button
               role="tab"
@@ -375,7 +410,8 @@ export function Drawer({
             </button>
           </div>
         )}
-        {(!phone || tab === 'about') &&
+        {!five &&
+          (!phone || tab === 'about') &&
           (uses.length > 0 || usedBy.length > 0 || tools.length > 0) && (
             <div className="dr-rel">
               {uses.length > 0 && (
@@ -418,7 +454,7 @@ export function Drawer({
               )}
             </div>
           )}
-        {(!phone || tab === 'about') && idx != null && (
+        {!five && (!phone || tab === 'about') && idx != null && (
           <Ripple facts={facts} idx={idx} onOpen={onOpen} />
         )}
         {walking && (!phone || tab === 'code') && (

@@ -136,6 +136,26 @@ for (const { label, type, device, launch = {} } of browsers) {
     'src/app.js': "import { load } from './store.js';\nexport const start = () => load();",
     'src/store.js': 'export const load = () => [];',
   };
+  // a small shop: enough files for its 5-step walk (door → where the work starts → the hub → the work → its data)
+  const lines = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('\n');
+  const SHOP = {
+    'package.json':
+      '{"name":"shop","main":"src/index.js","scripts":{"start":"node src/index.js"},"dependencies":{"express":"4"}}',
+    'src/index.js': "import { app } from './server.js';\n\napp.listen(3000);",
+    'src/server.js':
+      "import express from 'express';\nimport { addToCart } from './cart.js';\nimport { checkout } from './checkout.js';\nimport { priceOf } from './prices.js';\n\nexport const app = express();\n\napp.get('/price/:id', (req, res) => res.json(priceOf(req.params.id)));\napp.post('/cart', (req, res) => res.json(addToCart(req.body)));\napp.post('/checkout', (req, res) => res.json(checkout(req.body)));",
+    'src/prices.js':
+      'export function priceOf(id) {\n  return { id, cents: 100 * id.length };\n}\nexport const total = (items) => items.reduce((s, i) => s + priceOf(i.id).cents, 0);',
+    'src/cart.js':
+      "import { priceOf, total } from './prices.js';\nimport { save, load } from './db.js';\n\nexport function addToCart(item) {\n  const cart = load('cart') || [];\n  cart.push({ ...item, price: priceOf(item.id) });\n  save('cart', cart);\n  return { cart, total: total(cart) };\n}\n" +
+      lines(50, (i) => `export const rule${i} = (cart) => cart.length > ${i};`),
+    'src/checkout.js':
+      "import { total } from './prices.js';\nimport { load, save } from './db.js';\n\nexport function checkout() {\n  const cart = load('cart') || [];\n  save('cart', []);\n  return { paid: total(cart) };\n}",
+    'src/db.js':
+      'const rows = new Map();\nexport const save = (key, value) => rows.set(key, value);\nexport const load = (key) => rows.get(key);',
+  };
+  // which repo a GitHub address asks for: the shop, or the tiny app
+  const filesOf = (url) => (/\bme\/shop\b/.test(url) ? SHOP : FILES);
   const asked = [];
   let limited = false; // GitHub's hourly limit reached
   // a private repo of yours: GitHub answers only with your token, and only through its API
@@ -177,7 +197,11 @@ for (const { label, type, device, launch = {} } of browsers) {
     if (/\/git\/trees\//.test(url))
       return route.fulfill(
         json({
-          tree: Object.entries(FILES).map(([p, x]) => ({ path: p, type: 'blob', size: x.length })),
+          tree: Object.entries(filesOf(url)).map(([p, x]) => ({
+            path: p,
+            type: 'blob',
+            size: x.length,
+          })),
         }),
       );
     if (/\/commits\?since=/.test(url))
@@ -196,6 +220,10 @@ for (const { label, type, device, launch = {} } of browsers) {
           ],
         }),
       );
+    if (/\/repos\/me\/shop\b/.test(url))
+      return route.fulfill(
+        json({ full_name: 'me/shop', description: 'A small shop', stargazers_count: 5, owner: {} }),
+      );
     if (/\/repos\//.test(url))
       return route.fulfill(
         json({ full_name: 'me/tiny', description: 'A tiny app', stargazers_count: 3, owner: {} }),
@@ -204,13 +232,20 @@ for (const { label, type, device, launch = {} } of browsers) {
   });
   await context.route('https://data.jsdelivr.com/**', (route) =>
     route.fulfill(
-      json({ files: Object.entries(FILES).map(([p, x]) => ({ name: `/${p}`, size: x.length })) }),
+      json({
+        files: Object.entries(filesOf(route.request().url())).map(([p, x]) => ({
+          name: `/${p}`,
+          size: x.length,
+        })),
+      }),
     ),
   );
   await context.route('https://raw.githubusercontent.com/**', (route) => {
-    const file = new URL(route.request().url()).pathname.split('/HEAD/')[1];
-    return FILES[file]
-      ? route.fulfill({ ...json(null), contentType: 'text/plain', body: FILES[file] })
+    const url = route.request().url();
+    const file = new URL(url).pathname.split('/HEAD/')[1];
+    const files = filesOf(url);
+    return files[file]
+      ? route.fulfill({ ...json(null), contentType: 'text/plain', body: files[file] })
       : route.fulfill({ ...json(null), status: 404, body: '' });
   });
   await context.route('https://avatars.githubusercontent.com/**', (route) => route.abort());
@@ -905,6 +940,92 @@ for (const { label, type, device, launch = {} } of browsers) {
         throw new Error('the question or a path was sent');
       await press('.aq-dock-h .ib:last-child');
       return chain.join(' → ');
+    },
+  );
+
+  await step(
+    'with no AI, a project reads in 5 steps: each opens its file at the line, on a map of the walk',
+    async () => {
+      const phone = /iPhone/.test(label);
+      await page.goto(`${base}/try/?repo=me/shop`);
+      await page.locator('.plain-card').waitFor({ timeout: 15000 });
+      // where it starts is lit on the big picture, and the walk is one press away, on screen without scrolling
+      const go = page.locator(phone ? '.ph-five .t5-pre' : '.bigpic .t5-go');
+      await go.waitFor({ timeout: 15000 }).catch(() => {
+        throw new Error('no “Read it in 5 steps”');
+      });
+      if (!/Read it in 5 steps/.test(await go.innerText())) throw new Error('not 5 steps');
+      const box = await go.boundingBox();
+      if (!box || box.y + box.height > (page.viewportSize()?.height || 0))
+        throw new Error('the button is below the fold');
+      if (!phone && !(await page.locator('.fnode.lit .fn-start').count()))
+        throw new Error('where it starts isn’t lit');
+      await go.evaluate((el) => el.click());
+      const card = page.locator('.drawer .t5-card');
+      await card.waitFor({ timeout: 15000 });
+      // step 1: the door, at the line that starts it, lit
+      const lit = async (want) => {
+        await page
+          .locator('.drawer .cm-hl-step', { hasText: want })
+          .waitFor({ timeout: 15000 })
+          .catch(async () => {
+            const seen = await page.locator('.drawer .cm-hl-step').allInnerTexts();
+            throw new Error(`the lit line isn’t “${want}”: ${seen.join(' | ') || 'none'}`);
+          });
+      };
+      await lit('app.listen');
+      if (!/1\/5/.test(await card.innerText())) throw new Error('not on step 1');
+      const next = async () => {
+        if (!phone) return press('.t5-next');
+        // a phone: a swipe to the left is the next step
+        // (WebKit can't make a Touch: an event that carries where the finger was is what the page reads)
+        await page.locator('.drawer .t5-card').evaluate((el) => {
+          const touch = (type, x) => {
+            const e = new Event(type, { bubbles: true });
+            const at = [{ identifier: 1, target: el, clientX: x, clientY: 200 }];
+            Object.defineProperty(e, 'touches', { value: type === 'touchend' ? [] : at });
+            Object.defineProperty(e, 'changedTouches', { value: at });
+            el.dispatchEvent(e);
+          };
+          touch('touchstart', 300);
+          touch('touchend', 120);
+        });
+      };
+      // step 2: where the work starts (the door only hands on), opened at what it defines
+      await next();
+      await page.locator('.drawer .t5-card', { hasText: '2/5' }).waitFor({ timeout: 10000 });
+      await lit('export const app');
+      if ((await page.locator('.t5-edge.on').count()) !== 1)
+        throw new Error('the path isn’t drawn');
+      // back, and on again
+      await press('.t5-back');
+      await page.locator('.drawer .t5-card', { hasText: '1/5' }).waitFor({ timeout: 10000 });
+      for (const [n, want] of [
+        [2, 'export const app'],
+        [3, 'export function priceOf'],
+        [4, 'export function addToCart'],
+        [5, 'export const save'],
+      ]) {
+        await next();
+        await page.locator('.drawer .t5-card', { hasText: `${n}/5` }).waitFor({ timeout: 10000 });
+        await lit(want);
+      }
+      // the link to a step shows, ready to copy (no share sheet here, and never the clipboard)
+      const shares = await page.evaluate(() => typeof navigator.share === 'function');
+      if (!shares) {
+        await press('.t5-share');
+        const link = await page.locator('.t5-link').inputValue();
+        if (!/\/try\/\?repo=me\/shop&step=5$/.test(link)) throw new Error(`the link: ${link}`);
+      }
+      await press('.t5-next');
+      await page.locator('.drawer').waitFor({ state: 'detached', timeout: 10000 });
+      for (const c of ['try:tour5-start', 'try:tour5-step-3', 'try:tour5-done'])
+        if (!counted.some((b) => b.includes(c))) throw new Error(`${c} wasn’t counted`);
+      if (counted.some((b) => /shop|prices|cart\.js/.test(b))) throw new Error('a name was sent');
+      await noSheet();
+      // (the tiny app is the last one opened again, as the steps after this one expect)
+      await page.goto(`${base}/try/?repo=me/tiny`);
+      await page.locator('.plain-card').waitFor({ timeout: 15000 });
     },
   );
 

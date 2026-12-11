@@ -1,0 +1,214 @@
+/* "Read it in 5 steps" (ui/atlas/Tour5.jsx): the walk as a small map, the step's card in the file drawer, the box
+   where a project starts lit on its big picture, and the preview where a reading order would be */
+.t5-map {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+.t5-edge {
+  stroke: var(--line);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 2 6;
+}
+.t5-edge.on {
+  stroke: var(--accent);
+  stroke-dasharray: none;
+  animation: t5draw 0.45s ease-out both;
+}
+@keyframes t5draw {
+  from {
+    stroke-dashoffset: 60;
+    stroke-dasharray: 60;
+  }
+  to {
+    stroke-dashoffset: 0;
+    stroke-dasharray: 60;
+  }
+}
+.t5-node {
+  cursor: default;
+}
+.t5-node[role='button'] {
+  cursor: pointer;
+}
+.t5-dot {
+  fill: var(--panel);
+  stroke: var(--c);
+  stroke-width: 2.5;
+}
+.t5-ic {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.t5-node.next .t5-dot {
+  stroke: var(--line);
+}
+.t5-node.next .t5-ic {
+  stroke: var(--ink-3);
+  opacity: 0.6;
+}
+.t5-node.past .t5-dot,
+.t5-node.now .t5-dot {
+  fill: var(--c);
+}
+.t5-node.past .t5-ic,
+.t5-node.now .t5-ic {
+  stroke: var(--on-ink);
+}
+.t5-halo {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+  opacity: 0.35;
+  animation: t5halo 1.8s ease-in-out infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+@keyframes t5halo {
+  50% {
+    opacity: 0.1;
+    transform: scale(1.12);
+  }
+}
+.t5-name {
+  font: 600 10.5px var(--round);
+  fill: var(--ink-3);
+  text-anchor: middle;
+}
+.t5-node.now .t5-name {
+  fill: var(--ink);
+  font-weight: 750;
+}
+@media (prefers-reduced-motion: reduce) {
+  .t5-halo,
+  .t5-edge.on {
+    animation: none;
+  }
+}
+
+/* the step's card, at the top of the file drawer */
+.t5-card {
+  margin: 10px 16px 4px 22px;
+  padding: 12px 14px 10px;
+  border-radius: 16px;
+  background: var(--violet-soft);
+  animation: t5in 0.25s ease-out both;
+}
+@keyframes t5in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.t5-say {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 6px;
+}
+.t5-n {
+  flex: none;
+  font: 750 11px var(--round);
+  color: var(--violet-ink, var(--violet));
+}
+.t5-w {
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.t5-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.t5-row .t5-next {
+  margin-left: auto;
+}
+.t5-link {
+  width: 100%;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font: 12px var(--mono);
+}
+/* on the walk, the code is what's read: it takes the room */
+.drawer.five .dr-code {
+  flex: 1;
+  min-height: 0;
+}
+
+/* where it starts, lit on the big picture */
+.fnode.lit,
+.vf-node.lit,
+.fx-n.lit {
+  box-shadow:
+    0 0 0 2.5px var(--accent),
+    0 0 0 8px var(--accent-soft),
+    var(--shadow-1);
+}
+.fn-start {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--on-ink);
+  font: 700 10px var(--round);
+  white-space: nowrap;
+  z-index: 2;
+}
+.vf-node .fn-start {
+  position: static;
+  transform: none;
+  margin-left: auto;
+}
+.walk-btn.t5-go {
+  background: var(--accent);
+  color: var(--on-ink);
+}
+
+/* the preview, where a reading order would be */
+.t5-pre {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin: 4px 0 18px;
+  padding: 16px 12px 14px;
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+.t5-pre:hover {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.t5-pre-go {
+  font: 700 14px var(--round);
+  color: var(--accent);
+}
+.t5-pre.phone {
+  margin: 0 0 18px;
+}
+.ph-five {
+  padding: 18px 16px 0;
+}
+.ph-five .t5-pre {
+  margin: 0;
+  background: var(--gcell, var(--panel));
+}

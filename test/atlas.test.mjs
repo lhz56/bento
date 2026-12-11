@@ -1288,4 +1288,35 @@ fs.rmSync(root, { recursive: true, force: true });
   await ask('where should I start reading?');
   check('the words start, read and first are never searched for', !searched.length, searched);
 }
+// "Read it in 5 steps": the line each step opens at, found in its code
+{
+  const { defLine } = await import('../src/atlas/structure.js');
+  const js =
+    "var bodyParser = require('body-parser');\nvar mixin = require('merge');\n\nfunction createApplication() {\n  return 1;\n}\nexports = module.exports = createApplication;";
+  check('a step opens at its first function, not a require', defLine(js, 'lib/express.js') === 4);
+  check(
+    'a step opens at the definition named like its file',
+    defLine('import x from "y";\nexport const a = 1;\nexport class Cart {}', 'src/cart.js') === 3,
+  );
+  check(
+    'a Python step skips the file’s own helpers',
+    defLine('def _private():\n  pass\n\nclass Command:\n  pass', 'src/click/core.py') === 4,
+  );
+  check(
+    'a C step finds its functions',
+    defLine('#include "x.h"\nstatic int helper(void);\nint run(int a) {\n}', 'src/run.c') === 3,
+  );
+  check(
+    'a caller opens where it brings the library in',
+    defLine(
+      "const fs = require('fs');\nconst express = require('../../');",
+      'examples/a.js',
+      'express',
+    ) === 2,
+  );
+  check(
+    'a package’s own file opens at the top',
+    defLine('from .app import Flask\n\ndef x(): pass', 'src/flask/__init__.py') === null,
+  );
+}
 process.exit(fail ? 1 : 0);

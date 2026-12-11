@@ -12,6 +12,8 @@ import {
   mapNote,
 } from '../atlas/analyze.js';
 import { LANGS, BY_ID, CATS } from '../atlas/catalog.js';
+import { withEntries } from '../atlas/questions.js';
+import { guidedTour } from '../atlas/structure.js';
 import { t } from '../i18n.js';
 import { aiReady, fileOpened, used } from '../web.js';
 import PhoneAtlas, { PHONE_SECTIONS } from './AtlasPhone.jsx';
@@ -76,6 +78,8 @@ export default function Atlas({
   onQuick,
   onNeedAI,
   initialFile,
+  initialLine,
+  initialStep,
   onInitialFileShown,
   onBuild,
   onCompare,
@@ -141,27 +145,63 @@ export default function Atlas({
   // any file in the project can open, even ones the big-project sampling didn't analyse (answers can point at them)
   // (at a line, when an answer names one: the drawer opens there with it lit)
   const [drawerLine, setDrawerLine] = useState(/** @type {number | null} */ (null));
-  /** @param {string} p @param {number} [line] */
-  const openFile = (p, line) => {
+  const [drawerFind, setDrawerFind] = useState(/** @type {string | null} */ (null));
+  /** @param {string} p @param {number} [line] @param {string} [find] what line to look for, once it's read */
+  const openFile = (p, line, find) => {
     if (
       pathIdx.has(p) ||
       (atlas.src?.root && typeof p === 'string' && /^[\w@.\-+/ ]+$/.test(p) && !p.includes('..'))
     ) {
       setDrawer(p);
       setDrawerLine(typeof line === 'number' && line > 0 ? line : null);
+      setDrawerFind(find || null);
+      // (any other file opened ends the 5-step walk)
+      if (!find) setFiveAt(null);
     }
+  };
+  // "Read it in 5 steps": with no AI's reading order, a walk through it from its structure (Tour5.jsx)
+  const five = useMemo(
+    () => (facts ? guidedTour(/** @type {any} */ (withEntries(facts))) : []),
+    [facts],
+  );
+  const aiTour = (narration?.tour || []).filter((t) => pathIdx.has(t.p));
+  const offerFive = five.length >= 3 && !aiTour.length;
+  const [fiveAt, setFiveAt] = useState(/** @type {number | null} */ (null));
+  /** @param {number} i */
+  const goFive = (i) => {
+    if (i < 0) return;
+    if (i >= five.length) {
+      used('tour5-done');
+      setFiveAt(null);
+      setDrawer(null);
+      return;
+    }
+    used(`tour5-step-${i + 1}`);
+    const step = five[i];
+    setFiveAt(i);
+    setTourAt(null);
+    openFile(step.p, step.line, step.find || 'main');
+  };
+  const startFive = () => {
+    used('tour5-start');
+    goFive(0);
   };
   // (counted on the web: the 1st and 3rd different file opened in a project, never which)
   useEffect(() => {
     if (drawer) fileOpened(atlas.key, drawer);
   }, [drawer, atlas.key]);
   useEffect(() => {
-    if (initialFile && facts && pathIdx.has(initialFile)) {
-      openFile(initialFile);
+    if (!facts) return;
+    // a link to a step of the walk (?step=3) or to a file at a line (?file=…&line=…)
+    if (initialStep && five.length) {
+      goFive(Math.min(five.length, initialStep) - 1);
+      onInitialFileShown?.();
+    } else if (initialFile && (pathIdx.has(initialFile) || atlas.src?.root)) {
+      openFile(initialFile, initialLine || undefined);
       onInitialFileShown?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- opens the asked-for file once, when it and the project's facts are in; pathIdx comes from facts
-  }, [initialFile, facts]);
+  }, [initialFile, initialStep, facts, atlas.src?.root]);
 
   useEffect(() => {
     const el = scroller.current;
@@ -322,25 +362,29 @@ export default function Atlas({
       phone={phone}
       onOthers={onOthers}
       tour={
-        tourAt != null
-          ? {
-              i: tourAt,
-              steps: (narration?.tour || []).filter((t) => pathIdx.has(t.p)),
-              go: (i) => {
-                const st = (narration?.tour || []).filter((t) => pathIdx.has(t.p));
-                if (i < 0 || i >= st.length) {
-                  setTourAt(null);
-                  setDrawer(null);
-                  return;
-                }
-                setTourAt(i);
-                openFile(st[i].p);
-              },
-            }
-          : null
+        fiveAt != null
+          ? { five: true, i: fiveAt, steps: five, go: goFive }
+          : tourAt != null
+            ? {
+                i: tourAt,
+                steps: (narration?.tour || []).filter((t) => pathIdx.has(t.p)),
+                go: (i) => {
+                  const st = (narration?.tour || []).filter((t) => pathIdx.has(t.p));
+                  if (i < 0 || i >= st.length) {
+                    setTourAt(null);
+                    setDrawer(null);
+                    return;
+                  }
+                  setTourAt(i);
+                  openFile(st[i].p);
+                },
+              }
+            : null
       }
       p={drawer}
       line={drawerLine}
+      find={drawerFind}
+      full={atlas.src?.kind === 'github' ? atlas.src.full || meta.full : undefined}
       facts={facts}
       pathIdx={pathIdx}
       role={role}
@@ -348,6 +392,7 @@ export default function Atlas({
       onClose={() => {
         setDrawer(null);
         setTourAt(null);
+        setFiveAt(null);
       }}
       onOpen={openFile}
       readFile={readFile}
@@ -570,12 +615,14 @@ export default function Atlas({
           ago={ago}
           altsOf={altsOf}
           onMore={openActs}
-          tour={(narration?.tour || []).filter((t) => pathIdx.has(t.p))}
+          tour={aiTour}
           onTour={(i) => {
-            const st = (narration?.tour || []).filter((t) => pathIdx.has(t.p));
             setTourAt(i);
-            openFile(st[i].p);
+            openFile(aiTour[i].p);
+            setFiveAt(null);
           }}
+          five={offerFive ? five : null}
+          onFive={startFive}
           slots={{
             grow: atlas.src?.kind === 'github' ? <Grow full={atlas.src.full || meta.full} /> : null,
             detective:
@@ -673,6 +720,10 @@ export default function Atlas({
               onAsk={ask}
               narrating={narrating}
               role={role}
+              five={offerFive ? five.length : 0}
+              onFive={startFive}
+              lit={five[0]?.p || null}
+              facts={facts}
             />
             {note && !narrating && <p className="map-note">{note}</p>}
             {tools.length > 0 && (
@@ -745,12 +796,14 @@ export default function Atlas({
             onAsk={ask}
             onFeature={onFeature}
             narrating={narrating}
-            tour={(narration?.tour || []).filter((t) => pathIdx.has(t.p))}
+            tour={aiTour}
             onTour={(i) => {
-              const st = (narration?.tour || []).filter((t) => pathIdx.has(t.p));
               setTourAt(i);
-              openFile(st[i].p);
+              openFile(aiTour[i].p);
+              setFiveAt(null);
             }}
+            five={offerFive ? five : null}
+            onFive={startFive}
           />
           {atlas.src?.kind === 'github' && (
             <Contribute

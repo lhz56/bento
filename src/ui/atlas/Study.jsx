@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ASKS } from '../../atlas/asks.js';
 import { Detective } from './Detective.jsx';
 import Md from '../Md.jsx';
+import { TourPreview } from './Tour5.jsx';
 
 export function Study({
   facts,
@@ -15,6 +16,8 @@ export function Study({
   narrating,
   tour = [],
   onTour,
+  five = null,
+  onFive,
 }) {
   const [feat, setFeat] = useState('');
   // (an AI's own questions are just words; the ones every project gets carry what they ask)
@@ -31,6 +34,7 @@ export function Study({
           </p>
         </div>
       </div>
+      {!tour.length && five && <TourPreview steps={five} facts={facts} onStart={onFive} />}
       {tour.length > 0 && (
         <div className="tour">
           <div className="tour-h">

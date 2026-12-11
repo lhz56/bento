@@ -2,7 +2,8 @@
 // a bottom sheet for each part, tool, step or hot spot. The pieces live in src/ui/atlas/phone/.
 import { useState, useMemo } from 'react';
 import { BY_ID } from '../atlas/catalog.js';
-import { fallbackFlow } from './BigPicture.jsx';
+import { fallbackFlow, nodeOf } from './BigPicture.jsx';
+import { TourPreview } from './atlas/Tour5.jsx';
 import City from './City.jsx';
 import { Chapter, CityCard, CityViewer } from './atlas/phone/CityCard.jsx';
 import { Code } from './atlas/phone/Files.jsx';
@@ -49,6 +50,8 @@ export default function PhoneAtlas(props) {
     onBuild,
     tour,
     onTour,
+    five = null,
+    onFive,
     onMore,
     ago,
     altsOf,
@@ -167,6 +170,11 @@ export default function PhoneAtlas(props) {
         ago={ago}
         onMore={onMore}
       />
+      {five && (
+        <div className="ph-five">
+          <TourPreview steps={five} facts={facts} onStart={onFive} phone lit />
+        </div>
+      )}
       <section className="asec" id="sec-how">
         <Head
           title="How it works"
@@ -176,7 +184,12 @@ export default function PhoneAtlas(props) {
               : 'Its main parts. Tap any box to see what it does.'
           }
         />
-        <FlowMap flow={flow} toolOf={toolOf} onPick={(id) => pick('node', id)} />
+        <FlowMap
+          flow={flow}
+          toolOf={toolOf}
+          onPick={(id) => pick('node', id)}
+          lit={flow.fallback && five ? nodeOf(flow, five[0].p, facts) : null}
+        />
         {flow.fallback && narrating && (
           <p className="ph-foot">
             <span className="lens-spin" /> Drawing the real picture…
@@ -246,6 +259,9 @@ export default function PhoneAtlas(props) {
         narration={narration}
         tour={tour}
         onTour={onTour}
+        five={five}
+        onFive={onFive}
+        facts={facts}
         onAsk={onAsk}
         onFeature={onFeature}
         onMakePath={onMakePath}

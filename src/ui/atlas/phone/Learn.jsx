@@ -1,6 +1,7 @@
 // What to learn from a project, on a phone.
 import { useState } from 'react';
 import { ASKS } from '../../../atlas/asks.js';
+import { TourPreview } from '../Tour5.jsx';
 import { Head, I, Group, FileRow, Chev } from './kit.jsx';
 
 // ---------------------------------------------------------------- learning from it
@@ -9,6 +10,9 @@ export function Learn({
   narration,
   tour,
   onTour,
+  five = null,
+  onFive,
+  facts,
   onAsk,
   onFeature,
   onMakePath,
@@ -79,6 +83,7 @@ export function Learn({
           {path && path !== 'busy' && <p className="bd-mini">{path}</p>}
         </div>
       )}
+      {!tour.length && five && <TourPreview steps={five} facts={facts} onStart={onFive} phone />}
       {tour.length > 0 && (
         <Group
           title="Read it in this order"

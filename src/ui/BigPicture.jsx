@@ -4,12 +4,28 @@
 import { tap } from '../platform.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BY_ID } from '../atlas/catalog.js';
-import { LAYER } from '../atlas/analyze.js';
+import { LAYER, areaOf } from '../atlas/analyze.js';
 import { fallbackFlow } from '../atlas/flow.js';
 
 export { fallbackFlow };
 import Brand from './Brand.jsx';
 import Md from './Md.jsx';
+import { FiveButton } from './atlas/Tour5.jsx';
+
+/**
+ * the box a file is in: the one that names it, else its layer's, else its folder's
+ * @param {{ nodes: any[] }} flow @param {string | null} p @param {any} facts
+ */
+export const nodeOf = (flow, p, facts) => {
+  if (!p) return null;
+  const layer = facts?.files?.find((f) => f.p === p)?.layer;
+  return (
+    flow.nodes.find((n) => (n.files || []).includes(p)) ||
+    flow.nodes.find((n) => n.id === `a-${areaOf(p)}`) ||
+    flow.nodes.find((n) => layer && n.id === layer) ||
+    null
+  )?.id;
+};
 
 const KIND = {
   person: [
@@ -95,7 +111,8 @@ function MakePathBtn({ go }) {
 /**
  * @param {{ appName?: string, onMakePath?: (goal: string) => void, build?: any, onBuild?: (mini: string) => void,
  *   flow: any, terms?: any[], tools: any[], pathIdx: Map<string, number>, onOpen: (path: string) => void,
- *   onAsk?: (question: string, focus?: string) => void, narrating?: boolean, role: (path: string) => string }} props
+ *   onAsk?: (question: string, focus?: string) => void, narrating?: boolean, role: (path: string) => string,
+ *   five?: number, onFive?: () => void, lit?: string | null, facts?: any }} props
  */
 export default function BigPicture({
   appName,
@@ -110,8 +127,17 @@ export default function BigPicture({
   onAsk,
   narrating,
   role,
+  five = 0,
+  onFive,
+  lit = null,
+  facts = null,
 }) {
   const box = useRef(null);
+  // (the box where it starts, lit until you pick another: with no AI, where to begin is the first thing to see)
+  const litId = useMemo(
+    () => (flow.fallback ? nodeOf(flow, lit, facts) : null),
+    [flow, lit, facts],
+  );
   const [w, setW] = useState(900);
   const [sel, setSel] = useState(null);
   const [word, setWord] = useState(null);
@@ -285,6 +311,7 @@ export default function BigPicture({
           ) : (
             <>
               {tap('click any part to go deeper')}
+              {flow.fallback && five > 0 && onFive && <FiveButton n={five} onStart={onFive} />}
               {!flow.fallback && (
                 <button
                   className={`walk-btn ${walk != null ? 'on' : ''}`}
@@ -314,7 +341,7 @@ export default function BigPicture({
                   </div>
                 )}
                 <button
-                  className={`vf-node ${sel === node.id ? 'on' : ''}`}
+                  className={`vf-node ${sel === node.id ? 'on' : ''} ${!sel && litId === node.id ? 'lit' : ''}`}
                   style={{ '--c': node.layer ? LAYER[node.layer][3] : color }}
                   onClick={() => setSel(sel === node.id ? null : node.id)}
                 >
@@ -331,7 +358,11 @@ export default function BigPicture({
                     <b>{node.label}</b>
                     {node.does && <span className="vf-does">{node.does}</span>}
                   </span>
-                  {node.term && <span className="fn-term">{node.term}</span>}
+                  {!sel && litId === node.id ? (
+                    <span className="fn-start">starts here</span>
+                  ) : (
+                    node.term && <span className="fn-term">{node.term}</span>
+                  )}
                 </button>
                 {sel === node.id && dive}
               </div>
@@ -393,7 +424,7 @@ export default function BigPicture({
             return (
               <button
                 key={node.id}
-                className={`fnode k-${node.kind} ${pos.compact ? 'compact' : ''} ${sel === node.id ? 'on' : ''} ${sel && sel !== node.id ? 'dim' : ''}`}
+                className={`fnode k-${node.kind} ${pos.compact ? 'compact' : ''} ${sel === node.id ? 'on' : ''} ${sel && sel !== node.id ? 'dim' : ''} ${!sel && litId === node.id ? 'lit' : ''}`}
                 style={{
                   left: pos.x,
                   top: pos.y,
@@ -430,6 +461,7 @@ export default function BigPicture({
                     </span>
                   )}
                 </span>
+                {!sel && litId === node.id && <span className="fn-start">starts here</span>}
                 <span className="fn-body">
                   <b className="fn-label">{node.label}</b>
                   {!pos.compact && node.does && <span className="fn-does">{node.does}</span>}

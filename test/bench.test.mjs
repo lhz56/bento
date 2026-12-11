@@ -5,6 +5,9 @@
 //   start  where does it start?        right: the first file named is one of entryAnyOf
 //   first  which files to read first?  right: two of its three files are in readFirstPool
 //   flow   how does it fit together?   right: a chain of files when the label says chain, no chain when abstain
+// and the 5-step walk (structure.js guidedTour): when it's offered, its first step is one of entryAnyOf and no step
+// is a forbidden file, except a library's last step, which is meant to be a test or an example that uses it (that
+// one must import the library's own door instead).
 // and no answer may ever name a file the label forbids (tests, docs, examples, copied-in code). The tuning repos are
 // what the engine was tuned on; the holdout repos never were, so their numbers say how it does on repos it hasn't seen.
 //
@@ -15,7 +18,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
-import { answerFromCode } from '../src/atlas/questions.js';
+import { answerFromCode, withEntries } from '../src/atlas/questions.js';
+import { guidedTour } from '../src/atlas/structure.js';
 
 const require = createRequire(import.meta.url);
 const core = require('../electron/atlas-core.cjs');
@@ -103,7 +107,20 @@ for (const label of LABELS.repos) {
     ...chain,
     ...(answers.start.found || []).map((f) => f.then).filter(Boolean),
   ];
-  const hits = [...new Set(everyFile.filter(forbidden))];
+  // the walk
+  const tour = guidedTour(/** @type {any} */ (withEntries(facts)));
+  const tourOk = !tour.length || label.entryAnyOf.includes(tour[0].p);
+  const doorIdx = new Set(
+    [tour[0]?.p, facts.entries?.[0]?.then].map((p) => facts.files.findIndex((f) => f.p === p)),
+  );
+  const tourHits = tour
+    .filter((s) =>
+      s.kind === 'caller'
+        ? !(facts.files.find((f) => f.p === s.p)?.imp || []).some((j) => doorIdx.has(j))
+        : forbidden(s.p),
+    )
+    .map((s) => s.p);
+  const hits = [...new Set([...everyFile.filter(forbidden), ...tourHits])];
   rows.push({
     full: label.full,
     set: label.set,
@@ -119,13 +136,17 @@ for (const label of LABELS.repos) {
     firstFiles,
     chain,
     kind: facts.kind,
+    tour: tour.map((s) => s.p),
+    tourKinds: tour.map((s) => s.kind),
+    tourOffered: tour.length >= 3,
+    tourOk,
     kindOk: facts.kind === label.kind,
     // (the engine's own ranking, whatever the answer makes of it)
     engineTop1: label.entryAnyOf.includes(facts.entries?.[0]?.p),
   });
   if (verbose)
     console.log(
-      `${label.full} [${facts.kind || '?'}/${label.kind}] start: ${named.slice(0, 3).join(', ') || '—'} (${conf})\n   first: ${firstFiles.join(', ')}\n   flow: ${chain.join(' → ') || '(none)'}`,
+      `${label.full} [${facts.kind || '?'}/${label.kind}] start: ${named.slice(0, 3).join(', ') || '—'} (${conf})\n   first: ${firstFiles.join(', ')}\n   flow: ${chain.join(' → ') || '(none)'}\n   walk: ${tour.map((s, i) => `${i + 1}.${s.kind} ${s.p}`).join(' · ') || '(none)'}`,
     );
 }
 
@@ -136,16 +157,21 @@ for (const set of ['tuning', 'holdout']) {
   const n = rs.length;
   const count = (k) => rs.filter((r) => r[k]).length;
   const forbidHits = rs.reduce((a, r) => a + r.hits.length, 0);
+  const offered = rs.filter((r) => r.tourOffered);
+  const steps = offered.reduce((a, r) => a + r.tour.length, 0);
   console.log(
-    `\n${set} (${n} repos): start top-1 ${pct(count('top1'), n)} · top-3 ${pct(count('top3'), n)} · abstain ${pct(count('abstain'), n)} · confident-wrong ${pct(count('confidentWrong'), n)} · read-first ${pct(count('firstOk'), n)} · flow ${pct(count('flowOk'), n)} · kind ${pct(count('kindOk'), n)} · engine top-1 ${pct(count('engineTop1'), n)} · forbidden files named ${forbidHits}`,
+    `\n${set} (${n} repos): start top-1 ${pct(count('top1'), n)} · top-3 ${pct(count('top3'), n)} · abstain ${pct(count('abstain'), n)} · confident-wrong ${pct(count('confidentWrong'), n)} · read-first ${pct(count('firstOk'), n)} · flow ${pct(count('flowOk'), n)} · kind ${pct(count('kindOk'), n)} · engine top-1 ${pct(count('engineTop1'), n)} · forbidden files named ${forbidHits}\n   5-step walk: offered ${pct(offered.length, n)} · ${offered.length ? (steps / offered.length).toFixed(1) : 0} steps on average · first step right ${pct(offered.filter((r) => r.tourOk).length, offered.length)}`,
   );
-  for (const r of rs.filter((x) => !x.top1 || !x.firstOk || !x.flowOk || x.hits.length))
+  for (const r of rs.filter(
+    (x) => !x.top1 || !x.firstOk || !x.flowOk || x.hits.length || !x.tourOk,
+  ))
     console.log(
       `   ${r.full}: ${[
         !r.top1 && `start → ${r.got} (${r.conf})`,
         !r.firstOk && `first → ${r.firstFiles.join(', ') || '—'}`,
         !r.flowOk && `flow → ${r.chain.join(' → ') || '(none)'}`,
         r.hits.length && `forbidden: ${r.hits.join(', ')}`,
+        !r.tourOk && `walk starts at ${r.tour[0]}`,
       ]
         .filter(Boolean)
         .join(' · ')}`,
@@ -153,9 +179,15 @@ for (const set of ['tuning', 'holdout']) {
   if (set === 'tuning' && GATE.on) {
     const top1 = count('top1') / n;
     const cw = count('confidentWrong') / n;
-    if (top1 < GATE.top1 || cw > GATE.confidentWrong || forbidHits > GATE.forbidHits) {
+    const walkWrong = offered.filter((r) => !r.tourOk).length;
+    if (
+      top1 < GATE.top1 ||
+      cw > GATE.confidentWrong ||
+      forbidHits > GATE.forbidHits ||
+      walkWrong > 0
+    ) {
       console.log(
-        `✗ the tuning set misses the gate: top-1 ≥ ${GATE.top1 * 100}%, confident-wrong ≤ ${GATE.confidentWrong * 100}%, no forbidden files`,
+        `✗ the tuning set misses the gate: top-1 ≥ ${GATE.top1 * 100}%, confident-wrong ≤ ${GATE.confidentWrong * 100}%, no forbidden files, every walk starts where it starts`,
       );
       failed = true;
     }

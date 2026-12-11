@@ -1,0 +1,186 @@
+// "Read it in 5 steps": a walk through a project with no AI (atlas/structure.js guidedTour). Each step is a file, lit
+// on a small map of the walk with the path so far drawn, opened in the file drawer at the line that matters, and one
+// line of words. Next and Back (on a phone, a swipe), and a link to the step to send someone.
+import { useState } from 'react';
+import { LAYER } from '../../atlas/analyze.js';
+import { shareLink, WEB } from '../../web.js';
+
+// what each kind of step is, as a picture: a door, a hand passing on, a hub, a gear, a store, a person using it
+const GLYPH = {
+  door: <path d="M7 21V4h10v17M4 21h16M14 13h.01" />,
+  work: <path d="M5 12h12M13 7l5 5-5 5" />,
+  hub: (
+    <g>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3v6M12 15v6M3 12h6M15 12h6" />
+    </g>
+  ),
+  core: (
+    <g>
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" />
+    </g>
+  ),
+  end: (
+    <g>
+      <ellipse cx="12" cy="6" rx="7" ry="3" />
+      <path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" />
+    </g>
+  ),
+  caller: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6" />,
+};
+
+/** @typedef {import('../../atlas/structure.js').TourStep} TourStep */
+
+/**
+ * The walk as a picture: one dot per step, the path drawn as far as you've come, this step lit.
+ * @param {{ steps: TourStep[], at?: number | null, facts: any, onGo?: (i: number) => void, big?: boolean }} props
+ */
+export function TourMap({ steps, at = null, facts, onGo, big = false }) {
+  const gap = big ? 86 : 74;
+  const w = gap * steps.length;
+  const h = big ? 74 : 64;
+  const y = 24;
+  const color = (p) =>
+    LAYER[facts?.files?.find((f) => f.p === p)?.layer || 'logic']?.[3] || 'var(--violet)';
+  const x = (i) => gap / 2 + i * gap;
+  return (
+    <svg
+      className={`t5-map ${big ? 'big' : ''}`}
+      viewBox={`0 0 ${w} ${h}`}
+      role="img"
+      aria-label={
+        at == null ? `${steps.length} steps` : `Step ${at + 1} of ${steps.length}: ${steps[at]?.p}`
+      }
+    >
+      {steps.slice(1).map((_, i) => (
+        <line
+          key={`l${i}`}
+          x1={x(i) + 15}
+          x2={x(i + 1) - 15}
+          y1={y}
+          y2={y}
+          className={`t5-edge ${at != null && i < at ? 'on' : ''}`}
+        />
+      ))}
+      {steps.map((s, i) => {
+        const state = at == null ? 'all' : i < at ? 'past' : i === at ? 'now' : 'next';
+        return (
+          <g
+            key={s.p}
+            className={`t5-node ${state}`}
+            style={{ '--c': color(s.p) }}
+            transform={`translate(${x(i)} ${y})`}
+            onClick={onGo ? () => onGo(i) : undefined}
+            role={onGo ? 'button' : undefined}
+            aria-label={onGo ? `Step ${i + 1}: ${s.p}` : undefined}
+          >
+            {state === 'now' && <circle r="21" className="t5-halo" />}
+            <circle r="15" className="t5-dot" />
+            <svg x="-9" y="-9" width="18" height="18" viewBox="0 0 24 24" className="t5-ic">
+              {GLYPH[s.kind] || GLYPH.core}
+            </svg>
+            <text y={big ? 40 : 36} className="t5-name">
+              {short(nameOf(s.p))}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+const short = (s) => (s.length > 13 ? `${s.slice(0, 12)}…` : s);
+// a file's name under its dot: no folder, no ending (a Python package's own file is named after its folder)
+const nameOf = (p) => {
+  const parts = p.split('/');
+  const base = (parts.pop() || '').replace(/\.[^.]+$/, '');
+  return /^__(init|main)__$/.test(base) && parts.length ? parts.pop() : base;
+};
+
+/**
+ * The step you're on, at the top of the file drawer: the map, one line, Back and Next, and its link.
+ * @param {{ i: number, steps: TourStep[], go: (i: number) => void, facts: any, full?: string }} props
+ */
+export function TourCard({ i, steps, go, facts, full }) {
+  const [link, setLink] = useState(/** @type {string | null} */ (null));
+  const step = steps[i];
+  const last = i + 1 >= steps.length;
+  // (a phone shares it the way it shares anything; elsewhere the link shows, ready to copy: never the clipboard)
+  const share = async () => {
+    const url = `${shareLink(full)}&step=${i + 1}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `${full}, step ${i + 1}`, url });
+        return;
+      }
+    } catch {
+      return;
+    }
+    setLink(link ? null : url);
+  };
+  return (
+    <div className="t5-card" key={i}>
+      <TourMap steps={steps} at={i} facts={facts} onGo={go} />
+      <div className="t5-say">
+        <span className="t5-n">
+          {i + 1}/{steps.length}
+        </span>
+        <span className="t5-w">{step?.why}</span>
+      </div>
+      <div className="t5-row">
+        <button
+          className="ib t5-back"
+          aria-label="Back"
+          disabled={i === 0}
+          onClick={() => go(i - 1)}
+        >
+          ◀
+        </button>
+        {WEB && full && (
+          <button className="btn ghost tiny t5-share" onClick={share}>
+            Share this step
+          </button>
+        )}
+        <button className="btn tiny t5-next" onClick={() => go(i + 1)}>
+          {last ? 'Done ✓' : 'Next →'}
+        </button>
+      </div>
+      {link && (
+        <input
+          className="t5-link"
+          readOnly
+          value={link}
+          aria-label="Link to this step"
+          onFocus={(e) => e.currentTarget.select()}
+          autoFocus
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The one button that starts it, where "Walk me through it" would be without an AI.
+ * @param {{ n: number, onStart: () => void, className?: string }} props
+ */
+export function FiveButton({ n, onStart, className = 'walk-btn' }) {
+  return (
+    <button className={`${className} t5-go`} onClick={onStart}>
+      ▶ Read it in {n} steps
+    </button>
+  );
+}
+
+/**
+ * Where a reading order would be (Study it, Learn from it) when there's no AI's: the walk as a picture, and Start.
+ * @param {{ steps: TourStep[], facts: any, onStart: () => void, phone?: boolean, lit?: boolean }} props
+ * (lit: where it starts is lit, the rest still to come)
+ */
+export function TourPreview({ steps, facts, onStart, phone = false, lit = false }) {
+  return (
+    <button className={`t5-pre ${phone ? 'phone' : ''}`} onClick={onStart}>
+      <TourMap steps={steps} facts={facts} big at={lit ? 0 : null} />
+      <span className="t5-pre-go">▶ Read it in {steps.length} steps</span>
+    </button>
+  );
+}

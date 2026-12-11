@@ -179,7 +179,7 @@ export function lineFor(text, words) {
 // the project's own description of where it starts, for facts read before Bento ranked entries (a featured
 // project's ready-made facts): the files it marked as entry points, never said for sure
 /** @param {any} facts */
-const withEntries = (facts) =>
+export const withEntries = (facts) =>
   facts.entries
     ? facts
     : {

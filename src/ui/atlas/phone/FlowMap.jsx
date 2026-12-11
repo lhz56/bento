@@ -162,7 +162,7 @@ function NodeIcon({ node, tool, size = 40 }) {
   );
 }
 
-export function FlowMap({ flow, toolOf, onPick }) {
+export function FlowMap({ flow, toolOf, onPick, lit = null }) {
   const box = useRef(null);
   const [width, setW] = useState(340);
   useLayoutEffect(() => {
@@ -206,7 +206,7 @@ export function FlowMap({ flow, toolOf, onPick }) {
           return (
             <button
               key={node.id}
-              className={`fx-n k-${node.kind || 'part'} ${pos.wide ? 'wide' : ''}`}
+              className={`fx-n k-${node.kind || 'part'} ${pos.wide ? 'wide' : ''} ${lit === node.id ? 'lit' : ''}`}
               style={{
                 left: pos.x,
                 top: pos.y,
@@ -218,6 +218,7 @@ export function FlowMap({ flow, toolOf, onPick }) {
               onClick={() => onPick(node.id)}
               aria-label={`${node.label}: ${node.does || kindOf(node)[1]}`}
             >
+              {lit === node.id && <span className="fn-start">starts here</span>}
               <NodeIcon node={node} tool={tool} size={pos.wide ? 40 : 38} />
               <span className="fx-t">
                 <b>{node.label}</b>

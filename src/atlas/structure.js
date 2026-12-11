@@ -11,7 +11,7 @@ import { areaOf, projectParts, READS_IMPORTS } from './analyze.js';
  *   then?: string }} Entry
  * @typedef {{ files: FileFact[], entries?: Entry[], entryConf?: 'sure' | 'likely' | 'unsure', kind?: string,
  *   mainPart?: string, family?: string[], parts?: { dir: string, name: string, kind: string }[], langs?: Record<string, number>,
- *   readOf?: number, readme?: string, sig?: any }} Facts
+ *   readOf?: number, readme?: string, sig?: any, name?: string }} Facts
  * @typedef {{ p: string, why?: string, line?: number, then?: string, note?: string, step?: number }} Found
  * @typedef {'start' | 'first' | 'flow' | 'overview' | 'search'} Intent
  */
@@ -390,4 +390,252 @@ export function overviewAnswer(facts, meta = {}, tools = []) {
     found,
     a: `${lines.join('\n\n')}${lines.length ? '.' : ''}`.replace(/\.\.$/, '.') || 'Its main parts:',
   };
+}
+
+/**
+ * @typedef {{ p: string, kind: 'door' | 'work' | 'hub' | 'core' | 'end' | 'caller', why: string, line?: number,
+ *   find?: string }} TourStep
+ */
+// (a file of test helpers or mocks is never a step, whatever leans on it)
+const TESTISH =
+  /(^|[/_.-])(tests?|testutils?|testing|test_?helpers?|conftest|mocks?|fixtures?|stubs?)([/_.-]|$)/i;
+const HEADER = /\.(h|hh|hpp|hxx)$/;
+const GENERATED = /(^|[/_.-])(generated|autogen|gen)[/_.-]|_pb2?\.|\.pb\.|\.min\./i;
+
+/**
+ * "Read it in 5 steps", with no AI: the same reading as the answers above, as a short walk through the project.
+ *   1. the door (where it starts)  2. where its work starts (what a thin door hands over to)
+ *   3. the file most others lean on  4. where the work is done (the biggest piece of work on the path from the door)
+ *   5. where it ends: what it keeps or writes; for a library, a real caller (an example or a test that uses it)
+ * A step with no evidence is left out, and with fewer than three steps there is no walk at all: it would say nothing
+ * the answers don't. Each step has one line of words and, when the reading knows it, the line to open at; `find`
+ * says which line to look for once the file is read (defLine).
+ * @param {Facts} facts @returns {TourStep[]}
+ */
+export function guidedTour(facts) {
+  const entries = entriesOf(facts);
+  const top = entries[0];
+  if (!top || !facts.files?.length) return [];
+  const files = facts.files;
+  const byPath = new Map(files.map((f) => [f.p, f]));
+  const tooling = toolingOf(facts);
+  const fits = (f) =>
+    !!f &&
+    own(f) &&
+    !tooling.has(f.p) &&
+    !asideArea(areaOf(f.p)) &&
+    !TESTISH.test(f.p) &&
+    !/\.(css|scss|json|d\.ts|html?|sql)$/.test(f.p);
+  // (a file that is mostly a list of imports passes things on: it isn't where work is done)
+  const works = (f) =>
+    (f.lines || 0) >= 40 &&
+    !HEADER.test(f.p) &&
+    !GENERATED.test(f.p) &&
+    (f.imp || []).length < Math.min(60, (f.lines || 0) * 0.25) &&
+    !HELPER.test(baseOf(f.p)) &&
+    !ATOM.test(f.p);
+  /** @type {TourStep[]} */
+  const steps = [];
+  const has = (p) => steps.some((s) => s.p === p);
+  const reason = String(top.why || '').replace(/\.$/, '');
+  steps.push({
+    p: top.p,
+    kind: 'door',
+    why: reason ? `The door: ${reason}.` : 'The door: it starts here.',
+    ...(top.line ? { line: top.line } : {}),
+    find: 'main',
+  });
+  // 2. a door that only hands on: where the work really starts
+  const start = top.then && byPath.has(top.then) && top.then !== top.p ? top.then : top.p;
+  if (start !== top.p)
+    steps.push({
+      p: start,
+      kind: 'work',
+      why: 'The door only hands on. The real work starts here.',
+      find: 'main',
+    });
+  // what the start leads to by imports; when that's next to nothing (a Django manage.py names its settings in a
+  // string, C includes only reach headers), the project's own code as a whole
+  const reached = [...reachFrom(files, start)].map((p) => byPath.get(p)).filter(fits);
+  const everything = mainFiles(facts).filter(fits);
+  // (what the start leads to, when one there fits; else the whole of it)
+  const pick = (ok, by) => {
+    const fit = (f) => !has(f.p) && ok(f);
+    return [...(reached.some(fit) ? reached : everything)].filter(fit).sort(by)[0];
+  };
+  const near = new Set(reached.map((f) => f.p));
+  // 3. the file the most others lean on (what the start leads to first among equals), never a drawer of helpers
+  const hub = mainFiles(facts)
+    .filter((f) => fits(f) && !has(f.p) && (f.used || 0) >= 2)
+    .filter((f) => !HELPER.test(baseOf(f.p)) && !ATOM.test(f.p))
+    .sort(
+      (a, b) =>
+        (b.used || 0) * (near.has(b.p) ? 1.5 : 1) - (a.used || 0) * (near.has(a.p) ? 1.5 : 1),
+    )[0];
+  if (hub)
+    steps.push({
+      p: hub.p,
+      kind: 'hub',
+      why: `${plural(hub.used || 0, 'file')} lean on this one.`,
+      find: 'main',
+    });
+  // 4. where the work is done: the biggest piece of work the start leads to
+  const core = pick(
+    (f) => works(f) && f.layer !== 'data',
+    (a, b) => (b.lines || 0) - (a.lines || 0),
+  );
+  if (core)
+    steps.push({
+      p: core.p,
+      kind: 'core',
+      why: `Most of the work is done here: ${plural(core.lines || 0, 'line')}.`,
+      find: 'main',
+    });
+  // 5. where it ends: for a library, a real caller that uses it; otherwise what it keeps (its data)
+  const lib = facts.kind === 'lib';
+  const caller = lib || facts.kind === 'monorepo' ? callerOf(facts, [top.p, start]) : null;
+  // (what it keeps, among what the start leads to; a project whose imports Bento can't follow, anywhere in it)
+  const data = (reached.length >= 3 ? reached : everything)
+    .filter((f) => !has(f.p) && f.layer === 'data' && !HEADER.test(f.p))
+    .sort((a, b) => weight(b) - weight(a))[0];
+  if (caller && (lib || !data)) steps.push(caller);
+  else if (data)
+    steps.push({
+      p: data.p,
+      kind: 'end',
+      why: 'Where things end up: what it keeps is read and written here.',
+      find: 'main',
+    });
+  return steps.length >= 3 ? steps.slice(0, 5) : [];
+}
+
+/**
+ * A real caller of a library: an example, or failing that a test, that imports its own door (the smallest says it
+ * plainest), and the names it's brought in by, to find that line.
+ * @param {Facts} facts @param {string[]} doorPaths @returns {TourStep | null}
+ */
+function callerOf(facts, doorPaths) {
+  const files = facts.files;
+  const doors = new Set(
+    doorPaths.map((p) => files.findIndex((f) => f.p === p)).filter((j) => j >= 0),
+  );
+  const EXAMPLE = /(^|\/)(examples?|samples?|demos?)\//i;
+  const caller = files
+    .filter((f) => !!f.lang && !f.vendored && (f.imp || []).some((j) => doors.has(j)))
+    .filter((f) => EXAMPLE.test(f.p) || f.sub === 'tests')
+    .filter((f) => !/\.(md|json|ya?ml|toml|css|html?)$/.test(f.p) && (f.lines || 0) >= 5)
+    .sort(
+      (a, b) =>
+        (EXAMPLE.test(a.p) ? 0 : 1) - (EXAMPLE.test(b.p) ? 0 : 1) ||
+        (a.lines || 0) - (b.lines || 0),
+    )[0];
+  if (!caller) return null;
+  // (a package's own file is brought in by its folder's name)
+  const name = (p) =>
+    /^(__init__|index|mod|lib|main)$/i.test(baseOf(p))
+      ? p.split('/').slice(-2, -1)[0] || ''
+      : baseOf(p);
+  const names = [
+    facts.sig?.pkgName,
+    String(facts.name || '')
+      .split('/')
+      .pop(),
+    ...doorPaths.map(name),
+  ]
+    .map((n) => String(n || '').replace(/^@[^/]+\//, ''))
+    .filter((n) => n && n !== 'src');
+  return {
+    p: caller.p,
+    kind: 'caller',
+    why: `Where it’s used: this ${EXAMPLE.test(caller.p) ? 'example' : 'test'} calls on it.`,
+    find: [...new Set(names)].join('|') || 'import',
+  };
+}
+
+/**
+ * The line to open a tour step's file at: for a caller, where it brings the library in; otherwise the definition the
+ * file is named after, else what it exports by default, else its first class or function, else the top.
+ * @param {string} text the file @param {string} p its path @param {string} [find] 'main' or a name to look for
+ * @returns {number | null}
+ */
+export function defLine(text, p, find = 'main') {
+  const lines = String(text || '').split('\n');
+  const norm = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+  if (find && find !== 'main') {
+    // (a caller: the first line that brings the library in: an import, a require, a use)
+    const wants = find.split('|').map(norm).filter(Boolean);
+    const at = lines.findIndex(
+      (l) =>
+        /\b(import|require|from|use|include)\b/.test(l) &&
+        (wants.some((w) => norm(l).includes(w)) ||
+          /require\(['"](\.\.?\/?)+['"]\)|from ['"](\.\.?\/?)+['"]/.test(l)),
+    );
+    if (at >= 0) return at + 1;
+    const any = lines.findIndex((l) => /^\s*(import|from|use|#include)\b|require\(/.test(l));
+    return any >= 0 ? any + 1 : null;
+  }
+  const DEF =
+    /^\s*(export\s+)?(default\s+)?(pub(\([^)]*\))?\s+)?(async\s+)?(static\s+)?(function\*?|class|def|func|fn|struct|enum|trait|interface|type|impl|const|let|var)\s+(\([^)]*\)\s*)?([A-Za-z_$][\w$]*)/;
+  // (C and C++: a function is a type, a name and its brackets at the start of a line)
+  const C_FN =
+    /^(?:static\s+|inline\s+|extern\s+)*[A-Za-z_][\w\s*]*?[\s*]([A-Za-z_]\w*)\s*\([^;]*$/;
+  const cLike = /\.(c|cc|cpp|cxx|h|hpp)$/.test(p);
+  /** @type {{ at: number, name: string, raw: string, top: boolean, exp: boolean, real: boolean, kind: string }[]} */
+  const defs = [];
+  lines.forEach((l, i) => {
+    const m = DEF.exec(l);
+    if (!m) {
+      const c = cLike && C_FN.exec(l);
+      if (c && !/^(if|for|while|switch|return|else)$/.test(c[1]))
+        defs.push({
+          at: i + 1,
+          name: norm(c[1]),
+          raw: c[1],
+          top: true,
+          exp: !/^static\b/.test(l),
+          real: true,
+          kind: 'function',
+        });
+      return;
+    }
+    const word = m[7];
+    // (a const, let or var counts when it holds a function or a class, or is exported: not `var x = require(…)`)
+    if (
+      /^(const|let|var)$/.test(word) &&
+      !m[1] &&
+      !/=\s*(async\s+)?(function\b|class\b|\([^)]*\)\s*=>|[\w$]+\s*=>)/.test(l)
+    )
+      return;
+    defs.push({
+      at: i + 1,
+      name: norm(m[9]),
+      raw: m[9],
+      top: !/^\s/.test(l),
+      exp: !!m[1] || /^\s*pub\b/.test(l),
+      real: /^(function\*?|class|def|func|fn|struct|impl|const|let|var)$/.test(word),
+      kind: word,
+    });
+  });
+  // (a name starting with _ is the file's own business, not what it's for)
+  const open = (d) => d.top && !d.raw.startsWith('_');
+  const base = norm(baseOf(p).replace(/^(__init__|__main__|index|mod|lib)$/, ''));
+  const dir = norm(p.split('/').slice(-2, -1)[0] || '');
+  const named = (n) => (n ? defs.find((d) => d.top && d.name === n) : undefined);
+  const dflt = lines.findIndex((l) => /^export default\b|^module\.exports\s*=/.test(l));
+  const hit =
+    named(base) ||
+    named(dir) ||
+    (/^(main|app|cli|server|)$/.test(base) ? named('main') : undefined) ||
+    (dflt >= 0 ? { at: dflt + 1 } : undefined) ||
+    defs.find((d) => open(d) && d.exp && d.real) ||
+    defs.find((d) => open(d) && /^(class|struct)$/.test(d.kind)) ||
+    defs.find((d) => open(d) && d.real) ||
+    defs.find((d) => d.top);
+  // (a package's own file with nothing named after it: its top, where it says what it brings in)
+  if (!hit || (!base && !named(dir) && hit === defs.find((d) => d.top)))
+    return base ? hit?.at || null : null;
+  return hit.at;
 }
