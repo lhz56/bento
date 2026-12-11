@@ -1319,4 +1319,21 @@ fs.rmSync(root, { recursive: true, force: true });
     defLine('from .app import Flask\n\ndef x(): pass', 'src/flask/__init__.py') === null,
   );
 }
+// the featured projects ship ready-made facts: read by today's engine (scripts/featured-facts.mjs, no AI), so where
+// each one starts is said from its structure, not "not sure"
+{
+  const featured = JSON.parse(
+    fs.readFileSync(new URL('../src/atlas-featured.json', import.meta.url), 'utf8'),
+  );
+  const { ANALYSIS_VERSION } = require('../electron/atlas-core.cjs');
+  const { startAnswer } = await import('../src/atlas/structure.js');
+  for (const [full, { facts }] of Object.entries(featured)) {
+    check(
+      `${full}: its facts are today’s reading (run node scripts/featured-facts.mjs)`,
+      facts.v === ANALYSIS_VERSION && facts.entries?.length > 0,
+      facts.v,
+    );
+    check(`${full}: it says where it starts`, startAnswer(facts).conf !== 'unsure');
+  }
+}
 process.exit(fail ? 1 : 0);
