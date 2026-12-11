@@ -809,6 +809,7 @@ export default function App() {
             openLesson={openLesson}
             setLessons={setLessons}
             openAtlas={openAtlas}
+            openRepo={openRepo}
             setPane={setPane}
             goHome={() => setViewRaw(WEB ? 'explore' : 'home')}
             phone={phone}

@@ -332,6 +332,44 @@
   font: 600 13px var(--sans);
   color: var(--accent-ink);
 }
+/* the tour's first card: or straight to your own project */
+.gc-own {
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gc-own span {
+  width: 100%;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.gc-own input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px var(--sans);
+}
+.gc-own button {
+  flex: none;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--bg);
+  font: 600 14px var(--sans);
+}
+.gc-own button:disabled {
+  opacity: 0.35;
+}
 .gc-fine {
   margin: 0;
   font-size: 13px;

@@ -352,6 +352,19 @@ for (const { label, type, device, launch = {} } of browsers) {
     if (await page.locator('body.showing').count()) throw new Error('still showing');
   });
 
+  await step('the first card takes you straight to your own project instead', async () => {
+    await page.evaluate(() => localStorage.removeItem('bento.web.seen'));
+    await page.goto(`${base}/try/`);
+    await page.locator('.guide-card .gc-own input').waitFor({ timeout: 20000 });
+    await page.locator('.guide-card .gc-own input').fill('https://github.com/me/tiny');
+    await page.locator('.guide-card .gc-own').evaluate((form) => form.requestSubmit());
+    await page.locator('.plain-card').waitFor({ timeout: 15000 });
+    if (await page.locator('.guide-card, body.showing').count())
+      throw new Error('the tour is still up');
+    if (!(await page.evaluate(() => localStorage.getItem('bento.web.seen'))))
+      throw new Error('the tour would play again');
+  });
+
   await step(
     'today’s puzzle is on Explore, and a sent link opens it (or a design), not the demo',
     async () => {

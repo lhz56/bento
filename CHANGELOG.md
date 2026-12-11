@@ -5,6 +5,7 @@ Write for learners, not for developers.
 
 ## Unreleased
 
+- **In the browser, the first tour card takes you to your own project.** Most people come to see their own code, so under “press what’s lit” there’s a box for a GitHub link: paste one and the tour gets out of the way.
 - **In Go, each file gets its own users.** A Go import names a folder, so all of a package’s users went to one of its files and the rest said “fairly safe to change”. Now the names a file uses (`gin.Context`) say which file it uses, and a package’s files are linked by the names they share. On gin, the files showing no users went from 51 of 58 to 4. Thanks to Leon GyeongMan Baek.
 
 ## 0.3.14

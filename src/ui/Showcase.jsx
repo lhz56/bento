@@ -10,6 +10,7 @@ import { t } from '../i18n.js';
 import { emptyLesson, applyBlock } from '../lesson.js';
 import { DEMO_NAME, DEMO_ROOT, used } from '../web.js';
 import { SHOW_BLOCKS, SHOW_ID, SHOW_Q, toggleSquare } from '../web/showLesson.js';
+import { parseRepo } from './Explore.jsx';
 
 const PART = 'The route finder';
 const FILE = 'server/findWay.js';
@@ -106,11 +107,13 @@ const outline = ({ left: l, top: t, right: r, bottom: b }) =>
 
 /**
  * @param {{ desk: { current: any }, openLesson: (lesson: any) => void, setLessons: (f: (ls: any[]) => any[]) => void,
- *   openAtlas: (src: any) => void, setPane: (pane: string) => void, goHome: () => void, onDone: () => void,
+ *   openAtlas: (src: any) => void, openRepo?: (full: string) => void, setPane: (pane: string) => void, goHome: () => void, onDone: () => void,
  *   phone: boolean }} props
  */
 export default function Showcase(props) {
-  const { desk, openLesson, setLessons, openAtlas, setPane, goHome, onDone, phone } = props;
+  const { desk, openLesson, setLessons, openAtlas, openRepo, setPane, goHome, onDone, phone } =
+    props;
+  const [own, setOwn] = useState('');
   const [at, setAt] = useState(0);
   const [box, setBox] = useState(null); // where the spot is, or null: the card in the middle
   const [lost, setLost] = useState(false); // what to look at went away: a way back instead
@@ -191,6 +194,19 @@ export default function Showcase(props) {
     if (at >= at$('lesson')) patch((l) => (l.status === 'done' ? l : { ...l, status: 'done' }));
     goHome();
     onDone();
+  };
+  // most people arrive wanting to see their own project: from the first card, a link takes them straight there
+  // (counted apart from leaving, so the two can be told apart)
+  const ownRepo = parseRepo(own.trim());
+  const openOwn = (e) => {
+    e.preventDefault();
+    if (!ownRepo) return;
+    used('tour2-own');
+    stop();
+    saw();
+    closeSheets();
+    onDone();
+    openRepo(ownRepo);
   };
   const next = () => {
     const id = step.id;
@@ -430,6 +446,22 @@ export default function Showcase(props) {
             <p className="gc-hint" aria-hidden="true">
               {t('Press what’s lit')}
             </p>
+          )}
+          {step.id === 'part' && openRepo && (
+            <form className="gc-own" onSubmit={openOwn}>
+              <span>{t('Or open your own:')}</span>
+              <input
+                value={own}
+                onChange={(e) => setOwn(e.target.value)}
+                placeholder="github.com/you/app"
+                aria-label={t('A GitHub link to your own project')}
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
+              />
+              <button disabled={!ownRepo}>{t('Open')}</button>
+            </form>
           )}
           {step.next && !waiting && (
             <div className="gc-foot">
