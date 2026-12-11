@@ -569,3 +569,12 @@
     gap: 2px;
   }
 }
+
+/* under a project page's related cards: the way to all of them */
+.pg-all {
+  margin: 14px 0 0;
+  font-weight: 600;
+}
+.pg-all a {
+  color: inherit;
+}

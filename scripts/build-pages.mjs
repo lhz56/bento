@@ -282,6 +282,18 @@ const ideaPage = Object.fromEntries(ideas.map((i) => [i.id, i]));
 }
 const designs = DESIGNS.map((d) => ({ ...d, url: `/system-design/${d.id}/` }));
 const repos = REPOS.map((r) => ({ ...r, url: `/how/${r.slug}/` }));
+// at the end of a project's page: the others in its section first, then the first of the rest, six in all
+const related = (r) => {
+  const mine = HOW_GROUPS.find(([, slugs]) => slugs.includes(r.slug))?.[1] || [];
+  const order = [
+    ...mine,
+    ...HOW_GROUPS.flatMap(([, slugs]) => slugs).filter((x) => !mine.includes(x)),
+  ];
+  return order
+    .filter((slug) => slug !== r.slug)
+    .slice(0, 6)
+    .map((slug) => repos.find((x) => x.slug === slug));
+};
 // the /how/ index in sections a learner would look for; every page is in exactly one (checked here)
 const HOW_GROUPS = [
   [
@@ -717,7 +729,8 @@ function repoPage(r) {
       : '',
     section(
       'More projects, taken apart',
-      `        ${cards(repos.filter((x) => x.slug !== r.slug).map((x) => ({ href: x.url, name: `How ${x.name} works`, line: x.one })))}
+      `        ${cards(related(r).map((x) => ({ href: x.url, name: `How ${x.name} works`, line: x.one })))}
+        <p class="pg-all"><a href="/how/">All ${repos.length} projects, taken apart →</a></p>
         <p class="pg-src">Written by hand from the code${
           pinned
             ? ` as it was on ${pinned.date} (<a href="https://github.com/${r.repo}/tree/${pinned.sha}">commit ${pinned.sha.slice(0, 7)}</a>)`
