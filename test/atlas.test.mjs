@@ -319,6 +319,66 @@ fs.rmSync(root, { recursive: true, force: true });
     [importsOf('services/api/main.go'), main.ext],
   );
 }
+// Go imports a folder, not a file: the names a file uses say which files of the folder it uses
+{
+  const { analyzeFiles } = require('../electron/atlas-core.cjs');
+  const files = {
+    'go.mod': 'module example.com/shop\n',
+    'cart/cart.go':
+      'package cart\n\n// Cart holds an Item or more\ntype Cart struct{ Items []Item }\n\nfunc New() *Cart { return &Cart{} }\n',
+    'cart/cart_test.go': 'package cart\n\nfunc TestNew() { cart := New(); _ = cart }\n',
+    'cart/doc.go': '// Package cart keeps what you buy.\npackage cart\n',
+    'cart/encode.go':
+      'package cart\n\nimport "encoding/json"\n\nfunc Encode(c *Cart) { json.Marshal(c) }\n',
+    'cart/item.go':
+      'package cart\n\ntype (\n\tItem struct{ Price int }\n\tItems []Item\n)\n\nfunc total(items []Item) int { return 0 }\n',
+    'cart/json.go': '//go:build !fast\n\npackage cart\n\nvar json = 1\n',
+    'cart/json_fast.go': '//go:build fast\n\npackage cart\n\nvar json = 2\n',
+    'cart/shadow.go': 'package cart\n\nfunc shadow() int { total := 3; return total }\n',
+    'cart/sum.go': 'package cart\n\nfunc (c *Cart) Total() int { return total(c.Items) }\n',
+    'shop/blank.go': 'package main\n\nimport _ "example.com/shop/cart"\n',
+    'shop/main.go':
+      'package main\n\nimport (\n\t"fmt"\n\tc "example.com/shop/cart"\n)\n\nfunc main() { fmt.Println(c.New(), "c.Item") }\n',
+    'shop/pay.go':
+      'package main\n\nimport "example.com/shop/cart"\n\nfunc pay(items ...cart.Item) {}\n',
+  };
+  const facts = analyzeFiles({
+    all: Object.keys(files).sort(),
+    read: (p) => files[p] ?? null,
+    root: '/x/shop',
+    name: 'shop',
+  });
+  /** @param {string} p */
+  const importsOf = (p) =>
+    facts.files
+      .find((f) => f.p === p)
+      .imp.map((i) => facts.files[i].p)
+      .sort()
+      .join();
+  /** @param {string} p */
+  const used = (p) => facts.files.find((f) => f.p === p).used;
+  check(
+    'a Go import counts for the files that declare the names used (by the name it’s imported as), not ones in a string',
+    importsOf('shop/main.go') === 'cart/cart.go' && importsOf('shop/pay.go') === 'cart/item.go',
+    [importsOf('shop/main.go'), importsOf('shop/pay.go')],
+  );
+  check(
+    'a package’s files use each other with no import, but a local variable or an import’s name isn’t that',
+    importsOf('cart/sum.go') === 'cart/cart.go,cart/item.go' &&
+      importsOf('cart/encode.go') === 'cart/cart.go' &&
+      importsOf('cart/shadow.go') === '' &&
+      importsOf('cart/cart_test.go') === 'cart/cart.go',
+    ['sum', 'encode', 'shadow', 'cart_test'].map((n) => importsOf(`cart/${n}.go`)),
+  );
+  check(
+    'so a comment-only doc.go and two build-tagged twins aren’t used, and a blank import still links the package',
+    used('cart/doc.go') === 0 &&
+      used('cart/json.go') === 0 &&
+      used('cart/json_fast.go') === 0 &&
+      importsOf('shop/blank.go') === 'cart/cart.go',
+    [used('cart/doc.go'), used('cart/json.go'), importsOf('shop/blank.go')],
+  );
+}
 // a project bigger than the sample: files outside it still count as users of the files inside it
 {
   const { analyzeFiles } = require('../electron/atlas-core.cjs');

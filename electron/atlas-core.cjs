@@ -5,7 +5,7 @@
 
 // the version of what analyze() finds; saved projects from an older one are read again (keep it equal to
 // ANALYSIS_VERSION in src/atlas/analyze.js)
-const ANALYSIS_VERSION = 9;
+const ANALYSIS_VERSION = 10;
 
 const SKIP = new Set([
   'node_modules',
@@ -581,7 +581,44 @@ const JS_RX =
 // names may span lines only inside parentheses: `from x import (a,\n b)`
 const PY_RX =
   /^[ \t]*from[ \t]+([.\w]+)[ \t]+import[ \t]+(?:\(([^)]*)\)|([\w*, \t]+))|^[ \t]*import[ \t]+([\w., \t]+)/gm;
-const GO_RX = /import\s*(?:\(\s*([\s\S]*?)\)|"([^"]+)")/g;
+// an import block, or one import with or without its own name for the package (`import yaml "gopkg.in/yaml.v3"`)
+const GO_RX = /import\s*(?:\(\s*([\s\S]*?)\)|(?:([\w.]+)\s+)?"([^"]+)")/g;
+const GO_IMPORT_LINE = /(?:^|\n)[ \t]*(?:([\w.]+)[ \t]+)?"([^"]+)"/g;
+// before a name that isn't a field or method of something (x.Name): not a letter or a dot, except `...Name`
+const GO_NOT_FIELD = String.raw`(^|[^\w.]|\.\.\.)`;
+const GO_NAME = new RegExp(String.raw`${GO_NOT_FIELD}([A-Za-z_]\w*)`, 'g');
+// the names a short variable declaration makes: `a, err := ...`
+const GO_LOCAL = /(^|[^\w.])([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*:=/g;
+// Go's comments and strings, taken out so a name in them isn't taken for a use of it (a line that starts a
+// declaration still starts one: a comment or string spanning lines ends before it)
+const GO_NOISE = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|`[^`]*`|'(?:\\.|[^'\\\n])+'/g;
+/** @param {string} text */
+const goCode = (text) => text.replace(GO_NOISE, ' ');
+/** the names a Go file declares at its top level: funcs, types, vars and consts (methods belong to a type)
+ * @param {string} code */
+function goDeclared(code) {
+  const names = new Set();
+  /** @param {string} list `a, b` */
+  const add = (list) => list.split(',').forEach((n) => names.add(n.trim()));
+  let inBlock = false;
+  for (const line of code.split('\n')) {
+    if (inBlock) {
+      if (line.startsWith(')')) inBlock = false;
+      else {
+        const m = /^\t([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)/.exec(line);
+        if (m) add(m[1]);
+      }
+      continue;
+    }
+    let m;
+    if ((m = /^func\s+([A-Za-z_]\w*)/.exec(line))) names.add(m[1]);
+    else if (/^(?:type|var|const)\s*\(/.test(line)) inBlock = true;
+    else if ((m = /^(?:type|var|const)\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)/.exec(line)))
+      add(m[1]);
+  }
+  for (const n of ['_', 'init', 'main']) names.delete(n);
+  return names;
+}
 const NODE_BUILTIN = new Set(
   'assert buffer child_process cluster crypto dgram dns events fs http http2 https module net os path perf_hooks process querystring readline stream string_decoder timers tls tty url util v8 vm worker_threads zlib'.split(
     ' ',
@@ -1003,6 +1040,34 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
       if (!dirFiles.has(d)) dirFiles.set(d, []);
       dirFiles.get(d).push(f.p);
     }
+  // a Go folder's package: its name, which of its files declares each top-level name, and the file that stands for
+  // it when an import of it shows none of its names (a blank import, or only methods)
+  const goPackages = new Map();
+  const goCodes = new Map();
+  /** a map file's Go code without comments and strings, worked out once @param {string} p @param {string} [text] */
+  const goCodeOf = (p, text) => {
+    if (!goCodes.has(p)) goCodes.set(p, goCode(text ?? (files[idx.get(p)]._t || read(p) || '')));
+    return goCodes.get(p);
+  };
+  /** @param {string} dir */
+  const goPackage = (dir) => {
+    if (goPackages.has(dir)) return goPackages.get(dir);
+    const paths = dirFiles.get(dir) || [];
+    const notTests = paths.filter((p) => !p.endsWith('_test.go'));
+    let pkg = null;
+    const names = new Map();
+    for (const p of notTests) {
+      const code = goCodeOf(p);
+      pkg = pkg || /^package\s+(\w+)/m.exec(code)?.[1] || null;
+      for (const n of goDeclared(code)) {
+        if (!names.has(n)) names.set(n, []);
+        names.get(n).push(p);
+      }
+    }
+    const found = paths.length ? { pkg, names, standIn: notTests[0] || paths[0] } : null;
+    goPackages.set(dir, found);
+    return found;
+  };
 
   /** what one file imports: this project's files (paths) and outside libraries @param {{ p: string, lang: string | null }} file @param {string} text */
   const importsOf = (file, text) => {
@@ -1045,21 +1110,70 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
           }
       }
     } else if (file.lang === 'Go') {
+      // Go imports a folder, not a file, so which file is used shows in the code: `gin.Context` is the file of
+      // the gin folder that declares Context. And a package's own files use each other's names with no import.
+      const code = idx.has(file.p) ? goCodeOf(file.p, text) : goCode(text);
+      const ownPackage = goPackage(posix.dirname(file.p));
+      const ownPkgName = /^package\s+(\w+)/m.exec(code)?.[1];
+      /** @type {[string | undefined, string][]} what it imports: [its own name for it, if any, path] */
+      const imports = [];
       let match;
       GO_RX.lastIndex = 0;
-      while ((match = GO_RX.exec(text))) {
-        const specs = match[2]
-          ? [match[2]]
-          : [...(match[1] || '').matchAll(/"([^"]+)"/g)].map((x) => x[1]);
-        for (const s of specs) {
-          const mod = goModules.find((m) => s === m.name || s.startsWith(`${m.name}/`));
-          if (mod) {
-            const d = posix.join(mod.dir, s.slice(mod.name.length + 1));
-            const fs2 = dirFiles.get(d === '' ? '.' : d);
-            // (the package's first file that isn't a test stands for the package)
-            if (fs2?.length) imp.add(fs2.find((x) => !x.endsWith('_test.go')) || fs2[0]);
-          } else if (s.includes('.')) ext.add(s.split('/').slice(0, 3).join('/'));
+      while ((match = GO_RX.exec(text)))
+        if (match[3]) imports.push([match[2], match[3]]);
+        else
+          for (const line of (match[1] || '').matchAll(GO_IMPORT_LINE))
+            imports.push([line[1], line[2]]);
+      // this repo's packages it imports, and the name each goes by in this file
+      const repoImports = [];
+      // names that mean something else in this file: what it calls its imports (`json` for encoding/json, beside
+      // a build-tagged twin's `var json`), what it makes a local variable of (`tracer := ...` beside a type called
+      // tracer), and what it declares itself (a build-tagged twin declares it too)
+      const locals = new Set([ownPkgName]);
+      for (const [alias, importPath] of imports) {
+        const mod = goModules.find(
+          (m) => importPath === m.name || importPath.startsWith(`${m.name}/`),
+        );
+        if (mod) {
+          const dir = posix.join(mod.dir, importPath.slice(mod.name.length + 1));
+          const imported = goPackage(dir === '' ? '.' : dir);
+          if (!imported) continue;
+          repoImports.push({ imported, nameHere: alias || imported.pkg });
+          locals.add(alias || imported.pkg || '');
+        } else {
+          if (importPath.includes('.')) ext.add(importPath.split('/').slice(0, 3).join('/'));
+          const lastPart =
+            importPath
+              .split('/')
+              .filter((part) => !/^v\d+$/.test(part))
+              .pop() || '';
+          locals.add(alias || lastPart.replace(/\.v\d+$/, '').replace(/^go-|-go$/g, ''));
         }
+      }
+      if (ownPackage && ownPkgName && ownPkgName === ownPackage.pkg) {
+        for (const m of code.matchAll(GO_LOCAL))
+          m[2].split(',').forEach((n) => locals.add(n.trim()));
+        for (const m of code.matchAll(GO_NAME)) {
+          const declaredIn = ownPackage.names.get(m[2]);
+          if (declaredIn && !locals.has(m[2]) && !declaredIn.includes(file.p))
+            declaredIn.forEach((p) => imp.add(p));
+        }
+      }
+      for (const { imported, nameHere } of repoImports) {
+        let named = false;
+        if (nameHere && nameHere !== '_') {
+          const uses =
+            nameHere === '.'
+              ? new RegExp(`${GO_NOT_FIELD}([A-Z]\\w*)`, 'g')
+              : new RegExp(`${GO_NOT_FIELD}${nameHere}\\.([A-Z]\\w*)`, 'g');
+          for (const m of code.matchAll(uses))
+            for (const p of imported.names.get(m[2]) || []) {
+              imp.add(p);
+              named = true;
+            }
+        }
+        // (an import that shows none of its names, like a blank one: the package's first file stands for it)
+        if (!named) imp.add(imported.standIn);
       }
     }
     imp.delete(file.p);

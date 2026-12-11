@@ -16,7 +16,7 @@ const CAT_ORDER = Object.keys(CATS);
 
 // the version of what electron/atlas.cjs finds in a project (its facts.v); a saved project from an older version is
 // read again when it's opened. Keep the two equal.
-export const ANALYSIS_VERSION = 9;
+export const ANALYSIS_VERSION = 10;
 
 const norm = (s) => String(s).toLowerCase().replace(/_/g, '-');
 
