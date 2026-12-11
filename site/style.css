@@ -129,6 +129,9 @@ p {
   font-size: 13px;
   margin-top: 16px;
 }
+.fine.also {
+  margin-top: 4px;
+}
 .fine a {
   color: var(--fg-2);
   text-decoration: underline;

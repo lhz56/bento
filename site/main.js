@@ -204,9 +204,9 @@ const windows = otherComputer && /Windows/.test(navigator.userAgent);
 // (Android says Linux too, but it's a phone or tablet: handheld above)
 const linux = otherComputer && /Linux|X11/.test(navigator.userAgent);
 const LINUX_BUILD =
-  'https://github.com/lhz56/bento-releases/releases/download/v0.3.13/Bento-0.3.13-x86_64.AppImage';
+  'https://github.com/lhz56/bento-releases/releases/download/v0.3.14/Bento-0.3.14-x86_64.AppImage';
 const WINDOWS_BUILD =
-  'https://github.com/lhz56/bento-releases/releases/download/v0.3.13/Bento-0.3.13-x64.exe';
+  'https://github.com/lhz56/bento-releases/releases/download/v0.3.14/Bento-0.3.14-x64.exe';
 if (handheld || otherComputer) {
   // (only the home page has these two; the other pages have just the download links)
   const tryIt = $('[data-try]');
@@ -239,6 +239,8 @@ if (handheld || otherComputer) {
     a.textContent = 'Try it';
     a.href = '/try/';
   });
+  // (their own build is the button now, so the line pointing at it goes)
+  if (windows || linux) $('.hero .fine.also')?.remove();
   const eyebrow = $('.hero .eyebrow');
   if (eyebrow) eyebrow.textContent = 'Free and open source · in your browser';
   const fine = $('.hero .fine');
