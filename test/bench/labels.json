@@ -1,0 +1,344 @@
+{
+  "about": "Hand-written answers for the no-AI benchmark (test/bench.test.mjs), each from reading the repo at the pinned commit. entryAnyOf: files accepted as the one place it starts. readFirstPool: at least two of the three files to read first must be here. flow: chain (a few files in a row from the start, by imports) or abstain (Bento can't trace it honestly). forbid: path patterns no answer may ever name (tests, docs, examples, copied-in code). set: tuning (the engine is tuned on these) or holdout (never tuned on; reported as is).",
+  "repos": [
+    {
+      "full": "expressjs/express",
+      "sha": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+      "set": "tuning",
+      "kind": "lib",
+      "entryAnyOf": ["index.js", "lib/express.js"],
+      "readFirstPool": ["index.js", "lib/express.js", "lib/application.js", "lib/request.js", "lib/response.js", "lib/utils.js", "lib/view.js"],
+      "flow": "chain",
+      "forbid": ["^test/", "^examples/", "^benchmarks/"],
+      "note": "index.js is one line: module.exports = require('./lib/express')."
+    },
+    {
+      "full": "pallets/flask",
+      "sha": "49943b5a94413a530761350f04e896f76e8d620e",
+      "set": "tuning",
+      "kind": "lib",
+      "entryAnyOf": ["src/flask/__init__.py", "src/flask/app.py"],
+      "readFirstPool": ["src/flask/__init__.py", "src/flask/app.py", "src/flask/sansio/app.py", "src/flask/ctx.py", "src/flask/blueprints.py", "src/flask/sansio/scaffold.py", "src/flask/wrappers.py", "src/flask/helpers.py", "src/flask/globals.py", "src/flask/views.py", "src/flask/config.py"],
+      "flow": "chain",
+      "forbid": ["^tests/", "^examples/", "^docs/"],
+      "note": "A library; its `flask` command (flask.cli:main, __main__.py) is a helper, not where the library starts."
+    },
+    {
+      "full": "axios/axios",
+      "sha": "26fd9fd43a0c8690341a4254abcd60649c27e9c2",
+      "set": "tuning",
+      "kind": "lib",
+      "entryAnyOf": ["index.js", "lib/axios.js"],
+      "readFirstPool": ["index.js", "lib/axios.js", "lib/core/Axios.js", "lib/core/dispatchRequest.js", "lib/adapters/adapters.js", "lib/adapters/http.js", "lib/adapters/xhr.js", "lib/adapters/fetch.js", "lib/defaults/index.js", "lib/utils.js", "lib/core/InterceptorManager.js", "lib/core/mergeConfig.js"],
+      "flow": "chain",
+      "forbid": ["^sandbox/", "^examples/", "^test/", "^tests/", "^docs/", "^scripts/", "^gulpfile\\.js$", "^rollup\\.config\\.js$"],
+      "note": "package.json start runs sandbox/server.js, a playground: never the answer for a library."
+    },
+    {
+      "full": "psf/requests",
+      "sha": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+      "set": "tuning",
+      "kind": "lib",
+      "entryAnyOf": ["src/requests/__init__.py", "src/requests/api.py"],
+      "readFirstPool": ["src/requests/__init__.py", "src/requests/api.py", "src/requests/sessions.py", "src/requests/models.py", "src/requests/adapters.py", "src/requests/utils.py", "src/requests/exceptions.py"],
+      "flow": "chain",
+      "forbid": ["^tests/", "^docs/", "^ext/", "^setup\\.py$"]
+    },
+    {
+      "full": "lodash/lodash",
+      "sha": "2b5e6f7399a7b48005140b5d5c6bc6c0e62919a8",
+      "set": "tuning",
+      "kind": "lib",
+      "entryAnyOf": ["lodash.js"],
+      "readFirstPool": ["lodash.js", "fp/_baseConvert.js", "fp/_mapping.js"],
+      "readFirstMin": 1,
+      "flow": "abstain",
+      "forbid": ["^test/", "^perf/", "^vendor/", "^dist/", "^lib/main/", "^lib/fp/", "^lib/common/"],
+      "note": "One 17,000-line file (over the browser's size cap, so its text is never fetched); lib/ holds build scripts."
+    },
+    {
+      "full": "colinhacks/zod",
+      "sha": "9758cb66f47e82328f80ca59974dad0707f9ed48",
+      "set": "tuning",
+      "kind": "lib",
+      "entryAnyOf": ["packages/zod/src/index.ts", "packages/zod/src/v4/classic/external.ts"],
+      "readFirstPool": ["packages/zod/src/index.ts", "packages/zod/src/v4/classic/external.ts", "packages/zod/src/v4/classic/schemas.ts", "packages/zod/src/v4/core/schemas.ts", "packages/zod/src/v4/core/core.ts", "packages/zod/src/v4/core/parse.ts", "packages/zod/src/v4/core/checks.ts", "packages/zod/src/v4/core/util.ts", "packages/zod/src/v4/index.ts", "packages/zod/src/v4/core/index.ts", "packages/zod/src/v4/classic/parse.ts", "packages/zod/src/v4/core/api.ts"],
+      "flow": "chain",
+      "forbid": ["^packages/(docs|docs-v3|bench|integration|treeshake|tsc|resolution)/", "(^|/)tests/", "^play\\.ts$", "^scripts/", "^mm\\.mjs$"]
+    },
+    {
+      "full": "gin-gonic/gin",
+      "sha": "eb4d4b52e5a0cf794e915ac2a62f0b0e3c631fa8",
+      "set": "tuning",
+      "kind": "lib",
+      "entryAnyOf": ["gin.go"],
+      "readFirstPool": ["gin.go", "context.go", "routergroup.go", "tree.go", "render/render.go", "binding/binding.go", "logger.go", "recovery.go", "response_writer.go"],
+      "flow": "chain",
+      "forbid": ["_test\\.go$", "^examples/", "^docs/", "^testdata/", "^test_helpers\\.go$"]
+    },
+    {
+      "full": "jqlang/jq",
+      "sha": "0ae0618cff9e563f53e8f8da7e8a0faddd82e2bf",
+      "set": "tuning",
+      "kind": "cli",
+      "entryAnyOf": ["src/main.c"],
+      "readFirstPool": ["src/main.c", "src/execute.c", "src/compile.c", "src/jv.c", "src/parser.c", "src/builtin.c", "src/lexer.c", "src/jv_parse.c", "src/jv_print.c", "src/jq.h", "src/jv.h"],
+      "flow": "abstain",
+      "forbid": ["^tests/", "^vendor/", "^docs/", "^scripts/", "^build/", "^src/jq_test\\.c$", "^src/inject_errors\\.c$"]
+    },
+    {
+      "full": "BurntSushi/ripgrep",
+      "sha": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+      "set": "tuning",
+      "kind": "cli",
+      "entryAnyOf": ["crates/core/main.rs"],
+      "readFirstPool": ["crates/core/main.rs", "crates/core/search.rs", "crates/core/flags/mod.rs", "crates/core/flags/hiargs.rs", "crates/core/flags/parse.rs", "crates/core/flags/defs.rs", "crates/core/haystack.rs", "crates/searcher/src/lib.rs", "crates/printer/src/standard.rs", "crates/grep/src/lib.rs", "crates/ignore/src/walk.rs"],
+      "flow": "chain",
+      "forbid": ["^tests/", "^benchsuite/", "^fuzz/", "^ci/", "^scripts/", "^build\\.rs$"]
+    },
+    {
+      "full": "httpie/cli",
+      "sha": "5b604c37c6c67e18e7c3e9aee6c88a8c22b98345",
+      "set": "tuning",
+      "kind": "cli",
+      "entryAnyOf": ["httpie/__main__.py", "httpie/core.py"],
+      "readFirstPool": ["httpie/__main__.py", "httpie/core.py", "httpie/cli/definition.py", "httpie/cli/argparser.py", "httpie/client.py", "httpie/output/writer.py", "httpie/sessions.py", "httpie/models.py", "httpie/context.py"],
+      "flow": "chain",
+      "forbid": ["^tests/", "^docs/", "^extras/", "^setup\\.py$"],
+      "note": "setup.cfg: http = httpie.__main__:main, which calls httpie.core.main."
+    },
+    {
+      "full": "spf13/cobra",
+      "sha": "adbc8813901bba65827259daa8e22ff94ec1f30e",
+      "set": "tuning",
+      "kind": "lib",
+      "entryAnyOf": ["cobra.go", "command.go"],
+      "readFirstPool": ["command.go", "cobra.go", "args.go", "completions.go", "flag_groups.go", "shell_completions.go"],
+      "flow": "chain",
+      "forbid": ["_test\\.go$", "^site/", "^doc/", "^assets/"]
+    },
+    {
+      "full": "junegunn/fzf",
+      "sha": "75bf7e10a37a1083bad048e520b61214652773a8",
+      "set": "tuning",
+      "kind": "cli",
+      "entryAnyOf": ["main.go", "src/core.go"],
+      "readFirstPool": ["main.go", "src/core.go", "src/options.go", "src/terminal.go", "src/matcher.go", "src/reader.go", "src/pattern.go", "src/merger.go", "src/item.go", "src/chunklist.go"],
+      "flow": "chain",
+      "forbid": ["_test\\.go$", "^test/", "^plugin/", "^shell/", "^doc/", "^man/", "^bin/", "^install"]
+    },
+    {
+      "full": "yt-dlp/yt-dlp",
+      "sha": "78bf75243d089eaa8b827de6f56e8f8816917c4d",
+      "set": "tuning",
+      "kind": "cli",
+      "entryAnyOf": ["yt_dlp/__init__.py", "yt_dlp/__main__.py"],
+      "readFirstPool": ["yt_dlp/__init__.py", "yt_dlp/__main__.py", "yt_dlp/YoutubeDL.py", "yt_dlp/options.py", "yt_dlp/extractor/common.py", "yt_dlp/downloader/common.py", "yt_dlp/postprocessor/common.py", "yt_dlp/utils/_utils.py", "yt_dlp/networking/common.py", "yt_dlp/extractor/extractors.py"],
+      "flow": "chain",
+      "forbid": ["^test/", "^devscripts/", "^bundle/"],
+      "note": "pyproject: yt-dlp = yt_dlp:main, defined in yt_dlp/__init__.py."
+    },
+    {
+      "full": "lhz56/bento",
+      "sha": "89df4bda9c1c6513b0404d791c27249640f9bcb4",
+      "set": "tuning",
+      "kind": "app",
+      "entryAnyOf": ["electron/main.cjs", "src/main.jsx"],
+      "readFirstPool": ["electron/main.cjs", "src/main.jsx", "src/App.jsx", "electron/atlas-core.cjs", "electron/providers.cjs", "electron/preload.cjs", "src/web.js", "src/ui/Atlas.jsx", "src/lesson.js", "electron/atlas.cjs", "src/remote.js", "src/store.js"],
+      "flow": "chain",
+      "forbid": ["^test/", "^scripts/", "^site/", "^docs/"],
+      "note": "Electron: package.json main is electron/main.cjs; the window loads index.html, whose script is src/main.jsx."
+    },
+    {
+      "full": "excalidraw/excalidraw",
+      "sha": "1a5b7f4e99f65895865e79f2aeb9e8d73d3d9518",
+      "set": "tuning",
+      "kind": "monorepo",
+      "entryAnyOf": ["excalidraw-app/index.tsx", "excalidraw-app/App.tsx", "packages/excalidraw/index.tsx"],
+      "readFirstPool": ["excalidraw-app/index.tsx", "excalidraw-app/App.tsx", "packages/excalidraw/index.tsx", "packages/excalidraw/components/App.tsx", "packages/element/src/Scene.ts", "packages/excalidraw/scene/Renderer.ts", "packages/excalidraw/renderer/staticScene.ts", "packages/excalidraw/appState.ts", "packages/excalidraw/types.ts", "packages/element/src/index.ts", "packages/common/src/index.ts", "packages/excalidraw/actions/index.ts"],
+      "flow": "chain",
+      "forbid": ["^examples/", "^dev-docs/", "^scripts/", "(^|/)tests/", "__tests__/", "^firebase-project/", "\\.test\\.tsx?$"],
+      "note": "Root start: pnpm --dir excalidraw-app start; excalidraw-app/index.tsx calls createRoot."
+    },
+    {
+      "full": "shadcn-ui/taxonomy",
+      "sha": "298a8857c7128a0d121e7f699dfd729f23b3966d",
+      "set": "tuning",
+      "kind": "app",
+      "entryAnyOf": ["app/layout.tsx", "app/(marketing)/page.tsx", "app/(marketing)/layout.tsx"],
+      "readFirstPool": ["app/layout.tsx", "app/(marketing)/page.tsx", "app/(marketing)/layout.tsx", "app/(dashboard)/dashboard/page.tsx", "app/(dashboard)/dashboard/layout.tsx", "lib/db.ts", "lib/auth.ts", "lib/session.ts", "middleware.ts", "app/api/posts/route.ts", "config/site.ts", "lib/utils.ts", "components/main-nav.tsx"],
+      "flow": "chain",
+      "forbid": ["^content/", "^public/"],
+      "note": "Next.js app router: app/layout.tsx wraps every page."
+    },
+    {
+      "full": "django/djangoproject.com",
+      "sha": "cd8cfd393e9307f66def21274e44d588ad199b8c",
+      "set": "tuning",
+      "kind": "app",
+      "entryAnyOf": ["manage.py", "djangoproject/urls/www.py", "djangoproject/wsgi.py"],
+      "readFirstPool": ["manage.py", "djangoproject/urls/www.py", "djangoproject/settings/common.py", "djangoproject/wsgi.py", "blog/models.py", "blog/views.py", "docs/models.py", "docs/views.py", "releases/models.py", "fundraising/models.py", "members/models.py", "docs/urls.py", "djangoproject/urls/docs.py"],
+      "flow": "chain",
+      "forbid": ["(^|/)tests\\.py$", "(^|/)tests/", "^scripts/", "^svntogit/", "^locale/", "^docker-entrypoint", "(^|/)test_[^/]*\\.py$"],
+      "note": "Django: manage.py; settings/common.py sets ROOT_URLCONF = djangoproject.urls.www. Its docs/ folder is a real Django app (the documentation site)."
+    },
+    {
+      "full": "gothinkster/golang-gin-realworld-example-app",
+      "sha": "de2be2ab883217c609a22b3872f200d9fad9cfb9",
+      "set": "tuning",
+      "kind": "app",
+      "entryAnyOf": ["hello.go"],
+      "readFirstPool": ["hello.go", "users/routers.go", "articles/routers.go", "common/database.go", "users/models.go", "articles/models.go", "users/middlewares.go", "common/utils.go", "users/serializers.go", "articles/serializers.go", "users/validators.go", "articles/validators.go"],
+      "flow": "chain",
+      "forbid": ["_test\\.go$", "^scripts/"],
+      "note": "package main + func main() is in hello.go, which starts gin and registers the routes."
+    },
+    {
+      "full": "vitejs/vite",
+      "sha": "b021d811b97b565993924d8711a1162926ad4d52",
+      "set": "tuning",
+      "kind": "monorepo",
+      "entryAnyOf": ["packages/vite/bin/vite.js", "packages/vite/src/node/cli.ts", "packages/vite/src/node/index.ts"],
+      "readFirstPool": ["packages/vite/bin/vite.js", "packages/vite/src/node/cli.ts", "packages/vite/src/node/index.ts", "packages/vite/src/node/server/index.ts", "packages/vite/src/node/config.ts", "packages/vite/src/node/build.ts", "packages/vite/src/node/plugins/index.ts", "packages/vite/src/client/client.ts", "packages/vite/src/node/server/middlewares/transform.ts", "packages/vite/src/node/server/transformRequest.ts", "packages/vite/src/node/plugin.ts", "packages/vite/src/node/utils.ts"],
+      "flow": "chain",
+      "forbid": ["^playground/", "^docs/", "^scripts/", "__tests__/", "__tests_dts__/", "^packages/create-vite/template-"],
+      "note": "packages/vite/bin/vite.js imports ../dist/node/cli.js, built from src/node/cli.ts."
+    },
+    {
+      "full": "redis/redis",
+      "sha": "666220065b7cd5073fde6d176dbd278b510c263c",
+      "set": "tuning",
+      "kind": "app",
+      "entryAnyOf": ["src/server.c"],
+      "readFirstPool": ["src/server.c", "src/server.h", "src/networking.c", "src/db.c", "src/object.c", "src/ae.c", "src/dict.c", "src/t_string.c", "src/config.c", "src/aof.c", "src/rdb.c"],
+      "flow": "abstain",
+      "forbid": ["^tests/", "^deps/", "^utils/", "^src/redis-benchmark\\.c$", "^src/(setproctitle|localtime|siphash|mt19937-64)\\.c$"],
+      "note": "int main() of the server is in src/server.c; the other main()s are redis-cli, redis-benchmark and self-tests behind #ifdef."
+    },
+    {
+      "full": "serde-rs/serde",
+      "sha": "0233d417233589e5429d6235cacdb93d738d543a",
+      "set": "tuning",
+      "kind": "lib",
+      "entryAnyOf": ["serde/src/lib.rs", "serde_core/src/lib.rs"],
+      "readFirstPool": ["serde/src/lib.rs", "serde_core/src/lib.rs", "serde_core/src/ser/mod.rs", "serde_core/src/de/mod.rs", "serde_derive/src/lib.rs", "serde_derive/src/ser.rs", "serde_derive/src/de.rs", "serde_core/src/crate_root.rs", "serde_core/src/macros.rs"],
+      "flow": "chain",
+      "forbid": ["^test_suite/", "(^|/)build\\.rs$"],
+      "note": "A Cargo workspace whose crates are serde and its helpers (serde_core, serde_derive)."
+    },
+    {
+      "full": "fastify/fastify",
+      "sha": "237b5e77cbffb1f1ff74a32ff03fe135cc6401a9",
+      "set": "holdout",
+      "kind": "lib",
+      "entryAnyOf": ["fastify.js"],
+      "readFirstPool": ["fastify.js", "lib/route.js", "lib/server.js", "lib/reply.js", "lib/request.js", "lib/handle-request.js", "lib/hooks.js", "lib/context.js", "lib/content-type-parser.js", "lib/errors.js"],
+      "flow": "chain",
+      "forbid": ["^test/", "^docs/", "^examples/", "^integration/", "^build/", "^scripts/", "^types/"]
+    },
+    {
+      "full": "encode/httpx",
+      "sha": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "set": "holdout",
+      "kind": "lib",
+      "entryAnyOf": ["httpx/__init__.py", "httpx/_api.py", "httpx/_client.py"],
+      "readFirstPool": ["httpx/__init__.py", "httpx/_api.py", "httpx/_client.py", "httpx/_models.py", "httpx/_transports/default.py", "httpx/_config.py", "httpx/_urls.py", "httpx/_content.py"],
+      "flow": "chain",
+      "forbid": ["^tests/", "^docs/", "^scripts/"],
+      "note": "pyproject has httpx = httpx:main, an optional command (extras [cli]); the library is the package."
+    },
+    {
+      "full": "sharkdp/bat",
+      "sha": "51f0085f39eb9898a4ff6b1a1ed05749cff7761f",
+      "set": "holdout",
+      "kind": "cli",
+      "entryAnyOf": ["src/bin/bat/main.rs"],
+      "readFirstPool": ["src/bin/bat/main.rs", "src/bin/bat/app.rs", "src/controller.rs", "src/printer.rs", "src/lib.rs", "src/assets.rs", "src/bin/bat/clap_app.rs", "src/pretty_printer.rs", "src/config.rs", "src/input.rs"],
+      "flow": "chain",
+      "forbid": ["^tests/", "^examples/", "^assets/", "^build/", "^diagnostics/", "^doc/", "(^|/)build\\.rs$"]
+    },
+    {
+      "full": "cli/cli",
+      "sha": "402901daf95f1035868ff9b3ca73ed4e5a9c9e5c",
+      "set": "holdout",
+      "kind": "cli",
+      "entryAnyOf": ["cmd/gh/main.go", "internal/ghcmd/cmd.go"],
+      "readFirstPool": ["cmd/gh/main.go", "internal/ghcmd/cmd.go", "pkg/cmd/root/root.go", "pkg/cmdutil/factory.go", "pkg/cmd/factory/default.go", "api/client.go", "pkg/iostreams/iostreams.go"],
+      "flow": "chain",
+      "forbid": ["_test\\.go$", "^cmd/gen-docs/", "^acceptance/", "^test/", "^docs/", "^script/", "^evals/", "^build/"]
+    },
+    {
+      "full": "psf/black",
+      "sha": "6afc958c2591bde57e9ff1c10896e8e2ff5b0dd1",
+      "set": "holdout",
+      "kind": "cli",
+      "entryAnyOf": ["src/black/__init__.py", "src/black/__main__.py"],
+      "readFirstPool": ["src/black/__init__.py", "src/black/linegen.py", "src/black/nodes.py", "src/black/parsing.py", "src/black/mode.py", "src/black/lines.py", "src/black/comments.py", "src/blib2to3/pytree.py", "src/black/files.py"],
+      "flow": "chain",
+      "forbid": ["^tests/", "^docs/", "^scripts/", "^profiling/", "^gallery/", "^action/"]
+    },
+    {
+      "full": "tj/commander.js",
+      "sha": "1000d9999b5390900577a46f7fd51e9f8a1ec9b5",
+      "set": "holdout",
+      "kind": "lib",
+      "entryAnyOf": ["index.js", "lib/command.js"],
+      "readFirstPool": ["index.js", "lib/command.js", "lib/option.js", "lib/help.js", "lib/argument.js", "lib/error.js"],
+      "flow": "chain",
+      "forbid": ["^tests/", "^examples/", "^docs/", "^typings/"]
+    },
+    {
+      "full": "louislam/uptime-kuma",
+      "sha": "345293f809d2baa6dfb7f9368fa40b4327c69d94",
+      "set": "holdout",
+      "kind": "app",
+      "entryAnyOf": ["server/server.js", "src/main.js"],
+      "readFirstPool": ["server/server.js", "server/uptime-kuma-server.ts", "server/model/monitor.js", "server/database.js", "src/main.js", "src/App.vue", "server/client.js", "server/notification.js", "server/settings.js", "src/router.js"],
+      "flow": "chain",
+      "forbid": ["^test/", "^extra/", "^docker/", "^db/"],
+      "note": "start → start-server → node server/server.js; the Dockerfile runs the same file."
+    },
+    {
+      "full": "pallets/click",
+      "sha": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+      "set": "holdout",
+      "kind": "lib",
+      "entryAnyOf": ["src/click/__init__.py", "src/click/core.py"],
+      "readFirstPool": ["src/click/__init__.py", "src/click/core.py", "src/click/decorators.py", "src/click/types.py", "src/click/termui.py", "src/click/utils.py", "src/click/exceptions.py", "src/click/formatting.py"],
+      "flow": "chain",
+      "forbid": ["^tests/", "^examples/", "^docs/"]
+    },
+    {
+      "full": "filebrowser/filebrowser",
+      "sha": "833d908884d5c801f30f5c098d7977177eb3a36b",
+      "set": "holdout",
+      "kind": "app",
+      "entryAnyOf": ["main.go", "cmd/root.go", "cmd/cmd.go"],
+      "readFirstPool": ["main.go", "cmd/root.go", "cmd/cmd.go", "http/http.go", "http/resource.go", "files/file.go", "storage/storage.go", "frontend/src/main.ts", "settings/settings.go", "users/users.go"],
+      "flow": "chain",
+      "forbid": ["_test\\.go$", "^docs/", "^docker/", "(^|/)tests/"],
+      "note": "main.go calls cmd.Execute (cmd/cmd.go), whose root command starts the web server."
+    },
+    {
+      "full": "trpc/trpc",
+      "sha": "a2f63c833a6a7cd448a795cdf0c159ac99d801db",
+      "set": "holdout",
+      "kind": "monorepo",
+      "entryAnyOf": ["packages/server/src/index.ts", "packages/server/src/@trpc/server/index.ts", "packages/client/src/index.ts"],
+      "readFirstPool": ["packages/server/src/index.ts", "packages/server/src/@trpc/server/index.ts", "packages/server/src/unstable-core-do-not-import/router.ts", "packages/server/src/unstable-core-do-not-import/procedureBuilder.ts", "packages/server/src/unstable-core-do-not-import/initTRPC.ts", "packages/client/src/index.ts", "packages/client/src/createTRPCClient.ts", "packages/server/src/unstable-core-do-not-import/http/resolveResponse.ts", "packages/server/src/unstable-core-do-not-import.ts"],
+      "flow": "chain",
+      "forbid": ["^examples/", "^www/", "^packages/tests/", "^scripts/", "__tests__/", "\\.test\\.tsx?$", "^tooling/"]
+    },
+    {
+      "full": "antirez/kilo",
+      "sha": "323d93b29bd89a2cb446de90c4ed4fea1764176e",
+      "set": "holdout",
+      "kind": "cli",
+      "entryAnyOf": ["kilo.c"],
+      "readFirstPool": ["kilo.c"],
+      "readFirstMin": 1,
+      "flow": "abstain",
+      "forbid": []
+    }
+  ]
+}

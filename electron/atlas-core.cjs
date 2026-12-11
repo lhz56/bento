@@ -731,8 +731,11 @@ function ownCodeOf(all) {
   const vendored = code.filter((p) => isVendored(p, main)).length;
   return { main, markVendored: vendored > 0 && vendored < code.length - vendored };
 }
-/** @param {string[]} all @param {number} [max] @param {{ main: string, markVendored: boolean }} [own] */
-function pickFiles(all, max = 3000, own = ownCodeOf(all)) {
+/**
+ * @param {string[]} all @param {number} [max] @param {{ main: string, markVendored: boolean }} [own]
+ * @param {string[]} [prefer] files read whatever else is left out: where the project starts (entryCandidates)
+ */
+function pickFiles(all, max = 3000, own = ownCodeOf(all), prefer = []) {
   const cands = all.filter((p) => !skipPath(p) && isTextPath(p));
   if (cands.length <= max) return { picked: cands, of: cands.length };
   const area = (p) => {
@@ -749,16 +752,17 @@ function pickFiles(all, max = 3000, own = ownCodeOf(all)) {
   const isOwn = (p) => rank(p) < 1;
   // (and each project's own package.json, tsconfig and go.mod in a repo of several: they say what it's called and
   // what its imports mean)
-  const keep = new Set(
-    cands
-      .filter(
-        (p) =>
-          ALWAYS.test(p) ||
-          (MONO.test(p.split('/')[0]) &&
-            /^[^/]+\/[^/]+\/(package\.json|tsconfig\.json|jsconfig\.json|go\.mod)$/.test(p)),
-      )
-      .slice(0, Math.floor(max / 10)),
-  );
+  const candSet = new Set(cands);
+  const keep = new Set(prefer.filter((p) => candSet.has(p)).slice(0, Math.floor(max / 4)));
+  for (const p of cands
+    .filter(
+      (p) =>
+        ALWAYS.test(p) ||
+        (MONO.test(p.split('/')[0]) &&
+          /^[^/]+\/[^/]+\/(package\.json|tsconfig\.json|jsconfig\.json|go\.mod)$/.test(p)),
+    )
+    .slice(0, Math.floor(max / 10)))
+    keep.add(p);
   // every part of the project gets a fair turn, round by round, best files first
   const fill = (list, upTo) => {
     const groups = new Map();
@@ -783,6 +787,416 @@ function pickFiles(all, max = 3000, own = ownCodeOf(all)) {
   fill(cands.filter(isOwn), Math.floor(max * 0.8));
   fill(cands, max);
   return { picked: cands.filter((p) => keep.has(p)), of: cands.length };
+}
+
+// --------------------------------------------------------------------------- where a project says it starts
+// The files a project names as where it starts, read from its own manifests before anything else: package.json
+// (bin, exports, main, the start and dev scripts), pyproject.toml / setup.cfg / setup.py (its commands), Cargo.toml,
+// a Dockerfile or Procfile, the script an index.html loads, and a framework's own files (Next.js, Django). The web
+// version fetches these first (gatherFiles), so the 400-file sample never leaves out where a project begins.
+const MANIFEST =
+  /(^|\/)(readme(\.[a-z]+)?|package\.json|pyproject\.toml|setup\.py|setup\.cfg|go\.mod|go\.work|cargo\.toml|dockerfile|procfile|manage\.py|index\.html|pnpm-workspace\.yaml|lerna\.json|tsconfig\.json|jsconfig\.json|requirements[^/]*\.txt|gemfile|composer\.json|pubspec\.yaml|deno\.jsonc?)$/i;
+// folders whose manifests are someone else's example, never the project's own
+const ASIDE =
+  /(^|\/)(examples?|samples?|demos?|playgrounds?|fixtures?|templates?|template-[\w-]+|sandbox|benchmarks?|bench|e2e|docs?|website|site)(\/|$)/i;
+/** the manifests and readme a reading needs before choosing its sample @param {string[]} all */
+function fetchFirst(all) {
+  return all
+    .filter(
+      (p) =>
+        MANIFEST.test(p) &&
+        p.split('/').length <= 3 &&
+        (!/(^|\/)readme/i.test(p) || !p.includes('/')) &&
+        !TESTY.test(p) &&
+        !ASIDE.test(p) &&
+        !isVendored(p),
+    )
+    .sort((a, b) => a.split('/').length - b.split('/').length)
+    .slice(0, 60);
+}
+const BUILT_DIR = /^(dist|build|lib|out|es|esm|cjs|umd|types)\//;
+/** the file a path means, as JavaScript resolves it: x → x.ts, x/index.ts … */
+function findJs(set, base) {
+  for (const e of JS_EXT) if (set.has(base + e)) return base + e;
+  const stripped = base.replace(/\.(js|jsx|mjs|cjs|d\.ts|d\.mts|d\.cts)$/, '');
+  for (const e of JS_EXT) if (set.has(stripped + e)) return stripped + e;
+  return null;
+}
+/**
+ * A path a manifest names (./dist/node/index.js), as the file in the repo it's built from (src/node/index.ts).
+ * @param {Set<string>} set @param {string} dir the manifest's folder ('' at the top) @param {string} spec
+ */
+function sourceOf(set, dir, spec) {
+  if (typeof spec !== 'string' || !spec || /^[a-z]+:/i.test(spec)) return null;
+  const rel = spec.replace(/^\.\//, '').replace(/^\//, '');
+  const at = posix.join(dir || '.', rel);
+  const direct = set.has(at) ? at : findJs(set, at);
+  if (direct) return direct;
+  if (BUILT_DIR.test(rel)) {
+    const src = rel.replace(BUILT_DIR, '').replace(/\.(d\.)?[cm]?[jt]sx?$/, '');
+    for (const guess of [`src/${src}`, src, `src/${src.split('/').pop()}`])
+      if (guess) {
+        const found = findJs(set, posix.join(dir || '.', guess));
+        if (found) return found;
+      }
+  }
+  return null;
+}
+/** a Python module (pkg.sub) as its file, from the project's folder or its src/ @param {Set<string>} set */
+function pyFile(set, dir, mod) {
+  const rel = String(mod).replace(/\./g, '/');
+  for (const root of [dir, dir ? `${dir}/src` : 'src'].filter((x) => x !== undefined)) {
+    const b = root ? `${root}/${rel}` : rel;
+    if (set.has(`${b}.py`)) return `${b}.py`;
+    if (set.has(`${b}/__init__.py`)) return `${b}/__init__.py`;
+  }
+  return null;
+}
+const tomlSection = (text, name) => {
+  const rx = new RegExp(
+    `^\\[${name.replace(/[.[\]]/g, '\\$&')}\\][ \\t]*$([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`,
+    'm',
+  );
+  return rx.exec(text)?.[1] || '';
+};
+/** "mod.sub:func" entries in a block of `name = "mod:func"` lines */
+const scriptLines = (block) =>
+  [
+    ...block.matchAll(
+      /^\s*["']?([\w.-]+)["']?\s*=\s*["']?([\w.]+):([\w.]+)["']?\s*(\[[^\]]*\])?/gm,
+    ),
+  ].map((m) => ({ name: m[1], mod: m[2], fn: m[3].split('.').pop(), extra: !!m[4] }));
+/** the commands a script line runs, followed once through `npm run x` / `node --run x` / `pnpm x` */
+const runsOf = (scripts, cmd, depth = 0) => {
+  const s = String(cmd || '');
+  const via = /(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?([\w:.-]+)|node\s+--run\s+([\w:.-]+)/.exec(s);
+  const next = via && (via[1] || via[2]);
+  if (next && depth < 2 && scripts[next] && !/^(install|i|add|exec|dlx|x|--)$/.test(next))
+    return [s, ...runsOf(scripts, scripts[next], depth + 1)];
+  return [s];
+};
+/**
+ * Everything the manifests say about where the project starts.
+ * @param {string[]} all @param {(p: string) => string | null} read
+ * @returns {{ p: string, why: string, how: string, dir: string, fn?: string, optional?: boolean }[]}
+ */
+function declaredEntries(all, read) {
+  const set = new Set(all);
+  /** @type {{ p: string, why: string, how: string, dir: string, fn?: string, optional?: boolean }[]} */
+  const out = [];
+  const add = (p, why, how, dir, extra = {}) => {
+    if (p && set.has(p) && !out.some((x) => x.p === p && x.how === how))
+      out.push({ p, why, how, dir, ...extra });
+  };
+  const manifests = fetchFirst(all);
+  for (const m of manifests) {
+    const name = m.split('/').pop().toLowerCase();
+    const dir = posix.dirname(m) === '.' ? '' : posix.dirname(m);
+    const text = read(m);
+    if (text == null) continue;
+    if (name === 'package.json') {
+      const j = jsonLoose(text);
+      if (!j) continue;
+      const bins = typeof j.bin === 'string' ? [j.bin] : Object.values(j.bin || {});
+      for (const b of bins) add(sourceOf(set, dir, b), 'bin in package.json', 'bin', dir);
+      // exports["."]: the condition that names the source first, then the rest
+      let dot = typeof j.exports === 'string' ? j.exports : j.exports?.['.'];
+      if (
+        dot == null &&
+        j.exports &&
+        typeof j.exports === 'object' &&
+        !Object.keys(j.exports).some((k) => k.startsWith('.'))
+      )
+        dot = j.exports;
+      const targets = [];
+      const walk = (v, depth = 0) => {
+        if (typeof v === 'string') targets.push(v);
+        else if (v && typeof v === 'object' && depth < 4) {
+          const keys = Object.keys(v).filter((k) => k !== 'types' && k !== 'typings');
+          keys.sort((a, b) => Number(!/source/.test(b)) - Number(!/source/.test(a)));
+          for (const k of keys) walk(v[k], depth + 1);
+        }
+      };
+      walk(dot);
+      for (const t of targets) add(sourceOf(set, dir, t), 'exports in package.json', 'main', dir);
+      for (const k of ['source', 'module', 'main'])
+        if (typeof j[k] === 'string')
+          add(sourceOf(set, dir, j[k]), `${k} in package.json`, 'main', dir);
+      const scripts = j.scripts || {};
+      const deps = { ...j.dependencies, ...j.devDependencies };
+      for (const key of ['start', 'dev', 'serve', 'start:server', 'server'])
+        for (const run of runsOf(scripts, scripts[key])) {
+          for (const tok of run.match(/[\w./@()[\]-]+\.(?:[cm]?[jt]sx?|py)\b/g) || [])
+            add(sourceOf(set, dir, tok), `${key} script in package.json`, 'start', dir);
+          const into = /(?:--dir|--prefix|--cwd|-C)\s+([\w./-]+)|\bcd\s+([\w./-]+)\s*&&/.exec(run);
+          if (into) {
+            const sub = posix.join(dir || '.', into[1] || into[2]);
+            const subPkg = jsonLoose(read(`${sub}/package.json`) || '');
+            if (subPkg) {
+              const html = `${sub}/index.html`;
+              if (set.has(html))
+                for (const s of htmlScripts(read(html), sub, set))
+                  add(s, `${key} script in package.json`, 'start', sub);
+              if (typeof subPkg.main === 'string')
+                add(sourceOf(set, sub, subPkg.main), `${key} script in package.json`, 'start', sub);
+            }
+          }
+          if (/\belectron\s+\.(\s|$)/.test(run) && typeof j.main === 'string')
+            add(sourceOf(set, dir, j.main), 'opens the app window (electron)', 'start', dir);
+          if (/\breact-scripts\s+start/.test(run))
+            add(
+              findJs(set, posix.join(dir || '.', 'src/index')),
+              'start script in package.json',
+              'start',
+              dir,
+            );
+        }
+      if (deps.next || /\bnext\s+(dev|start)/.test(Object.values(scripts).join(' ')))
+        for (const base of [
+          'app/layout',
+          'src/app/layout',
+          'pages/_app',
+          'src/pages/_app',
+          'app/page',
+          'src/app/page',
+        ])
+          add(
+            findJs(set, posix.join(dir || '.', base)),
+            'Next.js starts every page here',
+            'framework',
+            dir,
+          );
+      if (deps.electron && typeof j.main === 'string')
+        add(sourceOf(set, dir, j.main), 'opens the app window (electron)', 'start', dir);
+    } else if (name === 'pyproject.toml' || name === 'setup.cfg' || name === 'setup.py') {
+      const optionalCli = /\[project\.optional-dependencies\][\s\S]*?^\s*cli\s*=/m.test(text);
+      const blocks =
+        name === 'pyproject.toml'
+          ? [tomlSection(text, 'project.scripts'), tomlSection(text, 'tool.poetry.scripts')]
+          : name === 'setup.cfg'
+            ? [/console_scripts\s*=\s*\n((?:[ \t]+.*\n?)*)/.exec(text)?.[1] || '']
+            : [
+                (/console_scripts['"]?\s*[:=]\s*\[([\s\S]*?)\]/.exec(text)?.[1] || '').replace(
+                  /["',]/g,
+                  '\n',
+                ),
+              ];
+      for (const block of blocks)
+        for (const s of scriptLines(block))
+          add(pyFile(set, dir, s.mod), `command in ${name}`, 'script', dir, {
+            fn: s.fn,
+            optional: s.extra || optionalCli,
+          });
+    } else if (name === 'cargo.toml') {
+      const hasPackage = /^\[package\]/m.test(text);
+      for (const bin of text.split(/^\[\[bin\]\]/m).slice(1)) {
+        const body = bin.split(/^\[/m)[0];
+        const path = /^\s*path\s*=\s*"([^"]+)"/m.exec(body)?.[1];
+        const binName = /^\s*name\s*=\s*"([^"]+)"/m.exec(body)?.[1];
+        const guess = path
+          ? posix.join(dir || '.', path)
+          : [`src/bin/${binName}.rs`, `src/bin/${binName}/main.rs`, 'src/main.rs']
+              .map((x) => posix.join(dir || '.', x))
+              .find((x) => set.has(x));
+        add(guess, '[[bin]] in Cargo.toml', 'bin', dir);
+      }
+      if (hasPackage) {
+        const at = (x) => posix.join(dir || '.', x);
+        add(at('src/main.rs'), 'src/main.rs: the program', 'bin', dir);
+        for (const p of all)
+          if (
+            p.startsWith(at('src/bin/')) &&
+            /^[^/]+(\.rs|\/main\.rs)$/.test(p.slice(at('src/bin/').length))
+          )
+            add(p, 'a program in src/bin', 'bin', dir);
+        const lib = /^\[lib\][\s\S]*?^\s*path\s*=\s*"([^"]+)"/m.exec(text)?.[1];
+        add(lib ? at(lib) : at('src/lib.rs'), 'src/lib.rs: the library', 'main', dir);
+      }
+    } else if (name === 'dockerfile' || name === 'procfile') {
+      const lines =
+        name === 'dockerfile'
+          ? text.match(/^\s*(?:CMD|ENTRYPOINT)\s+.*$/gim) || []
+          : text.match(/^\s*web\s*:.*$/gim) || [];
+      for (const line of lines) {
+        for (const tok of line.match(/[\w./-]+\.(?:[cm]?[jt]s|py)\b/g) || [])
+          add(
+            sourceOf(set, '', tok),
+            `${name === 'dockerfile' ? 'the Dockerfile' : 'the Procfile'} runs it`,
+            'start',
+            '',
+          );
+        const wsgi =
+          /\b(?:gunicorn|uvicorn|waitress-serve|daphne)\b[^\n]*?\s([\w.]+)(?::\w+)?(\s|$)/.exec(
+            line,
+          );
+        if (wsgi)
+          add(
+            pyFile(set, '', wsgi[1]),
+            `${name === 'dockerfile' ? 'the Dockerfile' : 'the Procfile'} runs it`,
+            'start',
+            '',
+          );
+      }
+    } else if (name === 'index.html' && !/(^|\/)public\//.test(m)) {
+      for (const s of htmlScripts(text, dir, set)) add(s, 'index.html loads it', 'start', dir);
+    } else if (
+      name === 'manage.py' &&
+      /DJANGO_SETTINGS_MODULE|execute_from_command_line/.test(text)
+    ) {
+      add(m, 'Django starts here', 'start', dir);
+    }
+  }
+  // python -m <package>: a package's __main__.py
+  for (const p of all)
+    if (
+      /(^|\/)__main__\.py$/.test(p) &&
+      p.split('/').length <= 4 &&
+      !TESTY.test(p) &&
+      !ASIDE.test(p)
+    )
+      add(p, '__main__.py: what python -m runs', 'pymain', posix.dirname(p));
+  return out;
+}
+/** the local scripts an HTML page loads @returns {string[]} */
+function htmlScripts(text, dir, set) {
+  const out = [];
+  for (const m of String(text || '').matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)) {
+    const src = m[1];
+    if (/^(https?:)?\/\//.test(src)) continue;
+    const found =
+      sourceOf(set, dir, src.replace(/^\//, '')) || sourceOf(set, '', src.replace(/^\//, ''));
+    if (found) out.push(found);
+  }
+  return out;
+}
+// files whose names say "a program starts here", wherever a project of any kind keeps them
+const NAMED_START =
+  /^(?:([\w@.-]+\/){0,2})(main|index|app|server|cli|__main__|manage)\.(?:[cm]?[jt]sx?|py|go|rs|c|cc|cpp)$|^cmd\/[^/]+\/main\.go$|^(?:[\w.-]+\/)?src\/(main|lib)\.rs$|^(?:[\w.-]+\/){0,2}src\/(main|index|app|server|cli)\.(?:[cm]?[jt]sx?|c)$/;
+/**
+ * The files worth reading before choosing a sample: what the manifests name, files named like a start, and the
+ * files those import directly (one step), so a short start file's real work is read too.
+ * @param {string[]} all @param {(p: string) => string | null} read
+ */
+function entryCandidates(all, read) {
+  const set = new Set(all);
+  const declared = declaredEntries(all, read).map((x) => x.p);
+  const named = all.filter(
+    (p) =>
+      NAMED_START.test(p) && !TESTY.test(p) && !ASIDE.test(p) && !isVendored(p) && !skipPath(p),
+  );
+  const first = [...new Set([...declared, ...named.slice(0, 40)])];
+  const near = [];
+  const goDirs = new Map();
+  for (const p of all)
+    if (p.endsWith('.go') && !p.endsWith('_test.go')) {
+      const d = posix.dirname(p);
+      if (!goDirs.has(d)) goDirs.set(d, []);
+      goDirs.get(d).push(p);
+    }
+  const goName = /^module\s+(\S+)/m.exec(read('go.mod') || '')?.[1] || '';
+  for (const p of first.slice(0, 30))
+    near.push(...stepFrom(p, read(p), set, goDirs, goName).slice(0, 6));
+  return [...new Set([...first, ...near])].slice(0, 80);
+}
+/** the project's own files one file imports, read plainly (no aliases or workspaces): for choosing what to fetch */
+function stepFrom(p, text, set, goDirs = new Map(), goName = '') {
+  if (!text) return [];
+  const out = [];
+  const dir = posix.dirname(p) === '.' ? '' : posix.dirname(p);
+  if (/\.(?:[cm]?[jt]sx?|vue|svelte)$/.test(p)) {
+    for (const m of text.matchAll(/(?:from|import|require)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
+      const f =
+        sourceOf(set, dir, m[1].replace(/^\.\//, '')) || findJs(set, posix.join(dir || '.', m[1]));
+      if (f) out.push(f);
+    }
+  } else if (/\.py$/.test(p)) {
+    for (const m of text.matchAll(/^[ \t]*from[ \t]+(\.+)([\w.]*)[ \t]+import[ \t]+([\w, ]+)/gm)) {
+      let base = dir;
+      for (let i = 1; i < m[1].length; i++)
+        base = posix.dirname(base) === '.' ? '' : posix.dirname(base);
+      const mods = m[2] ? [m[2]] : m[3].split(',').map((x) => x.trim().split(/\s/)[0]);
+      for (const mod of mods) {
+        const f = pyFile(set, base, mod);
+        if (f) out.push(f);
+      }
+    }
+    for (const m of text.matchAll(/^[ \t]*(?:from|import)[ \t]+([A-Za-z_][\w.]*)/gm)) {
+      const f = pyFile(set, '', m[1]) || pyFile(set, '', m[1].split('.').slice(0, -1).join('.'));
+      if (f) out.push(f);
+    }
+  } else if (/\.go$/.test(p)) {
+    const name = goName;
+    for (const m of text.matchAll(/"([\w.-]+\.[\w.-]+\/[^"]+)"/g)) {
+      const rel = name && m[1].startsWith(`${name}/`) ? m[1].slice(name.length + 1) : null;
+      const dir = rel ?? [...goDirs.keys()].find((d) => d !== '.' && m[1].endsWith(`/${d}`));
+      if (dir && goDirs.has(dir)) out.push(...goDirs.get(dir).slice(0, 8));
+    }
+  } else if (/\.rs$/.test(p)) {
+    for (const m of text.matchAll(/^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;/gm))
+      for (const c of [`${dir}/${m[1]}.rs`, `${dir}/${m[1]}/mod.rs`].map((x) =>
+        x.replace(/^\//, ''),
+      ))
+        if (set.has(c)) out.push(c);
+  } else if (/\.(c|cc|cpp|h)$/.test(p)) {
+    for (const m of text.matchAll(/^\s*#\s*include\s+"([^"]+)"/gm)) {
+      const h = posix.join(dir || '.', m[1]);
+      if (set.has(h)) out.push(h);
+      const c = h.replace(/\.h$/, '.c');
+      if (c !== h && set.has(c)) out.push(c);
+    }
+  }
+  return [...new Set(out)].filter((x) => x !== p);
+}
+/**
+ * What the web version fetches, in order, and the fetching: the manifests, then where the project starts and
+ * what those files import, then the rest of the sample, small files first, until the budget is used.
+ * @param {{ all: string[], sizes: Map<string, number>, get: (p: string) => Promise<string | null>, max?: number,
+ *   maxFile?: number, maxTotal?: number, atOnce?: number, onProgress?: (pct: number) => void }} o
+ */
+async function gatherFiles({
+  all,
+  sizes,
+  get,
+  max = 400,
+  maxFile = 400_000,
+  maxTotal = 12_000_000,
+  atOnce = 16,
+  onProgress,
+}) {
+  const texts = new Map();
+  let total = 0;
+  let done = 0;
+  let planned = 0;
+  const fetchAll = async (list) => {
+    const todo = list
+      .filter((p) => !texts.has(p) && (sizes.get(p) || 0) <= maxFile)
+      .filter((p) => (total += sizes.get(p) || 0) <= maxTotal);
+    planned += todo.length;
+    let next = 0;
+    const worker = async () => {
+      while (next < todo.length) {
+        const path = todo[next++];
+        const text = await get(path);
+        if (text != null) texts.set(path, text);
+        onProgress?.(Math.round((++done / Math.max(planned, max / 4)) * 100));
+      }
+    };
+    await Promise.all(Array.from({ length: atOnce }, worker));
+    return todo;
+  };
+  const first = await fetchAll(fetchFirst(all));
+  const read = (p) => texts.get(p) ?? null;
+  // (twice: what the manifests name, then what those files import)
+  const prefer = entryCandidates(all, read);
+  const second = await fetchAll(prefer);
+  const prefer2 = entryCandidates(all, read);
+  const third = await fetchAll(prefer2.filter((p) => !prefer.includes(p)));
+  const { picked, of } = pickFiles(all, max, undefined, entryCandidates(all, read));
+  const rest = picked
+    .filter((p) => !texts.has(p))
+    .sort((a, b) => (sizes.get(a) || 0) - (sizes.get(b) || 0));
+  const fourth = await fetchAll(rest);
+  return { texts, picked, of, wanted: [...first, ...second, ...third, ...fourth] };
 }
 
 // the languages whose imports are followed in files outside the sample, and how much of that is read: about 250 MB
@@ -810,7 +1224,8 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
     }
   // copied-in code only counts as copied while it's a small part (decided on every file, before sampling)
   const ownCode = ownCodeOf(all);
-  const { picked, of } = pickFiles(all, max, ownCode);
+  // where the project starts is always read, whatever the sample leaves out
+  const { picked, of } = pickFiles(all, max, ownCode, entryCandidates(all, read));
   // .m is Objective-C beside C headers or an Xcode project, and MATLAB everywhere else
   const objc = all.some((p) => /\.(h|mm|pbxproj)$/.test(p));
   const langOf = (filePath) => {
@@ -1511,6 +1926,10 @@ module.exports = {
   ANALYSIS_VERSION,
   READS_IMPORTS,
   analyzeFiles,
+  declaredEntries,
+  entryCandidates,
+  fetchFirst,
+  gatherFiles,
   isVendored,
   pickFiles,
   searchFiles,

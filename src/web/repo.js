@@ -125,31 +125,19 @@ export async function fetchRepo(full, onProgress) {
     const parts = p.split('/');
     return parts.length <= 13 && !parts.some(core.skipName);
   });
-  let total = 0;
-  const { picked, of } = core.pickFiles(all, MAX_FILES);
-  // the readme and manifests first, then small files before big ones, until the budget is used
-  const first = (p) =>
-    /(^|\/)(readme[^/]*|package\.json|pyproject\.toml|requirements[^/]*\.txt|go\.mod|cargo\.toml)$/i.test(
-      p,
-    )
-      ? 0
-      : 1;
-  const wanted = picked
-    .filter((p) => sizes.get(p) <= MAX_FILE)
-    .sort((a, b) => first(a) - first(b) || sizes.get(a) - sizes.get(b))
-    .filter((p) => (total += sizes.get(p)) <= MAX_TOTAL);
-  const texts = new Map();
-  let next = 0;
-  let done = 0;
-  const worker = async () => {
-    while (next < wanted.length) {
-      const path = wanted[next++];
-      const text = await fetchText(full, path);
-      if (text != null) texts.set(path, text);
-      onProgress?.({ phase: 'receiving', pct: Math.round((++done / wanted.length) * 100) });
-    }
-  };
-  await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  // the manifests first, then where the project starts and what that imports, then the rest of the sample (small
+  // files first) until the budget is used: the same plan the offline benchmark reads (scripts/bench-snapshot.mjs)
+  let shown = 0;
+  const { texts, picked, of, wanted } = await core.gatherFiles({
+    all,
+    sizes,
+    get: (path) => fetchText(full, path),
+    max: MAX_FILES,
+    maxFile: MAX_FILE,
+    maxTotal: MAX_TOTAL,
+    atOnce: AT_ONCE,
+    onProgress: (pct) => onProgress?.({ phase: 'receiving', pct: (shown = Math.max(shown, pct)) }),
+  });
   if (wanted.length && texts.size < wanted.length / 2)
     throw fail(OFFLINE, PRIVATE.has(full) ? 'private' : 'net');
   keepOpen(root, { texts, all, sizes, of, picked });
