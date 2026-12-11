@@ -341,6 +341,8 @@ export default function Atlas({
       readFile={readFile}
       onExplain={onExplainFile}
       onAsk={ask}
+      canWalk={onNeedAI ? () => !aiReady() : null}
+      onNeedAI={onNeedAI}
     />
   );
 

@@ -1,6 +1,8 @@
 // A file opened from the Atlas: its code, what it does, and the ripple (what uses it, and what that touches).
 import { useState, useMemo, useEffect } from 'react';
 import { displayName, LAYER, langColor } from '../../atlas/analyze.js';
+import { walkFile } from '../../atlas/walk.js';
+import { used } from '../../web.js';
 import Brand from '../Brand.jsx';
 import Editor from '../EditorLazy.jsx';
 import Md from '../Md.jsx';
@@ -185,9 +187,19 @@ export function Drawer({
   readFile,
   onExplain,
   onAsk,
+  canWalk,
+  onNeedAI,
   phone,
 }) {
   const [text, setText] = useState(null);
+  // with no AI (the web version before one is connected), "Explain it line by line" pins notes read from the code
+  // itself to its lines (atlas/walk.js), and offers an AI for the rest
+  const [walking, setWalking] = useState(false);
+  const [noteAt, setNoteAt] = useState(/** @type {number | null} */ (null)); // the line of the note being read
+  useEffect(() => {
+    setWalking(false);
+    setNoteAt(null);
+  }, [p]);
   // a phone: what the file is about, or its code, one at a time (as a code app shows a file)
   // (a file nothing uses and that uses nothing opens on its code: there'd be nothing to say about it)
   const first = () => {
@@ -228,6 +240,11 @@ export function Drawer({
     return () => removeEventListener('keydown', h);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Escape closes the drawer; onClose is new each render but always does the same
   }, []);
+  const walkNotes = useMemo(
+    () => (walking && text ? walkFile(text.slice(0, 60000), file?.lang) : []),
+    [walking, text, file?.lang],
+  );
+  const reading = walkNotes.find((n) => n.from === noteAt) || null;
   if (!file) return null;
   const idx = pathIdx.get(p);
   // who uses it: the files on the map, then (a big project) the first few from outside the map's sample
@@ -287,7 +304,16 @@ export function Drawer({
           {file.lines.toLocaleString()} lines{file.used ? ` · ${file.used} files use it` : ''}
         </div>
         <div className="dr-actions">
-          <button className="btn" disabled={!text} onClick={() => onExplain(p, text)}>
+          <button
+            className="btn"
+            disabled={!text || walking}
+            onClick={() => {
+              if (!canWalk?.()) return onExplain(p, text);
+              used('file-walk');
+              setWalking(true);
+              setTab('code');
+            }}
+          >
             Explain it line by line
           </button>
           {onOthers && file.lang && (
@@ -380,6 +406,29 @@ export function Drawer({
         {(!phone || tab === 'about') && idx != null && (
           <Ripple facts={facts} idx={idx} onOpen={onOpen} />
         )}
+        {walking && (!phone || tab === 'code') && (
+          <div className="dr-walk">
+            {reading ? (
+              <span className="dr-walk-note">
+                <b>
+                  Line {reading.from} · {reading.label}
+                </b>{' '}
+                {reading.text}
+              </span>
+            ) : (
+              <span>
+                {walkNotes.length
+                  ? `${walkNotes.length === 1 ? 'A note' : `${walkNotes.length} notes`} from the code itself, on its lines: ${phone ? 'tap' : 'point at'} one to read it. No AI read it.`
+                  : 'Nothing here Bento can explain without an AI.'}
+              </span>
+            )}
+            {onNeedAI && (
+              <button className="btn tiny" onClick={onNeedAI}>
+                Have an AI explain it
+              </button>
+            )}
+          </div>
+        )}
         {(!phone || tab === 'code') && (
           <div className="dr-code">
             {text == null ? (
@@ -393,6 +442,8 @@ export function Drawer({
                 lang={edLang(file.lang)}
                 readOnly
                 lens="code"
+                notes={walking ? walkNotes : undefined}
+                onNoteHover={(r) => r && setNoteAt(r[0])}
               />
             )}
           </div>

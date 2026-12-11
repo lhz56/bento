@@ -1004,6 +1004,11 @@ const Editor = forwardRef(function Editor(/** @type {EditorProps} */ props, ref)
                 setOpenNote(null);
                 cb.current.onNoteHover?.(null);
               }}
+              // (a finger has no hover: a tap opens it)
+              onClick={() => {
+                setOpenNote(i);
+                cb.current.onNoteHover?.([note.from, note.to || note.from]);
+              }}
             >
               <span className="note-dot" />
               <span className="note-label">{note.label}</span>

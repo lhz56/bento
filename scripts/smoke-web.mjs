@@ -790,6 +790,31 @@ for (const { label, type, device, launch = {} } of browsers) {
   );
 
   await step(
+    '“Explain it line by line” with no AI pins notes from the code to its lines',
+    async () => {
+      await page.locator('#atlas-ask').fill('where is add?');
+      await page.locator('#atlas-ask').press('Enter');
+      await page.locator('.aq-hit').first().waitFor({ timeout: 15000 });
+      await press('.aq-hit');
+      await page
+        .getByRole('button', { name: 'Explain it line by line' })
+        .evaluate((el) => el.click());
+      await page.locator('.dr-walk').waitFor({ timeout: 15000 });
+      await page.locator('.note-pin').first().waitFor({ timeout: 15000 });
+      await noSheet();
+      const label = await page.locator('.note-pin .note-label').first().textContent();
+      if (label !== 'add') throw new Error(`the first note is “${label}”`);
+      await press('.note-pin');
+      const said = await page.locator('.dr-walk-note').textContent({ timeout: 5000 });
+      if (!/a function that takes a and b/.test(said)) throw new Error(`the note says: ${said}`);
+      await press('.dr-x');
+      await page.locator('.drawer-veil').waitFor({ state: 'detached' });
+      await press('.aq-dock-h .ib:last-child');
+      return label;
+    },
+  );
+
+  await step(
     'coming back days later: your project is on top, saying what changed in it',
     async () => {
       // the projects in this browser were last opened two days ago (written from a plain page of the same site, where

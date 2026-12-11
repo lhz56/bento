@@ -983,4 +983,56 @@ fs.rmSync(root, { recursive: true, force: true });
     files,
   );
 }
+
+// "Explain it line by line" with no AI: notes read from the code itself (src/atlas/walk.js)
+{
+  const { walkFile } = await import('../src/atlas/walk.js');
+  const js = walkFile(
+    [
+      "import { useState } from 'react';",
+      "import { add } from './add.js';",
+      '',
+      '/** Adds up a cart. @param {number[]} xs */',
+      'export function total(xs) {',
+      '  return xs.reduce((a, b) => add(a, b), 0);',
+      '}',
+      '',
+      '// ──────────── helpers',
+      'const double = (n) => n * 2;',
+    ].join('\n'),
+    'JavaScript',
+  );
+  const at = (n) => js.find((x) => x.from === n);
+  check(
+    'a walk says what a file brings in, from the project and from outside',
+    /From this project: \.\/add\.js\. From outside: react\./.test(at(1)?.text || ''),
+    js,
+  );
+  check(
+    'a walk names a function, what it takes and its author’s words, without tags or markup',
+    at(5)?.label === 'total' &&
+      at(5).text === 'Makes total, a function that takes xs. Its author says: “Adds up a cart.”',
+    at(5),
+  );
+  check(
+    'a divider is not a comment',
+    at(10)?.text === 'Makes double, a function that takes n.',
+    at(10),
+  );
+  check('a pattern Bento knows gets its own note', !!at(6) && at(6).label !== 'total', at(6));
+  const py = walkFile(
+    'import os\n\nclass Store:\n    """Keeps things."""\n    def get(self, key, default=None):\n        return 1\n',
+    'Python',
+  );
+  check(
+    'in Python, a class says its docstring and a method skips self',
+    /Keeps things/.test(py.find((x) => x.label === 'Store')?.text || '') &&
+      /takes key and default\./.test(py.find((x) => x.label === 'get')?.text || ''),
+    py,
+  );
+  check(
+    'a language with no patterns still gets its functions',
+    walkFile('package main\n\nfunc Run(n int) {}\n', 'Go')[0]?.label === 'Run',
+  );
+}
 process.exit(fail ? 1 : 0);

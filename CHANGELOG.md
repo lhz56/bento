@@ -5,6 +5,7 @@ Write for learners, not for developers.
 
 ## Unreleased
 
+- **“Explain it line by line” works with no AI in the browser.** It pins notes to the file’s lines, read from the code itself: what the file brings in, each function and what it takes (in its author’s words when there’s a comment), and the patterns Bento knows, like list comprehensions and async/await. Tap or point at a note to read it. An AI is one button away for the rest.
 - **In the browser, questions about your project get an answer with no AI.** Pressing a suggested question, or asking about a file, used to stop at “connect an AI”. Now Bento searches the project’s code and shows the files and lines that answer it, with a button to have an AI explain it if you want more.
 - **Private repos in the browser.** If a GitHub project can’t be found, you can paste a read-only GitHub token and it opens. The token stays in your browser and is only sent to GitHub; Settings can forget it. Asked for in issue 1.
 - **What people ask about, never what they ask.** In the browser, a question for a lesson is counted as one topic from a fixed list (Python, Git, SQL…), so the ready-made lessons can follow what people want. The words never leave the browser.
