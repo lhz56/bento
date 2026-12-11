@@ -222,5 +222,12 @@
   "repo": "prettier/prettier",
   "kind": "code formatter",
   "find": "It throws away how your code was laid out, keeps only what it means, and prints it again the one way that fits your line width. Fits, or breaks You save a file with a long function call Parsers Comments The JavaScript printer Doc builders The doc printer Core"
+ },
+ {
+  "slug": "postgresql",
+  "name": "PostgreSQL",
+  "repo": "postgres/postgres",
+  "kind": "relational database",
+  "find": "Your SQL is read, checked, turned into a plan, and run against tables kept in fixed-size pages on disk. An update never overwrites a row: it writes a new version of it. Readers never wait for writers You run SELECT * FROM users WHERE id = 7 The postmaster The parser The planner The executor Buffers and pages The write-ahead log"
  }
 ]

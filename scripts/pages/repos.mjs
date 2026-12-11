@@ -3033,4 +3033,106 @@ export const REPOS = [
       'Where do comments go if they aren’t in the tree?',
     ],
   },
+  {
+    repo: 'postgres/postgres',
+    slug: 'postgresql',
+    name: 'PostgreSQL',
+    kind: 'relational database',
+    one: 'Your SQL is read, checked, turned into a plan, and run against tables kept in fixed-size pages on disk. An update never overwrites a row: it writes a new version of it.',
+    like: 'A library where nobody erases a card. A change is a new card, stamped with who wrote it, and each reader only sees the cards that were in the drawer when they started looking.',
+    parts: [
+      {
+        icon: '🚪',
+        name: 'The postmaster',
+        does: 'Listens for connections and starts a separate process for each one.',
+        path: 'src/backend/postmaster/postmaster.c',
+      },
+      {
+        icon: '🔍',
+        name: 'The parser',
+        does: 'Turns your SQL into a tree, then checks every table and column name against the catalog.',
+        path: 'src/backend/parser',
+      },
+      {
+        icon: '🧠',
+        name: 'The planner',
+        does: 'Works out the cheapest way to run it: read the whole table, or use an index, and in which order to join.',
+        path: 'src/backend/optimizer',
+      },
+      {
+        icon: '⚙️',
+        name: 'The executor',
+        does: 'Runs the plan, handing rows up from one step to the next.',
+        path: 'src/backend/executor',
+      },
+      {
+        icon: '📦',
+        name: 'Buffers and pages',
+        does: 'Tables live in pages of 8 kB. Pages in use are kept in shared memory, so most reads never touch the disk.',
+        path: 'src/backend/storage/buffer/bufmgr.c',
+      },
+      {
+        icon: '📜',
+        name: 'The write-ahead log',
+        does: 'Every change is written to a log first, so after a crash the database can be put back exactly as it was.',
+        path: 'src/backend/access/transam/xlog.c',
+      },
+    ],
+    journey: {
+      title: 'You run SELECT * FROM users WHERE id = 7',
+      steps: [
+        {
+          t: 'When you connected, the postmaster started a process just for you. Your query arrives there.',
+          path: 'src/backend/postmaster/postmaster.c',
+        },
+        {
+          t: 'The text is parsed into a tree by the SQL grammar.',
+          path: 'src/backend/parser/gram.y',
+        },
+        {
+          t: 'Analysis checks that the table users and the column id exist, and what type each value is. Views are then swapped for the queries behind them.',
+          path: 'src/backend/parser/analyze.c',
+        },
+        {
+          t: 'The planner estimates the cost of reading the whole table against using an index on id, and picks the cheaper plan.',
+          path: 'src/backend/optimizer/plan/planner.c',
+        },
+        {
+          t: 'The executor runs the plan, fetching each page it needs through the shared buffers.',
+          path: 'src/backend/executor/execMain.c',
+        },
+        {
+          t: 'For every row it finds, it checks whether that version of the row is visible to your query, and only then hands it back.',
+          path: 'src/backend/access/heap/heapam_visibility.c',
+        },
+      ],
+    },
+    clever: {
+      title: 'Readers never wait for writers',
+      md: 'Every row version carries two transaction ids: `t_xmin`, the one that created it, and `t_xmax`, the one that deleted or replaced it. An UPDATE doesn’t change the row in place: it writes a new version and stamps the old one’s `t_xmax`. A query takes a snapshot of which transactions had finished when it started, and checks each row version against it. So someone reading never has to wait for someone writing, and the other way round. Versions that no query can see any more are cleared out later by VACUUM.',
+      path: 'src/backend/access/heap/heapam_visibility.c',
+    },
+    terms: [
+      {
+        term: 'MVCC',
+        plain: 'Keeping several versions of a row, so each query sees a consistent picture.',
+      },
+      {
+        term: 'snapshot',
+        plain: 'The list of transactions a query counts as finished when it starts.',
+      },
+      { term: 'query plan', plain: 'The steps the database chose to answer your SQL.' },
+      {
+        term: 'WAL',
+        plain:
+          'The write-ahead log: every change written down before it’s made, for crash recovery.',
+      },
+      { term: 'VACUUM', plain: 'The clean-up that removes row versions nobody can see any more.' },
+    ],
+    ask: [
+      'Why does an UPDATE leave the old row behind?',
+      'How does the planner decide whether to use an index?',
+      'What does the write-ahead log do after a crash?',
+    ],
+  },
 ];

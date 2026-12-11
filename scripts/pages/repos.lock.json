@@ -239,5 +239,14 @@
       "src/document/builders",
       "src/language-js/parse"
     ]
+  },
+  "postgres/postgres": {
+    "sha": "bacc0de81d7b5a8a5cbc5725d3a00f452b658316",
+    "date": "2026-12-11",
+    "dirs": [
+      "src/backend/executor",
+      "src/backend/optimizer",
+      "src/backend/parser"
+    ]
   }
 }
