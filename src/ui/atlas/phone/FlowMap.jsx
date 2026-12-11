@@ -2,8 +2,11 @@
 import { useRef, useState, useLayoutEffect, useMemo } from 'react';
 import { BY_ID } from '../../../atlas/catalog.js';
 import Brand from '../../Brand.jsx';
+import { used } from '../../../web.js';
 import Md from '../../Md.jsx';
 import { tint, I, Chev, Sheet, Group, FileRow, base, lc } from './kit.jsx';
+
+const CHG = { new: 'New', changed: 'Changed', moved: 'Moved', gone: 'Gone' };
 
 // the boxes in "how it works": who uses it, the app's own parts, where it keeps things, and the services outside it
 const KIND = {
@@ -162,7 +165,7 @@ function NodeIcon({ node, tool, size = 40 }) {
   );
 }
 
-export function FlowMap({ flow, toolOf, onPick, lit = null }) {
+export function FlowMap({ flow, toolOf, onPick, lit = null, changed = null }) {
   const box = useRef(null);
   const [width, setW] = useState(340);
   useLayoutEffect(() => {
@@ -206,7 +209,7 @@ export function FlowMap({ flow, toolOf, onPick, lit = null }) {
           return (
             <button
               key={node.id}
-              className={`fx-n k-${node.kind || 'part'} ${pos.wide ? 'wide' : ''} ${lit === node.id ? 'lit' : ''}`}
+              className={`fx-n k-${node.kind || 'part'} ${pos.wide ? 'wide' : ''} ${lit === node.id ? 'lit' : ''} ${changed?.[node.id]?.length ? 'chgd' : ''}`}
               style={{
                 left: pos.x,
                 top: pos.y,
@@ -219,6 +222,11 @@ export function FlowMap({ flow, toolOf, onPick, lit = null }) {
               aria-label={`${node.label}: ${node.does || kindOf(node)[1]}`}
             >
               {lit === node.id && <span className="fn-start">starts here</span>}
+              {changed?.[node.id]?.length > 0 && (
+                <span className="fn-chg" aria-label={`${changed[node.id].length} changed`}>
+                  {changed[node.id].length}
+                </span>
+              )}
               <NodeIcon node={node} tool={tool} size={pos.wide ? 40 : 38} />
               <span className="fx-t">
                 <b>{node.label}</b>
@@ -253,6 +261,8 @@ export function NodeSheet({
   onClose,
   onOpenFile,
   onAsk,
+  changed = null,
+  since = '',
 }) {
   const termOf = (term) => {
     const key = String(term || '').toLowerCase();
@@ -297,6 +307,28 @@ export function NodeSheet({
             {term?.plain && <p>{term.plain}</p>}
             {term?.like && <i>{term.like}</i>}
           </div>
+        )}
+        {changed?.length > 0 && (
+          <Group title={`Changed since ${since}`}>
+            {changed.map((f) => (
+              <button
+                key={f.p}
+                className="ph-cell"
+                disabled={f.kind === 'gone'}
+                onClick={() => {
+                  used('changes-file');
+                  onOpenFile(f.p, f.line || undefined);
+                }}
+              >
+                <span className={`chg-k is-${f.kind}`}>{CHG[f.kind]}</span>
+                <span className="ph-ct">
+                  <b className="ph-mono">{base(f.p)}</b>
+                  <span>{f.p}</span>
+                </span>
+                <Chev />
+              </button>
+            ))}
+          </Group>
         )}
         {talks.length > 0 && (
           <Group title="Talks to">

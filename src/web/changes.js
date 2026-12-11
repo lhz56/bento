@@ -1,5 +1,6 @@
 // What changed in a GitHub project since you took it apart, for someone coming back to the web version: how many
-// commits, then (only when asked) which files. Straight from GitHub in the visitor's browser, one request each, and
+// commits, then (only when asked) which files, sorted into the boxes of its picture and each with the first line that
+// changed. Straight from GitHub in the visitor's browser, one request each, and
 // remembered for this tab so the start screen never asks twice. Any failure is "don't know": nothing is shown.
 import { gh } from './github.js';
 
@@ -36,6 +37,46 @@ export function sumUp(commits) {
   };
 }
 
+/**
+ * the first line a change touches in the file as it is now, from GitHub's patch (each hunk's header, "-a,b +c,d", then its lines):
+ * the first added line, else where the first hunk starts. null with no patch (a big or binary file) or nothing left.
+ * @param {string} [patch]
+ */
+export function firstLine(patch) {
+  const s = String(patch || '');
+  const m = /@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@[^\n]*/.exec(s);
+  if (!m) return null;
+  let n = Number(m[1]);
+  for (const l of s.slice(m.index + m[0].length + 1).split('\n')) {
+    if (l.startsWith('@@')) break;
+    if (l.startsWith('+')) return n;
+    if (l.startsWith('-') || l.startsWith('\\')) continue;
+    n++;
+  }
+  return Number(m[1]) || null;
+}
+
+/**
+ * the changed files sorted into the boxes of the project's picture (the ones the map shows), the box with the most
+ * first; files no box holds go last, in one group with id null
+ * @template {{ p: string }} F @param {F[]} files @param {(p: string) => string | null | undefined} boxOf
+ * @returns {{ id: string | null, files: F[] }[]}
+ */
+export function groupChanges(files, boxOf) {
+  /** @type {Map<string | null, F[]>} */
+  const by = new Map();
+  for (const f of files || []) {
+    const id = boxOf(f.p) || null;
+    if (!by.has(id)) by.set(id, []);
+    by.get(id).push(f);
+  }
+  return [...by]
+    .map(([id, fs]) => ({ id, files: fs }))
+    .sort(
+      (a, b) => Number(a.id === null) - Number(b.id === null) || b.files.length - a.files.length,
+    );
+}
+
 const KINDS = { added: 'new', removed: 'gone', renamed: 'moved' };
 /** GitHub's comparison, as the files that changed: new ones first, then the most changed @param {any} cmp */
 export function filesOf(cmp) {
@@ -45,6 +86,7 @@ export function filesOf(cmp) {
       p: String(f.filename),
       kind: KINDS[f.status] || 'changed',
       lines: (f.additions || 0) + (f.deletions || 0),
+      line: f.status === 'removed' ? null : firstLine(f.patch),
     }))
     .sort((a, b) => rank[a.kind] - rank[b.kind] || b.lines - a.lines);
 }

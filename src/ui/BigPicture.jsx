@@ -6,10 +6,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BY_ID } from '../atlas/catalog.js';
 import { LAYER, areaOf } from '../atlas/analyze.js';
 import { fallbackFlow } from '../atlas/flow.js';
+import { used } from '../web.js';
 
 export { fallbackFlow };
 import Brand from './Brand.jsx';
 import Md from './Md.jsx';
+import { ChangedFile } from './atlas/Changed.jsx';
 import { FiveButton } from './atlas/Tour5.jsx';
 
 /**
@@ -112,7 +114,8 @@ function MakePathBtn({ go }) {
  * @param {{ appName?: string, onMakePath?: (goal: string) => void, build?: any, onBuild?: (mini: string) => void,
  *   flow: any, terms?: any[], tools: any[], pathIdx: Map<string, number>, onOpen: (path: string) => void,
  *   onAsk?: (question: string, focus?: string) => void, narrating?: boolean, role: (path: string) => string,
- *   five?: number, onFive?: () => void, lit?: string | null, facts?: any }} props
+ *   five?: number, onFive?: () => void, lit?: string | null, facts?: any,
+ *   changed?: Record<string, any[]> | null, since?: string }} props
  */
 export default function BigPicture({
   appName,
@@ -131,6 +134,8 @@ export default function BigPicture({
   onFive,
   lit = null,
   facts = null,
+  changed = null,
+  since = '',
 }) {
   const box = useRef(null);
   // (the box where it starts, lit until you pick another: with no AI, where to begin is the first thing to see)
@@ -214,6 +219,18 @@ export default function BigPicture({
     );
     return () => clearTimeout(timer);
   }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps -- scrolls to a part when you pick one; walk and narrow are read as they are then
+  // (coming back: a box that changed since carries how many of its files did; picking it lists them)
+  const moved = (id) => changed?.[id]?.length || 0;
+  const pickBox = (id) => {
+    if (sel !== id && moved(id)) used('changes-box');
+    setSel(sel === id ? null : id);
+  };
+  const badge = (id) =>
+    moved(id) > 0 && (
+      <span className="fn-chg" aria-label={`${moved(id)} changed`}>
+        {moved(id)}
+      </span>
+    );
   const toolFor = (n) =>
     (n.stack && (tools.find((t) => t.id === n.stack) || BY_ID[n.stack])) || null;
   const termDef = (term) => {
@@ -255,6 +272,14 @@ export default function BigPicture({
                     : 'part of this code'}
             </div>
             <h3>{node.label}</h3>
+            {moved(node.id) > 0 && (
+              <div className="dive-chg">
+                <span className="mini-h">changed since {since}</span>
+                {changed[node.id].map((f) => (
+                  <ChangedFile key={f.p} f={f} onOpen={onOpen} />
+                ))}
+              </div>
+            )}
             <p>{node.more ? <Md text={node.more} /> : node.does}</p>
             {(node.files || []).filter((f) => pathIdx.has(f)).length > 0 && (
               <div className="dive-files">
@@ -341,10 +366,11 @@ export default function BigPicture({
                   </div>
                 )}
                 <button
-                  className={`vf-node ${sel === node.id ? 'on' : ''} ${!sel && litId === node.id ? 'lit' : ''}`}
+                  className={`vf-node ${sel === node.id ? 'on' : ''} ${!sel && litId === node.id ? 'lit' : ''} ${moved(node.id) ? 'chgd' : ''}`}
                   style={{ '--c': node.layer ? LAYER[node.layer][3] : color }}
-                  onClick={() => setSel(sel === node.id ? null : node.id)}
+                  onClick={() => pickBox(node.id)}
                 >
+                  {badge(node.id)}
                   {tool ? (
                     <Brand slug={tool.slug} name={tool.name} color={tool.color} size={28} />
                   ) : (
@@ -424,7 +450,7 @@ export default function BigPicture({
             return (
               <button
                 key={node.id}
-                className={`fnode k-${node.kind} ${pos.compact ? 'compact' : ''} ${sel === node.id ? 'on' : ''} ${sel && sel !== node.id ? 'dim' : ''} ${!sel && litId === node.id ? 'lit' : ''}`}
+                className={`fnode k-${node.kind} ${pos.compact ? 'compact' : ''} ${sel === node.id ? 'on' : ''} ${sel && sel !== node.id ? 'dim' : ''} ${!sel && litId === node.id ? 'lit' : ''} ${moved(node.id) ? 'chgd' : ''}`}
                 style={{
                   left: pos.x,
                   top: pos.y,
@@ -435,9 +461,10 @@ export default function BigPicture({
                 }}
                 onClick={() => {
                   stopWalk();
-                  setSel(sel === node.id ? null : node.id);
+                  pickBox(node.id);
                 }}
               >
+                {badge(node.id)}
                 <span className="fn-ic">
                   {tool ? (
                     <Brand

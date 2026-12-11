@@ -878,6 +878,15 @@ body.showing .drawer[aria-label='File'] {
 .app.phone .chg {
   margin: 8px 16px 0;
 }
+/* (a phone: the heading gets the width, the button its own row under it) */
+.app.phone .chg-top {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+.app.phone .chg .btn {
+  order: 3;
+  flex: 1 0 100%;
+}
 .chg-top {
   display: flex;
   align-items: center;
@@ -963,4 +972,100 @@ body.showing .drawer[aria-label='File'] {
   font-weight: 550;
   color: var(--ink-2);
   text-decoration: underline;
+}
+
+/* where it moved: the boxes that changed, one tap each (ui/atlas/Changed.jsx) */
+.chg-boxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.chg-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 6px 0 12px;
+  border-radius: 99px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
+  font: 550 13px var(--sans);
+  color: var(--ink);
+}
+.app.phone .chg-box {
+  min-height: 44px;
+}
+.chg-box i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.chg-box b {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--on-ink);
+  font: 700 12px var(--round);
+}
+.chg-box.on {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* a box of the big picture that changed since you last opened it: how many files, as a badge in its corner */
+.fn-chg {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--on-ink);
+  font: 700 12px var(--round);
+  box-shadow: 0 0 0 3px var(--bg);
+  z-index: 2;
+}
+.flow .fnode.chgd:not(.lit):not(.on),
+.fx-n.chgd:not(.lit),
+.vf-node.chgd:not(.lit):not(.on) {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    var(--shadow-1);
+}
+.dive-chg {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0 10px;
+}
+.dive-chg .chg-f {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  text-align: left;
+  border-radius: 8px;
+}
+.dive-chg .chg-f span {
+  min-width: 0;
+  font: 13px var(--mono);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dive-chg .chg-f:not(:disabled):hover span {
+  text-decoration: underline;
+}
+.ph-cell .chg-k {
+  width: 62px;
 }

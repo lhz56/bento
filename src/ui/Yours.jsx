@@ -2,7 +2,7 @@
 // happened to it since. On Explore (where the web version opens) and on Learn.
 import { useEffect, useState } from 'react';
 import { t } from '../i18n.js';
-import { used } from '../web.js';
+import { used, usedOnce } from '../web.js';
 import { dayWord, newsOf } from '../web/changes.js';
 
 /** the ones to show: yours from GitHub, newest first @param {any[]} projects */
@@ -23,6 +23,8 @@ export default function Yours({ projects, onOpen }) {
     projects.slice(0, 2).forEach(async (p) => {
       const n = await newsOf(p.full, p.at);
       if (live && n) setNews((m) => ({ ...m, [p.full]: n }));
+      // (once per tab: a project you came back to says it moved on; never which one)
+      if (live && n?.n) usedOnce('changes-shown', p.full);
     });
     return () => {
       live = false;
@@ -41,7 +43,7 @@ export default function Yours({ projects, onOpen }) {
               key={p.full}
               className={n?.n ? 'has-news' : ''}
               onClick={() => {
-                used(n?.n ? 'yours-news-open' : 'yours-open');
+                used(n?.n ? 'changes-open' : 'yours-open');
                 onOpen(p.full, n?.n ? n : null);
               }}
             >

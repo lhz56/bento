@@ -2,6 +2,7 @@
 // a bottom sheet for each part, tool, step or hot spot. The pieces live in src/ui/atlas/phone/.
 import { useState, useMemo } from 'react';
 import { BY_ID } from '../atlas/catalog.js';
+import { used } from '../web.js';
 import { fallbackFlow, nodeOf } from './BigPicture.jsx';
 import { TourPreview } from './atlas/Tour5.jsx';
 import City from './City.jsx';
@@ -55,6 +56,8 @@ export default function PhoneAtlas(props) {
     onMore,
     ago,
     altsOf,
+    changed = null,
+    since = '',
     slots = {},
   } = props;
   const [sheet, setSheet] = useState(null); // { k: 'node' | 'part' | 'tool' | 'hot' | 'story', id }
@@ -68,9 +71,9 @@ export default function PhoneAtlas(props) {
   const pick = (k, id) => setSheet({ k, id });
   const close = () => setSheet(null);
   // a file opens over everything (the city included); the sheet it came from steps aside
-  const openFile = (p) => {
+  const openFile = (p, line) => {
     setSheet(null);
-    onOpen(p);
+    onOpen(p, line);
   };
   const showFiles = (ids) => {
     setSheet(null);
@@ -101,6 +104,8 @@ export default function PhoneAtlas(props) {
           onClose={close}
           onOpenFile={openFile}
           onAsk={onAsk}
+          changed={changed?.[node.id] || null}
+          since={since}
         />
       );
   }
@@ -187,8 +192,12 @@ export default function PhoneAtlas(props) {
         <FlowMap
           flow={flow}
           toolOf={toolOf}
-          onPick={(id) => pick('node', id)}
+          onPick={(id) => {
+            if (changed?.[id]?.length) used('changes-box');
+            pick('node', id);
+          }}
           lit={flow.fallback && five ? nodeOf(flow, five[0].p, facts) : null}
+          changed={changed}
         />
         {flow.fallback && narrating && (
           <p className="ph-foot">

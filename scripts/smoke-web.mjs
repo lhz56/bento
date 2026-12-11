@@ -102,7 +102,10 @@ const browsers = [
   },
 ];
 
-for (const { label, type, device, launch = {} } of browsers) {
+// (SMOKE_ONLY=iPhone runs just the browsers whose label has that word)
+for (const { label, type, device, launch = {} } of browsers.filter(
+  (b) => !process.env.SMOKE_ONLY || b.label.includes(process.env.SMOKE_ONLY),
+)) {
   console.log(`\n${label}`);
   const browser = await type.launch(launch);
   const context = await browser.newContext(device);
@@ -215,7 +218,23 @@ for (const { label, type, device, launch = {} } of browsers) {
       return route.fulfill(
         json({
           files: [
-            { filename: 'src/add.js', status: 'modified', additions: 2, deletions: 1 },
+            {
+              filename: 'src/add.js',
+              status: 'modified',
+              additions: 2,
+              deletions: 1,
+              patch:
+                '@@ -1 +1 @@\n-export const add = (a,b) => a+b;\n+export const add = (a, b) => a + b;',
+            },
+            {
+              filename: 'src/index.js',
+              status: 'modified',
+              additions: 1,
+              deletions: 1,
+              patch:
+                "@@ -2,3 +2,3 @@\n import { start } from './app.js';\n import { createRoot } from 'react-dom/client';\n-add(1, 1);\n+add(1, 2);",
+            },
+            { filename: 'src/store.js', status: 'modified', additions: 1, deletions: 0 },
             { filename: 'src/old.js', status: 'removed', additions: 0, deletions: 9 },
           ],
         }),
@@ -1122,23 +1141,85 @@ for (const { label, type, device, launch = {} } of browsers) {
       const said = await card.innerText();
       if (!/2 changes since/.test(said)) throw new Error(`the card says: ${said}`);
       await press('.wst-yours .has-news');
-      await page.locator('.chg-files button').first().waitFor({ timeout: 15000 });
+      // where it moved: the boxes of its picture, each with how many files changed; one tap lists just those
+      await page.locator('.chg-box').first().waitFor({ timeout: 15000 });
       if (!counted.some((b) => b.includes('try:reopen-day')))
         throw new Error('opening it again on a later day wasn’t counted');
       const strip = await page.locator('.chg').innerText();
-      if (
-        !/2 changes since/.test(strip) ||
-        !/Add subtract/.test(strip) ||
-        !/src\/add\.js/.test(strip)
-      )
+      if (!/2 changes since/.test(strip) || !/Add subtract/.test(strip))
         throw new Error(`the strip says: ${strip}`);
-      if (!(await page.locator('.chg-files button:disabled').count()))
-        throw new Error('a file that is gone can still be pressed');
-      await press('.chg-files button');
-      await page.locator('.drawer .dr-path', { hasText: 'src/add.js' }).waitFor({ timeout: 15000 });
+      if (await page.locator('.chg-files').count())
+        throw new Error('files are listed before a box');
+      const all = [];
+      let gone = 0;
+      let withAdd = -1;
+      for (let i = 0; i < (await page.locator('.chg-box').count()); i++) {
+        await page
+          .locator('.chg-box')
+          .nth(i)
+          .evaluate((el) => el.click());
+        await page.locator('.chg-files button').first().waitFor({ timeout: 15000 });
+        const listed = await page.locator('.chg-files button').allInnerTexts();
+        if (listed.some((f) => /src\/add\.js/.test(f))) withAdd = i;
+        all.push(...listed);
+        gone += await page.locator('.chg-files button:disabled').count();
+        if (i === 0 && (await page.locator('.chg-files button').count()) >= 4)
+          throw new Error('a box lists every change');
+      }
+      if (all.length !== 4 || !all.some((f) => /src\/add\.js/.test(f)))
+        throw new Error(`the boxes list: ${all.join(' | ')}`);
+      if (gone !== 1) throw new Error('a file that is gone can still be pressed');
+      await page
+        .locator('.chg-box')
+        .nth(withAdd)
+        .evaluate((el) => el.getAttribute('aria-pressed') !== 'true' && el.click());
+      await page.locator('.chg-f', { hasText: 'src/add.js' }).evaluate((el) => el.click());
+      // (on a phone, a file opened at a line opens on its code: its path is on the other tab)
+      await page
+        .locator('.drawer .dr-path', { hasText: 'src/add.js' })
+        .waitFor({ state: 'attached', timeout: 15000 });
       await press('.dr-x');
       await page.locator('.drawer-veil').waitFor({ state: 'detached' });
+      // and the same boxes are lit on the map, each with how many of its files did
+      const phone = !!(await page.locator('.fx').count());
+      const box = phone ? '.fx-n.chgd' : '.fnode.chgd, .vf-node.chgd';
+      await page.locator(box).first().waitFor({ timeout: 15000 });
+      const badges = await page.locator('.fn-chg').allInnerTexts();
+      const lit = badges.reduce((a, b) => a + Number(b), 0);
+      // (the strip's boxes are the same ones, one tap each)
+      const chips = await page.locator('.chg-box').count();
+      if (!badges.length || lit < 1 || lit > 4 || chips < 2)
+        throw new Error(`lit boxes: ${badges.join(',')}; boxes in the strip: ${chips}`);
+      // pressing the lit box with the start file lists just its changed files; one opens at its first changed line
+      const index = page.locator(box).filter({ has: page.locator('.fn-chg') });
+      let opened = false;
+      for (let i = 0; i < (await index.count()) && !opened; i++) {
+        await index.nth(i).evaluate((el) => el.click());
+        const list = phone ? '.psheet .ph-cell:has(.chg-k)' : '.dive-chg .chg-f';
+        await page.locator(list).first().waitFor({ timeout: 15000 });
+        const files = await page.locator(list).allInnerTexts();
+        if (files.length >= 4) throw new Error(`a box lists every change: ${files.join(' | ')}`);
+        const one = page.locator(list).filter({ hasText: 'index.js' });
+        if (await one.count()) {
+          await one.first().evaluate((el) => el.click());
+          opened = true;
+        } else if (phone) await press('.psheet .ps-x');
+        else await index.nth(i).evaluate((el) => el.click());
+      }
+      if (!opened) throw new Error('no lit box holds the changed start file');
+      await page
+        .locator('.drawer .cm-hl-step', { hasText: 'add(1, 2)' })
+        .waitFor({ timeout: 15000 });
+      await press('.dr-x');
+      await page.locator('.drawer-veil').waitFor({ state: 'detached' });
+      for (const c of ['changes-shown', 'changes-open', 'changes-box', 'changes-file'])
+        if (!counted.some((b) => b.includes(`try:${c}`))) throw new Error(`${c} wasn’t counted`);
+      // (the map made again: its files listed afresh, waited for so the next step doesn't cut that short)
+      const reread = page
+        .waitForResponse((r) => /\/git\/trees\//.test(r.url()), { timeout: 15000 })
+        .catch(() => null);
       await press('.chg .btn');
+      await reread;
       await page.locator('.chg').waitFor({ state: 'detached', timeout: 15000 });
       await page.locator('.plain-card').waitFor({ timeout: 15000 });
       // (nothing still downloading when the next step leaves the page: WebKit reports a download cut short as an error)

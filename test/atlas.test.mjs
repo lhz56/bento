@@ -940,7 +940,8 @@ fs.rmSync(root, { recursive: true, force: true });
 }
 {
   // coming back to a project on the web version: what changed since its map was made
-  const { dayWord, sumUp, filesOf } = await import('../src/web/changes.js');
+  const { dayWord, sumUp, filesOf, firstLine, groupChanges } =
+    await import('../src/web/changes.js');
   const now = new Date(2026, 11, 10, 9, 0).getTime(); // a Thursday morning
   const day = 86_400_000;
   check(
@@ -981,6 +982,26 @@ fs.rmSync(root, { recursive: true, force: true });
     files.map((f) => `${f.kind} ${f.p}`).join() ===
       'new src/coupons.js,changed src/big.js,changed src/cart.js,gone old.js',
     files,
+  );
+  check(
+    'a changed file opens at its first changed line: the first added line of the first hunk',
+    firstLine('@@ -10,6 +12,7 @@ function total() {\n   a\n   b\n-  c\n+  d\n   e') === 14 &&
+      firstLine('@@ -1,3 +1,2 @@\n a\n-b\n c') === 1 &&
+      firstLine('@@ -0,0 +1,3 @@\n+x\n+y\n+z') === 1 &&
+      firstLine('@@ -1,2 +0,0 @@\n-x\n-y') === null &&
+      firstLine(undefined) === null &&
+      filesOf({
+        files: [{ filename: 'a.js', status: 'modified', patch: '@@ -5,2 +5,3 @@\n x\n+y' }],
+      })[0].line === 6,
+    firstLine('@@ -10,6 +12,7 @@ function total() {\n   a\n   b\n-  c\n+  d\n   e'),
+  );
+  const groups = groupChanges(files, (p) =>
+    p.startsWith('src/c') ? 'logic' : p === 'src/big.js' ? 'ui' : null,
+  );
+  check(
+    'changed files are grouped by the box of the picture they’re in, the busiest box first, the rest last',
+    groups.map((g) => `${g.id}:${g.files.length}`).join() === 'logic:2,ui:1,null:1',
+    groups,
   );
 }
 

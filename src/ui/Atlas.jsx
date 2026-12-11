@@ -16,10 +16,11 @@ import { withEntries } from '../atlas/questions.js';
 import { guidedTour } from '../atlas/structure.js';
 import { t } from '../i18n.js';
 import { aiReady, fileOpened, used } from '../web.js';
+import { changedFiles, dayWord, groupChanges } from '../web/changes.js';
 import PhoneAtlas, { PHONE_SECTIONS } from './AtlasPhone.jsx';
 import Changed from './atlas/Changed.jsx';
 import { onTop } from './atlas/phone/kit.jsx';
-import BigPicture, { fallbackFlow } from './BigPicture.jsx';
+import BigPicture, { fallbackFlow, nodeOf } from './BigPicture.jsx';
 import Brand from './Brand.jsx';
 import City from './City.jsx';
 import Contribute from './Contribute.jsx';
@@ -159,6 +160,41 @@ export default function Atlas({
       if (!find) setFiveAt(null);
     }
   };
+  // the project's picture: the AI's, else one drawn from its structure (the phone draws the same one)
+  const flow = useMemo(
+    () => (facts ? narration?.flow || fallbackFlow(facts, tools) : null),
+    [facts, narration?.flow, tools],
+  );
+  // coming back to it: which files changed since (GitHub's one comparison, asked only now that it's on screen),
+  // sorted into the picture's boxes so the map can light the ones that moved
+  const [chgFiles, setChgFiles] = useState(/** @type {any[] | null} */ (null));
+  const chgFull = news?.n > 0 ? atlas.src?.full : null;
+  useEffect(() => {
+    setChgFiles(null);
+    if (!chgFull) return undefined;
+    let live = true;
+    changedFiles(chgFull, news.base).then((list) => live && setChgFiles(list || []));
+    return () => {
+      live = false;
+    };
+  }, [chgFull, news?.base]);
+  const changed = useMemo(() => {
+    if (!chgFiles?.length || !flow) return null;
+    const dir = (p) => p.slice(0, p.lastIndexOf('/') + 1);
+    // (a new file sits in the box of the files next to it)
+    const boxOf = (p) =>
+      nodeOf(flow, p, facts) ||
+      nodeOf(flow, (facts?.files || []).find((f) => f.p !== p && dir(f.p) === dir(p))?.p, facts);
+    const groups = groupChanges(chgFiles, boxOf).map((g) => {
+      const node = g.id ? flow.nodes.find((n) => n.id === g.id) : null;
+      return { ...g, label: node?.label || 'Other files', layer: node?.layer || null };
+    });
+    return {
+      groups,
+      byBox: Object.fromEntries(groups.filter((g) => g.id).map((g) => [g.id, g.files])),
+    };
+  }, [chgFiles, flow, facts]);
+  const since = news?.at ? dayWord(news.at) : '';
   // "Read it in 5 steps": with no AI's reading order, a walk through it from its structure (Tour5.jsx)
   const five = useMemo(
     () => (facts ? guidedTour(/** @type {any} */ (withEntries(facts))) : []),
@@ -583,8 +619,9 @@ export default function Atlas({
       <PlainCard atlas={atlas} onExplain={onRetry} />
       {news?.n > 0 && atlas.src?.full && (
         <Changed
-          full={atlas.src.full}
           news={news}
+          files={chgFiles}
+          groups={changed?.groups || []}
           onOpen={openFile}
           onUpdate={onRefresh}
           onClose={onNewsDone}
@@ -623,6 +660,8 @@ export default function Atlas({
           }}
           five={offerFive ? five : null}
           onFive={startFive}
+          changed={changed?.byBox || null}
+          since={since}
           slots={{
             grow: atlas.src?.kind === 'github' ? <Grow full={atlas.src.full || meta.full} /> : null,
             detective:
@@ -712,7 +751,9 @@ export default function Atlas({
               onMakePath={onMakePath}
               build={narration?.build}
               onBuild={onBuild}
-              flow={narration?.flow || fallbackFlow(facts, tools)}
+              flow={flow}
+              changed={changed?.byBox || null}
+              since={since}
               terms={narration?.terms || []}
               tools={tools}
               pathIdx={pathIdx}
