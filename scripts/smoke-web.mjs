@@ -774,6 +774,22 @@ for (const { label, type, device, launch = {} } of browsers) {
   });
 
   await step(
+    'asking about a file, with no AI, searches the code instead of asking for one',
+    async () => {
+      await press('.aq-hit');
+      await page.locator('.dr-ask input').fill('what does add do?');
+      await page.locator('.dr-ask input').press('Enter');
+      await page.locator('.drawer').waitFor({ state: 'detached', timeout: 15000 });
+      await page.locator('.aq-turn:not(.aq-folded) .aq-hit').first().waitFor({ timeout: 15000 });
+      await noSheet();
+      const turn = await page.locator('.aq-turn:not(.aq-folded)').last().innerText();
+      if (!/what does add do\?/.test(turn) || !/add\.js/.test(turn))
+        throw new Error('it found the wrong place');
+      await press('.aq-dock-h .ib:last-child'); // (the conversation is cleared for the steps after this one)
+    },
+  );
+
+  await step(
     'coming back days later: your project is on top, saying what changed in it',
     async () => {
       // the projects in this browser were last opened two days ago (written from a plain page of the same site, where
@@ -804,7 +820,7 @@ for (const { label, type, device, launch = {} } of browsers) {
       if (!(await page.locator('.chg-files button:disabled').count()))
         throw new Error('a file that is gone can still be pressed');
       await press('.chg-files button');
-      await page.getByText('export const add').first().waitFor({ timeout: 15000 });
+      await page.locator('.drawer .dr-path', { hasText: 'src/add.js' }).waitFor({ timeout: 15000 });
       await press('.dr-x');
       await page.locator('.drawer-veil').waitFor({ state: 'detached' });
       await press('.chg .btn');

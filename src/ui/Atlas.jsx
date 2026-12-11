@@ -13,6 +13,7 @@ import {
 } from '../atlas/analyze.js';
 import { LANGS, BY_ID, CATS } from '../atlas/catalog.js';
 import { t } from '../i18n.js';
+import { aiReady, used } from '../web.js';
 import PhoneAtlas, { PHONE_SECTIONS } from './AtlasPhone.jsx';
 import Changed from './atlas/Changed.jsx';
 import { onTop } from './atlas/phone/kit.jsx';
@@ -95,6 +96,16 @@ export default function Atlas({
   const meta = atlas.meta || {};
   const scroller = useRef(null);
   const [drawer, setDrawer] = useState(null);
+  // The web version with no AI connected: a question about this project (a suggested one, or asked about a file) is
+  // answered by searching the code, in the ask box, instead of a sheet asking for an AI first. The answer offers one.
+  const [found, setFound] = useState(/** @type {{ q: string, at: number } | null} */ (null));
+  /** @param {string} q @param {string} [focus] */
+  const ask = (q, focus) => {
+    if (!onNeedAI || aiReady()) return onAsk(q, focus);
+    used('repo-ask-find');
+    setDrawer(null);
+    setFound({ q, at: Date.now() });
+  };
   const [tourAt, setTourAt] = useState(null);
   const [section, setSection] = useState('overview');
   const [forkState, setForkState] = useState(null);
@@ -329,7 +340,7 @@ export default function Atlas({
       onOpen={openFile}
       readFile={readFile}
       onExplain={onExplainFile}
-      onAsk={onAsk}
+      onAsk={ask}
     />
   );
 
@@ -538,7 +549,7 @@ export default function Atlas({
           role={role}
           pathIdx={pathIdx}
           onOpen={openFile}
-          onAsk={onAsk}
+          onAsk={ask}
           onFeature={onFeature}
           onMakePath={onMakePath}
           onBuild={onBuild}
@@ -645,7 +656,7 @@ export default function Atlas({
               tools={tools}
               pathIdx={pathIdx}
               onOpen={openFile}
-              onAsk={onAsk}
+              onAsk={ask}
               narrating={narrating}
               role={role}
             />
@@ -717,7 +728,7 @@ export default function Atlas({
             onOpen={openFile}
             atlas={atlas}
             narration={narration}
-            onAsk={onAsk}
+            onAsk={ask}
             onFeature={onFeature}
             narrating={narrating}
             tour={(narration?.tour || []).filter((t) => pathIdx.has(t.p))}
@@ -742,11 +753,11 @@ export default function Atlas({
       <AskBar
         name={(meta.full || atlas.name).split('/').pop()}
         threadKey={atlas.key}
-        onAsk={onAsk}
+        onAsk={ask}
         onQuick={onQuick}
         onNeedAI={onNeedAI}
         onOpen={openFile}
-        initial={asked && atlas.src?.root ? asked : null}
+        initial={asked && atlas.src?.root ? asked : found}
         onFeature={onFeature}
       />
       {fileSheet && (phone ? onTop(fileSheet) : fileSheet)}

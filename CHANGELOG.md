@@ -5,6 +5,7 @@ Write for learners, not for developers.
 
 ## Unreleased
 
+- **In the browser, questions about your project get an answer with no AI.** Pressing a suggested question, or asking about a file, used to stop at “connect an AI”. Now Bento searches the project’s code and shows the files and lines that answer it, with a button to have an AI explain it if you want more.
 - **Private repos in the browser.** If a GitHub project can’t be found, you can paste a read-only GitHub token and it opens. The token stays in your browser and is only sent to GitHub; Settings can forget it. Asked for in issue 1.
 - **What people ask about, never what they ask.** In the browser, a question for a lesson is counted as one topic from a fixed list (Python, Git, SQL…), so the ready-made lessons can follow what people want. The words never leave the browser.
 - **In the browser, the first tour card takes you to your own project.** Most people come to see their own code, so under “press what’s lit” there’s a box for a GitHub link: paste one and the tour gets out of the way.

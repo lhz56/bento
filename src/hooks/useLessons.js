@@ -160,6 +160,8 @@ export default function useLessons({
           near[0].run();
           return null;
         }
+        // (which kind of lesson met the sheet: from a project's file, a feature to build, a question…)
+        used(`wall-${mode || 'explain'}${options.context ? '-repo' : ''}`);
         needsMac('lesson', then);
         return null;
       }
