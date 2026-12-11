@@ -781,10 +781,17 @@ async function verify() {
     const info = await api(`repos/${r.repo}`);
     const commit = await api(`repos/${r.repo}/commits/${info.default_branch}`);
     const tree = await api(`repos/${r.repo}/git/trees/${commit.sha}?recursive=1`);
-    if (tree.truncated) throw new Error(`${r.repo}: GitHub cut its file list short`);
+    const named = [...r.parts, ...r.journey.steps, r.clever].map((x) => x.path).filter(Boolean);
     const files = new Set(tree.tree.filter((x) => x.type === 'blob').map((x) => x.path));
     const dirs = new Set(tree.tree.filter((x) => x.type === 'tree').map((x) => x.path));
-    const named = [...r.parts, ...r.journey.steps, r.clever].map((x) => x.path).filter(Boolean);
+    // a repo too big for one list (webpack): each path the page names is asked about on its own, at the same commit
+    if (tree.truncated)
+      for (const p of new Set(named)) {
+        if (files.has(p) || dirs.has(p)) continue;
+        const got = await api(`repos/${r.repo}/contents/${p}?ref=${commit.sha}`).catch(() => null);
+        if (Array.isArray(got)) dirs.add(p);
+        else if (got?.type === 'file') files.add(p);
+      }
     const missing = [...new Set(named)].filter((p) => !files.has(p) && !dirs.has(p));
     for (const p of missing) console.log(`✗ ${r.repo}: no such path: ${p}`);
     wrong += missing.length;

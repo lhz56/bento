@@ -20,7 +20,7 @@
     "dirs": []
   },
   "redis/redis": {
-    "sha": "2cf3b4e0ea45fbffb74e856a200dad9080f535ec",
+    "sha": "ce90d7606431f0df17d46a738b5a1de0b7919be3",
     "date": "2026-12-11",
     "dirs": []
   },
@@ -248,5 +248,10 @@
       "src/backend/optimizer",
       "src/backend/parser"
     ]
+  },
+  "webpack/webpack": {
+    "sha": "699f67620d779d22beae0d62956e2e7083a19985",
+    "date": "2026-12-11",
+    "dirs": []
   }
 }

@@ -3135,4 +3135,99 @@ export const REPOS = [
       'What does the write-ahead log do after a crash?',
     ],
   },
+  {
+    repo: 'webpack/webpack',
+    slug: 'webpack',
+    name: 'webpack',
+    kind: 'JavaScript bundler',
+    one: 'It starts at one file, follows every import to every other file, and writes them all out as a few files a browser can load.',
+    like: 'A removals company that starts in one room, follows every door to the next, packs everything it finds into numbered boxes, and writes a list of which box holds what.',
+    parts: [
+      {
+        icon: '⚙️',
+        name: 'The compiler',
+        does: 'Runs a build from start to finish, and announces each stage so plugins can join in.',
+        path: 'lib/Compiler.js',
+      },
+      {
+        icon: '🧩',
+        name: 'Options become plugins',
+        does: 'Almost every option you set turns into a plugin hooked into those stages.',
+        path: 'lib/config/WebpackOptionsApply.js',
+      },
+      {
+        icon: '🔧',
+        name: 'Loaders',
+        does: 'Turn files that aren’t JavaScript, like CSS or TypeScript, into something webpack can read.',
+        path: 'lib/loaders/LoaderRunner.js',
+      },
+      {
+        icon: '🔍',
+        name: 'The JavaScript parser',
+        does: 'Reads each module and finds every import and require in it.',
+        path: 'lib/javascript/JavascriptParser.js',
+      },
+      {
+        icon: '🕸️',
+        name: 'The module graph',
+        does: 'Which module imports which, kept as one graph for the whole app.',
+        path: 'lib/graph/ModuleGraph.js',
+      },
+      {
+        icon: '📦',
+        name: 'Chunks',
+        does: 'Groups the modules into the files the browser downloads, split where it helps.',
+        path: 'lib/graph/buildChunkGraph.js',
+      },
+    ],
+    journey: {
+      title: 'You run webpack on src/index.js',
+      steps: [
+        {
+          t: 'The compiler starts a compilation and calls its make stage.',
+          path: 'lib/Compiler.js',
+        },
+        {
+          t: 'The entry plugin is listening for make, and adds src/index.js as the first module.',
+          path: 'lib/entry/EntryPlugin.js',
+        },
+        {
+          t: 'The module is found on disk, run through any loaders, and parsed.',
+          path: 'lib/module/NormalModule.js',
+        },
+        {
+          t: 'Every import the parser finds becomes a dependency, and each dependency is the next module to build, until no new ones turn up.',
+          path: 'lib/dependencies/esm/ESMImportDependencyParserPlugin.js',
+        },
+        {
+          t: 'Then the graph is sealed: modules are put into chunks, and the chunks are optimised.',
+          path: 'lib/Compilation.js',
+        },
+        {
+          t: 'Each chunk is written out as JavaScript, with a small runtime that loads modules by their id.',
+          path: 'lib/javascript/JavascriptModulesPlugin.js',
+        },
+      ],
+    },
+    clever: {
+      title: 'webpack is mostly plugins',
+      md: 'The core does very little by itself. The compiler and each compilation have dozens of named stages, like make, seal and emit, built with a small library called tapable, and features are plugins that hook into them. Even your config becomes plugins: one file reads your options and creates the plugins that carry them out, in about 150 places. That’s why a plugin someone else wrote can change almost anything. It hooks into the same stages webpack’s own features use.',
+      path: 'lib/config/WebpackOptionsApply.js',
+    },
+    terms: [
+      { term: 'bundle', plain: 'The few files webpack writes out, holding all your modules.' },
+      { term: 'module', plain: 'One file of your app, as webpack sees it.' },
+      { term: 'loader', plain: 'A function that turns one kind of file into JavaScript.' },
+      { term: 'chunk', plain: 'A group of modules that ends up in one output file.' },
+      {
+        term: 'plugin',
+        plain: 'Code that hooks into a stage of the build to change what it does.',
+      },
+    ],
+    ask: [
+      'How does webpack know which files my app needs?',
+      'What does a loader do to a CSS file?',
+      'Why is almost everything in webpack a plugin?',
+    ],
+  },
 ];

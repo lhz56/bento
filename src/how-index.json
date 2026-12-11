@@ -229,5 +229,12 @@
   "repo": "postgres/postgres",
   "kind": "relational database",
   "find": "Your SQL is read, checked, turned into a plan, and run against tables kept in fixed-size pages on disk. An update never overwrites a row: it writes a new version of it. Readers never wait for writers You run SELECT * FROM users WHERE id = 7 The postmaster The parser The planner The executor Buffers and pages The write-ahead log"
+ },
+ {
+  "slug": "webpack",
+  "name": "webpack",
+  "repo": "webpack/webpack",
+  "kind": "JavaScript bundler",
+  "find": "It starts at one file, follows every import to every other file, and writes them all out as a few files a browser can load. webpack is mostly plugins You run webpack on src/index.js The compiler Options become plugins Loaders The JavaScript parser The module graph Chunks"
  }
 ]
