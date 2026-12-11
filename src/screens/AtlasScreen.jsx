@@ -59,6 +59,8 @@ export default function AtlasScreen({
       onStopReading={() => stopReading(atlas.key)}
       onBig={() => reopenAtlas(atlas.key, atlas.src, { big: true })}
       initialFile={pendingFile?.key === atlas.key ? pendingFile.path : null}
+      initialLine={pendingFile?.key === atlas.key ? pendingFile.line : null}
+      initialStep={pendingFile?.key === atlas.key ? pendingFile.step : null}
       onInitialFileShown={() => setPendingFile(null)}
       modelLabel={modelLabel(settings.model)}
       readFile={(filePath) =>

@@ -359,8 +359,9 @@ export default function useLibrary({
     }
   };
   const [pendingFile, setPendingFile] = useState(null);
-  const openRepoAt = (full, path) => {
-    setPendingFile({ key: full, path });
+  /** @param {string} full @param {string | null} path @param {{ line?: number, step?: number }} [at] */
+  const openRepoAt = (full, path, at = {}) => {
+    setPendingFile({ key: full, path, ...at });
     openRepo(full);
   };
   const findWild = async (lesson) => {

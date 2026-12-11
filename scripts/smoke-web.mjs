@@ -1023,6 +1023,30 @@ for (const { label, type, device, launch = {} } of browsers) {
         if (!counted.some((b) => b.includes(c))) throw new Error(`${c} wasn’t counted`);
       if (counted.some((b) => /shop|prices|cart\.js/.test(b))) throw new Error('a name was sent');
       await noSheet();
+    },
+  );
+
+  await step(
+    'a link to a step of the walk, or to a file at a line, opens right there',
+    async () => {
+      await page.goto(`${base}/try/?repo=me/shop&step=3`);
+      await page.locator('.drawer .t5-card', { hasText: '3/5' }).waitFor({ timeout: 15000 });
+      await page
+        .locator('.drawer .cm-hl-step', { hasText: 'export function priceOf' })
+        .waitFor({ timeout: 15000 });
+      if (/step=/.test(page.url())) throw new Error('the link stayed in the address');
+      await press('.dr-x');
+      await page.locator('.drawer').waitFor({ state: 'detached' });
+      await page.goto(`${base}/try/?repo=me/shop&file=src/cart.js&line=4`);
+      await page
+        .locator('.drawer .cm-hl-step', { hasText: 'export function addToCart' })
+        .waitFor({ timeout: 15000 });
+      if (await page.locator('.drawer .t5-card').count()) throw new Error('a file isn’t a walk');
+      // counted that a link brought someone to a step or a file, never which
+      for (const c of ['try:arrive-step', 'try:arrive-file'])
+        if (!counted.some((b) => b.includes(c))) throw new Error(`${c} wasn’t counted`);
+      if (counted.some((b) => /cart\.js|shop|line=/.test(b))) throw new Error('a path was sent');
+      await press('.dr-x');
       // (the tiny app is the last one opened again, as the steps after this one expect)
       await page.goto(`${base}/try/?repo=me/tiny`);
       await page.locator('.plain-card').waitFor({ timeout: 15000 });

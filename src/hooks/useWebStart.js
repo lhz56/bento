@@ -3,12 +3,13 @@
 // (?design=payments), or what a page on takeitapart.app explains: a puzzle (?puzzle=twosum) or a clever idea
 // (?idea=bloom).
 import { useEffect, useRef, useState } from 'react';
-import { used, WEB } from '../web.js';
+import { used, usedOnce, WEB } from '../web.js';
 import { parseRepo } from '../ui/Explore.jsx';
 
 export default function useWebStart({
   askLesson,
   openRepo,
+  openRepoAt,
   openDaily,
   openDesign,
   openPuzzleId,
@@ -49,7 +50,17 @@ export default function useWebStart({
         if (shared) {
           history.replaceState(history.state, '', location.pathname);
           used('shared');
-          openRepo(shared);
+          // (a link to a step of its 5-step walk, or to a file at a line: counted once, never which)
+          const step = Math.max(0, Math.round(+asked.get('step') || 0));
+          const file = asked.get('file') || '';
+          const line = Math.max(0, Math.round(+asked.get('line') || 0));
+          if (step && openRepoAt) {
+            usedOnce('arrive-step');
+            openRepoAt(shared, null, { step });
+          } else if (file && openRepoAt && /^[\w@.\-+/ ]+$/.test(file) && !file.includes('..')) {
+            usedOnce('arrive-file');
+            openRepoAt(shared, file, line ? { line } : {});
+          } else openRepo(shared);
         }
         return;
       }

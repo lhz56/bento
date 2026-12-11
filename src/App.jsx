@@ -391,6 +391,7 @@ export default function App() {
   const webNotice = useWebStart({
     askLesson,
     openRepo,
+    openRepoAt,
     openDaily: (n) => {
       // (a reminder's link says "today": whichever puzzle that is on the day it's pressed)
       const sent = n === 'today' ? dailyAt() : dailyNo(n);
