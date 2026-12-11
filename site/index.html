@@ -198,27 +198,78 @@
         </div>
         <p class="eyebrow">Free and open source · Mac, Windows and Linux</p>
         <h1>Take software apart.</h1>
-        <p class="sub">
-          Ask anything and get a lesson you can run. Open any app on GitHub and see how it’s built.
-          With the AI you already pay for.
-        </p>
-        <div class="ctas">
+        <p class="sub">Paste any GitHub project. See how it’s built, right in your browser.</p>
+        <form class="paste" action="try/" method="get" data-paste>
+          <input
+            name="repo"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            enterkeyhint="go"
+            placeholder="github.com/owner/name"
+            aria-label="A GitHub project: a link, or owner/name"
+            required
+          />
+          <input type="hidden" name="from" value="home" />
+          <button class="btn" type="submit">Take it apart</button>
+        </form>
+        <p class="paste-bad" data-paste-bad hidden>That isn’t a GitHub project. Try owner/name.</p>
+        <div class="examples" aria-label="Or open one of these">
+          <a href="try/?repo=shadcn-ui/taxonomy&amp;from=home" data-ex
+            ><svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <path d="M3 9h18" /></svg
+            ><b>taxonomy</b><span>a website</span></a
+          >
+          <a href="try/?repo=fabston/TradingView-Webhook-Bot&amp;from=home" data-ex
+            ><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 17l5-5 4 4 7-8" />
+              <path d="M15 8h5v5" /></svg
+            ><b>Webhook bot</b><span>a Python server</span></a
+          >
+          <a href="try/?repo=HungryTurtleCode/multiplayerSnake&amp;from=home" data-ex
+            ><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 18h6a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h10" />
+              <circle cx="19" cy="6" r="1.4" /></svg
+            ><b>Snake</b><span>a multiplayer game</span></a
+          >
+        </div>
+
+        <div class="window hero-win">
+          <div class="chrome" aria-hidden="true">
+            <i></i><i></i><i></i><span class="url">github.com/pingdotgg/t3code</span>
+          </div>
+          <video
+            src="media/atlas.mp4"
+            poster="media/atlas.jpg"
+            muted
+            loop
+            playsinline
+            preload="metadata"
+            aria-label="Screen recording: a GitHub link pasted into Bento. T3 Code appears as one picture, a part is opened, a request travels through a code city, then the toolbelt"
+          ></video>
+        </div>
+
+        <div class="ctas get">
           <a
-            class="btn"
+            class="btn ghost sm"
             href="https://github.com/lhz56/bento-releases/releases/latest/download/Bento-arm64.dmg"
             data-dl
-            ><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+            ><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 fill="currentColor"
                 d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9s-2-.9-3.4-.9c-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z"
               /></svg
             >Download for Mac</a
           >
-          <a class="btn ghost" href="try/" data-try>Try it in your browser</a>
-          <button class="btn ghost" type="button" data-send hidden>Send it to my Mac</button>
+          <a class="btn ghost sm" href="try/" data-try>Open the app in your browser</a>
+          <button class="btn ghost sm" type="button" data-send hidden>Send it to my Mac</button>
         </div>
         <p class="fine">
-          macOS 13+ · Apple Silicon ·
+          Ask anything and get a lesson you can run, with the AI you already pay for. macOS 13+ ·
+          Apple Silicon ·
           <a href="https://github.com/lhz56/bento-releases/releases/latest/download/Bento-x64.dmg"
             >Intel</a
           >
@@ -236,19 +287,6 @@
             >Linux</a
           >, early builds.
         </p>
-
-        <div class="window hero-win">
-          <div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>
-          <video
-            src="media/ask.mp4"
-            poster="media/ask.jpg"
-            muted
-            loop
-            playsinline
-            preload="metadata"
-            aria-label="Screen recording: a question typed into Bento becomes a lesson that writes itself, runs, and explains every line in plain English"
-          ></video>
-        </div>
       </section>
 
       <section class="ais" aria-label="Works with the AI you already have">
@@ -334,17 +372,15 @@
           </p>
         </div>
         <div class="window">
-          <div class="chrome" aria-hidden="true">
-            <i></i><i></i><i></i><span class="url">github.com/pingdotgg/t3code</span>
-          </div>
+          <div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>
           <video
-            src="media/atlas.mp4"
-            poster="media/atlas.jpg"
+            src="media/start.mp4"
+            poster="media/start.jpg"
             muted
             loop
             playsinline
             preload="none"
-            aria-label="Screen recording: a GitHub link pasted into Bento. T3 Code appears as one picture, a part is opened, a request travels through a code city, then the toolbelt"
+            aria-label="Screen recording: Explore in Bento. Search open source or paste a GitHub link, then pick from apps small enough to read"
           ></video>
         </div>
       </section>

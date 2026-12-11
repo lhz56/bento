@@ -183,7 +183,9 @@ document.addEventListener(
     const a = e.target.closest && e.target.closest('a');
     if (!a) return;
     const h = a.getAttribute('href') || '';
-    if (/\.dmg$/.test(h)) count('click', 'download');
+    // (one of the hero's examples: counted as an example, never which)
+    if (a.hasAttribute('data-ex')) count('click', 'home-example');
+    else if (/\.dmg$/.test(h)) count('click', 'download');
     else if (/\.exe$/.test(h)) count('click', 'download-win');
     else if (/\.AppImage$/.test(h)) count('click', 'download-linux');
     else if (/^\/?try\/?$/.test(h)) count('click', 'try');
@@ -191,6 +193,27 @@ document.addEventListener(
   },
   true,
 );
+
+// the hero's box: a GitHub link or owner/name opens it in /try (and is counted as a paste, never what was pasted).
+// Without this script the form still goes there: /try reads ?repo= either way.
+const paste = $('[data-paste]');
+const bad = $('[data-paste-bad]');
+const repoOf = (text) => {
+  const m =
+    /^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?(?:[/?#].*)?$/.exec(
+      String(text).trim(),
+    );
+  return m && !/^\.+$/.test(m[2]) ? `${m[1]}/${m[2]}` : null;
+};
+paste?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const full = repoOf(paste.elements.repo.value);
+  if (bad) bad.hidden = !!full;
+  if (!full) return paste.elements.repo.focus();
+  count('click', 'home-paste');
+  location.href = `try/?repo=${full}&from=home`;
+});
+paste?.elements.repo.addEventListener('input', () => bad && (bad.hidden = true));
 
 // a phone or tablet can't install a Mac app: there, trying it is the main button, and the download becomes "send it to
 // my Mac" (share, or copy the link). An iPad says it's a Mac, but a Mac has no touch screen.
@@ -210,12 +233,15 @@ const WINDOWS_BUILD =
 if (handheld || otherComputer) {
   // (only the home page has these two; the other pages have just the download links)
   const tryIt = $('[data-try]');
-  if (tryIt && handheld) tryIt.textContent = 'Try it right here';
+  if (tryIt && handheld) tryIt.textContent = 'Open the app right here';
   $$('[data-dl]').forEach((a) => {
     const ctas = a.closest('.hero .ctas, .last .ctas');
     if (ctas) {
       // beside a button that already opens it in the browser: that one goes first, and on a phone the download goes
-      const inBrowser = ctas.querySelector('a[href*="try/"]');
+      // (not in the hero: there the box to paste a project into is what comes first)
+      const inBrowser = ctas.classList.contains('get')
+        ? null
+        : ctas.querySelector('a[href*="try/"]');
       if (inBrowser) {
         inBrowser.classList.remove('ghost');
         ctas.prepend(inBrowser);

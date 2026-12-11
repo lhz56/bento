@@ -1034,3 +1034,109 @@ h2 {
   font-size: 15px;
   line-height: 1.8;
 }
+
+/* the hero's box: paste a GitHub project, or open one of three; the recording of what that shows below it */
+.paste {
+  display: flex;
+  gap: 8px;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.paste:focus-within {
+  border-color: var(--fg-3);
+}
+.paste input[name='repo'] {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 12px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: 400 17px var(--sans);
+}
+.paste input[name='repo']::placeholder {
+  color: var(--fg-3);
+}
+.paste .btn {
+  flex: none;
+}
+.paste-bad {
+  margin-top: 10px;
+  font-size: 14px;
+  color: #d4380d;
+}
+.examples {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px auto 0;
+}
+.examples a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px 0 10px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  font-size: 14px;
+  transition: background 0.15s;
+}
+.examples a:hover {
+  background: var(--bg-2);
+}
+.examples svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.examples b {
+  font-weight: 600;
+}
+.examples span {
+  color: var(--fg-3);
+}
+.hero .ctas.get {
+  margin-top: 28px;
+}
+@media (max-width: 520px) {
+  .paste {
+    flex-direction: column;
+  }
+  .paste .btn {
+    justify-content: center;
+  }
+  .examples {
+    gap: 6px;
+  }
+  .examples a {
+    height: 38px;
+    gap: 6px;
+    padding: 0 11px 0 9px;
+    font-size: 13.5px;
+  }
+  .examples span {
+    display: none;
+  }
+  .hero {
+    padding-top: 36px;
+  }
+  .hero .sub {
+    margin: 18px auto 24px;
+  }
+}
+.examples + .hero-win {
+  margin-top: clamp(32px, 5vw, 56px);
+}
