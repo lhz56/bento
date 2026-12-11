@@ -30,8 +30,15 @@ async function check() {
 }
 
 export function keepFresh() {
+  // (leaving the page cancels whatever it was still loading, like the editor it fetches while idle: that's not an
+  // old version, and reloading then would pull you back from where you were going)
+  let leaving = false;
+  addEventListener('beforeunload', () => (leaving = true));
+  addEventListener('pagehide', () => (leaving = true));
+  addEventListener('pageshow', () => (leaving = false));
   // a part of the old version that's gone: start again on the new one (once a minute at most, so it can't loop)
   addEventListener('vite:preloadError', (e) => {
+    if (leaving) return;
     try {
       const last = +sessionStorage.getItem(AGAIN) || 0;
       if (Date.now() - last < 60_000) return;
