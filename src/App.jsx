@@ -97,7 +97,10 @@ export default function App() {
   const [lessons, setLessons] = useState(
     () => /** @type {import('./types/lesson').Lesson[]} */ (settle(load('bento.lessons', []))),
   );
-  const [view, setViewRaw] = useState(WEB ? 'explore' : 'home'); // (the web version starts on apps to take apart)
+  // (the web version starts on apps to take apart; the very first visit, on the box to paste your own into, with a
+  // few to open in one press and the demo beside them: Showcase.firstVisit)
+  const [first] = useState(() => WEB && firstVisit());
+  const [view, setViewRaw] = useState(WEB && !first ? 'explore' : 'home');
   const { setSettings, setSettingsRaw, settings } = useSettings();
   const [progress, setProgress] = useState(() =>
     load('bento.progress', { concepts: {}, coins: 5 }),
@@ -162,7 +165,7 @@ export default function App() {
   useEffect(() => setPeek(false), [view]);
   const cramped = !wide && (view === 'lesson' || view === 'atlas');
   const sideShown = sideOpen && (!cramped || peek);
-  const [show, setShow] = useState(() => WEB && firstVisit()); // the web version's demo
+  const [show, setShow] = useState(false); // the web version's demo
   const desk = useRef(null);
   // the latest progress, for things that read it at the moment they run (what a new lesson knows about you)
   const progressRef = useRef(progress);
@@ -835,6 +838,7 @@ export default function App() {
             onOpenYours={openYours}
             onShow={() => setShow(true)}
             projects={projects}
+            first={first}
           />
         )}
         {view === 'home' && !WEB && (

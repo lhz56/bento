@@ -32,6 +32,12 @@ export const firstVisit = () => {
     return true;
   }
 };
+// someone who chose what to do on their first visit (their own project, an example) isn't new any more
+export const seenNow = () => {
+  try {
+    localStorage.setItem(SEEN, '1');
+  } catch {}
+};
 // (and the app's own first-time tips, ui/Coach.jsx, would teach the same things again: they're seen too)
 const saw = () => {
   try {

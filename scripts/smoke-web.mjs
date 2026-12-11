@@ -344,14 +344,25 @@ for (const { label, type, device, launch = {} } of browsers) {
     await page.locator('.guide-card', { hasText: say }).waitFor({ timeout: 25000 });
     await press('.gc-next');
   };
-  await step('/try opens inside a small app, on something to press', async () => {
-    await page.goto(`${base}/try/`);
-    // it starts inside its own small app, and the first thing it asks for is a press (nothing to read through first)
-    await ringed(
-      'This is a food delivery app',
-      page.locator('.fnode, .vf-node, .fx-n').filter({ hasText: 'The route finder' }),
-    );
-  });
+  await step(
+    '/try’s first visit is the box to paste a project in, and the demo is one press away',
+    async () => {
+      await page.goto(`${base}/try/`);
+      // a first visit lands where your own project goes in, with a few to open in one press: no demo playing
+      await page.locator('.wst-box input').waitFor({ timeout: 20000 });
+      if ((await page.locator('.wst-known button').count()) < 3) throw new Error('no examples');
+      await page.waitForTimeout(800);
+      if (await page.locator('.guide-card').count()) throw new Error('the demo started by itself');
+      await press('.wst-again');
+      if (!counted.some((b) => b.includes('try:first-choice-demo')))
+        throw new Error('the first choice wasn’t counted');
+      // the demo starts inside its own small app, and the first thing it asks for is a press
+      await ringed(
+        'This is a food delivery app',
+        page.locator('.fnode, .vf-node, .fx-n').filter({ hasText: 'The route finder' }),
+      );
+    },
+  );
 
   await step('pressing it opens its real code, and says what to ask', async () => {
     await page
@@ -428,17 +439,18 @@ for (const { label, type, device, launch = {} } of browsers) {
     if (await page.locator('body.showing').count()) throw new Error('still showing');
   });
 
-  await step('the first card takes you straight to your own project instead', async () => {
+  await step('a first visit goes straight to your own project, counted as a paste', async () => {
     await page.evaluate(() => localStorage.removeItem('bento.web.seen'));
     await page.goto(`${base}/try/`);
-    await page.locator('.guide-card .gc-own input').waitFor({ timeout: 20000 });
-    await page.locator('.guide-card .gc-own input').fill('https://github.com/me/tiny');
-    await page.locator('.guide-card .gc-own').evaluate((form) => form.requestSubmit());
+    await page.locator('.wst-box input').waitFor({ timeout: 20000 });
+    await page.locator('.wst-box input').fill('https://github.com/me/tiny');
+    await page.locator('.wst-box').evaluate((form) => form.requestSubmit());
     await page.locator('.plain-card').waitFor({ timeout: 15000 });
-    if (await page.locator('.guide-card, body.showing').count())
-      throw new Error('the tour is still up');
+    if (await page.locator('.guide-card, body.showing').count()) throw new Error('the tour is up');
+    if (!counted.some((b) => b.includes('try:first-choice-paste')))
+      throw new Error('the first choice wasn’t counted');
     if (!(await page.evaluate(() => localStorage.getItem('bento.web.seen'))))
-      throw new Error('the tour would play again');
+      throw new Error('the next visit would be a first one again');
   });
 
   await step(
@@ -548,6 +560,34 @@ for (const { label, type, device, launch = {} } of browsers) {
     if (await page.locator('.guide-card').count()) throw new Error('the tour is in the way');
     await page.evaluate(() => localStorage.setItem('bento.web.seen', '1'));
     await page.goto(`${base}/try/`);
+  });
+
+  await step('the home page’s box and examples open a project in /try, counted', async () => {
+    await page.goto(`${base}/`);
+    const box = page.locator('[data-paste] input[name="repo"]');
+    // something that isn't a project says so, and goes nowhere
+    await box.fill('hello there');
+    await page.locator('[data-paste]').evaluate((form) => form.requestSubmit());
+    await page.locator('[data-paste-bad]').waitFor({ timeout: 5000 });
+    if (!/\/$/.test(new URL(page.url()).pathname)) throw new Error('it left the page');
+    await box.fill('https://github.com/me/tiny');
+    await page.locator('[data-paste]').evaluate((form) => form.requestSubmit());
+    await page.locator('.plain-card').waitFor({ timeout: 20000 });
+    if (!counted.some((b) => b.includes('home-paste'))) throw new Error('the paste wasn’t counted');
+    if (counted.some((b) => /me\/tiny/.test(b))) throw new Error('what was pasted was sent');
+    // nothing moves while the page settles: the box stays where it was drawn
+    await page.goto(`${base}/`);
+    const at = (await box.boundingBox())?.y;
+    await page.waitForTimeout(1200);
+    if (Math.abs(((await box.boundingBox())?.y ?? 0) - (at ?? 0)) > 1)
+      throw new Error('the box moved as the page loaded');
+    await page.locator('.examples a').first().click();
+    await page.locator('.atlas').waitFor({ timeout: 20000 });
+    if (!counted.some((b) => b.includes('home-example')))
+      throw new Error('the example wasn’t counted');
+    if (await page.locator('.guide-card').count()) throw new Error('the demo is in the way');
+    // (nothing still downloading when the next step leaves the page: WebKit reports a download cut short as an error)
+    await page.waitForLoadState('networkidle');
   });
 
   await step('editing code never brings up the sheet', async () => {
@@ -1058,6 +1098,7 @@ for (const { label, type, device, launch = {} } of browsers) {
       // (the tiny app is the last one opened again, as the steps after this one expect)
       await page.goto(`${base}/try/?repo=me/tiny`);
       await page.locator('.plain-card').waitFor({ timeout: 15000 });
+      await page.waitForLoadState('networkidle');
     },
   );
 

@@ -3,8 +3,9 @@
 import { useRef, useState } from 'react';
 import { bestBuiltin, projectNames, namesALesson } from '../findProject.js';
 import { t } from '../i18n.js';
-import { DOWNLOAD, needsMac } from '../web.js';
+import { DOWNLOAD, needsMac, used } from '../web.js';
 import { parseBlob, parseRepo, parseSite } from './Explore.jsx';
+import { seenNow } from './Showcase.jsx';
 import Yours, { yoursOf } from './Yours.jsx';
 
 // projects you know, to open with one press
@@ -28,7 +29,17 @@ export default function WebStart({
   onOpenYours,
   onShow,
   projects = [],
+  first = false,
 }) {
+  // the first visit: what was picked first, counted once (their own project, an example, or the demo)
+  const chose = useRef(false);
+  /** @param {'paste' | 'example' | 'demo'} what */
+  const choose = (what) => {
+    if (!first || chose.current) return;
+    chose.current = true;
+    used(`first-choice-${what}`);
+    if (what !== 'demo') seenNow();
+  };
   const yours = yoursOf(projects);
   const known = KNOWN.filter(([full]) => !yours.some((p) => p.full === full));
   const [text, setText] = useState('');
@@ -49,6 +60,7 @@ export default function WebStart({
     const blob = parseBlob(value);
     setText('');
     box.current?.blur();
+    if (blob || repo) choose('paste');
     if (blob) return onOpenAt(blob.full, blob.path);
     if (repo) return onOpenRepo(repo);
     if (site) return onOpenSite(site);
@@ -82,16 +94,28 @@ export default function WebStart({
         <Yours projects={yours} onOpen={onOpenYours || onOpenRepo} />
         <div className="wst-known">
           {known.map(([full, name]) => (
-            <button key={full} onClick={() => onOpenRepo(full)}>
+            <button
+              key={full}
+              onClick={() => {
+                choose('example');
+                onOpenRepo(full);
+              }}
+            >
               <b>{t(name)}</b>
               <span>{full}</span>
             </button>
           ))}
         </div>
-        {daily}
-        <button className="wst-again" onClick={onShow}>
-          {t('Take the tour')}
+        <button
+          className="wst-again"
+          onClick={() => {
+            choose('demo');
+            onShow();
+          }}
+        >
+          ▶ {t('Try the 1-minute demo')}
         </button>
+        {daily}
         {ready && (
           <button
             className="cx-ready fade-in"
