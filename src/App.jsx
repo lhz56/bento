@@ -1,7 +1,7 @@
 // Bento's app: the state every screen shares (from the hooks in src/hooks/) and which screen is showing. The work
 // happens in the hooks and the screens; this file wires them together.
 import { noteLearning } from './learner.js';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import { noAI } from './ai.js';
 import { api } from './bridge.js';
@@ -65,7 +65,8 @@ import useWebStart from './hooks/useWebStart.js';
 import Icon from './ui/Icons.jsx';
 import Ideas from './ui/Ideas.jsx';
 import KeySheet from './ui/KeySheet.jsx';
-import Onboarding from './ui/Onboarding.jsx';
+// (the Mac's welcome: never shown on the web, so it loads only when it's needed)
+const Onboarding = lazy(() => import('./ui/Onboarding.jsx'));
 import Palette from './ui/Palette.jsx';
 import Path from './ui/Path.jsx';
 import { useNarrow, TopBar, TabBar, isRoot, noteScroll } from './ui/Phone.jsx';
@@ -722,23 +723,25 @@ export default function App() {
         />
       )}
       {onb != null && (
-        <Onboarding
-          api={api}
-          settings={settings}
-          setSettings={setSettings}
-          startAt={onb}
-          onDone={(go) => {
-            setOnb(null);
-            if (go === 'sample')
-              openLesson(SAMPLES.find((lesson) => lesson.id === 'sample-spiral'));
-            else if (['explore', 'ideas', 'path', 'puzzles'].includes(go)) setViewRaw(go);
-            else setViewRaw('home');
-            api
-              .providers()
-              .then(setProviders)
-              .catch(() => setProviders({ scanFailed: true }));
-          }}
-        />
+        <Suspense fallback={null}>
+          <Onboarding
+            api={api}
+            settings={settings}
+            setSettings={setSettings}
+            startAt={onb}
+            onDone={(go) => {
+              setOnb(null);
+              if (go === 'sample')
+                openLesson(SAMPLES.find((lesson) => lesson.id === 'sample-spiral'));
+              else if (['explore', 'ideas', 'path', 'puzzles'].includes(go)) setViewRaw(go);
+              else setViewRaw('home');
+              api
+                .providers()
+                .then(setProviders)
+                .catch(() => setProviders({ scanFailed: true }));
+            }}
+          />
+        </Suspense>
       )}
       <main
         className={`sheet ${groupOf(view)?.views.length > 1 && groupOf(view).views.some(([v]) => v === view) ? 'has-tabs' : ''}`}

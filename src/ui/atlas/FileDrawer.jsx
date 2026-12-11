@@ -2,7 +2,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { displayName, LAYER, langColor } from '../../atlas/analyze.js';
 import Brand from '../Brand.jsx';
-import Editor from '../Editor.jsx';
+import Editor from '../EditorLazy.jsx';
 import Md from '../Md.jsx';
 
 const edLang = (l) =>

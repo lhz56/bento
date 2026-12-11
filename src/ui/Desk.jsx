@@ -16,7 +16,7 @@ import { t } from '../i18n.js';
 import { parseJSONLoose, quickPrompts } from '../lesson.js';
 import { keys } from '../platform.js';
 import { typeCheck } from '../runtime/runner.js';
-import Editor from './Editor.jsx';
+import Editor from './EditorLazy.jsx';
 import { methodLines } from '../rounds.js';
 import Stage from './Stage.jsx';
 import { Interlinear } from './desk/Interlinear.jsx';

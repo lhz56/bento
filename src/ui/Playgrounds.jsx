@@ -1,7 +1,7 @@
 // Playgrounds: hands-on sandboxes for the things beginners hit first in real work — SQL, the terminal and Git —
 // and, later, designing a system that survives a billion users.
 import { useEffect, useRef, useState } from 'react';
-import Editor from './Editor.jsx';
+import Editor from './EditorLazy.jsx';
 import { run as runCode } from '../runtime/runner.js';
 import { TABLES, CHALLENGES, pipeline, runnerCode, sameResult } from '../sql.js';
 import * as G from '../gitsim.js';

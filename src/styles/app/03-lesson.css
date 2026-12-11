@@ -474,3 +474,13 @@
   height: 34px;
   width: 80%;
 }
+/* the code, as plain text, for the moment before the editor has loaded (ui/EditorLazy.jsx) */
+.ed-wait {
+  margin: 0;
+  padding: 12px 16px;
+  min-height: 120px;
+  font: 13px/1.6 var(--mono);
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  overflow: hidden;
+}

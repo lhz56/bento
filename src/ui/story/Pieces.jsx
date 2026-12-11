@@ -2,7 +2,7 @@
 // meaning, and the box for a follow-up question.
 import { useState } from 'react';
 import { K, keys, mod } from '../../platform.js';
-import Editor from '../Editor.jsx';
+import Editor from '../EditorLazy.jsx';
 import { Visuals, groupVisuals } from '../Viz.jsx';
 
 // a picture that moves (the same grid drawn again and again) is shown as it ends, in the colours its frames share
