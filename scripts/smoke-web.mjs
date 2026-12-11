@@ -595,7 +595,8 @@ for (const { label, type, device, launch = {} } of browsers) {
   await step(
     'a finished day offers a reminder: a calendar file, or a Google Calendar link',
     async () => {
-      await page.goto(`${base}/try/`);
+      // (written from a plain page of the same site, where the app isn't running to save its own copy over it)
+      await page.goto(`${base}/robots.txt`);
       await page.evaluate(() => {
         const d = new Date();
         const two = (n) => String(n).padStart(2, '0');
@@ -775,7 +776,9 @@ for (const { label, type, device, launch = {} } of browsers) {
   await step(
     'coming back days later: your project is on top, saying what changed in it',
     async () => {
-      // the projects in this browser were last opened two days ago
+      // the projects in this browser were last opened two days ago (written from a plain page of the same site, where
+      // the app isn't running to save its own list over it)
+      await page.goto(`${base}/robots.txt`);
       await page.evaluate(() => {
         const list = JSON.parse(localStorage.getItem('bento.projects') || '[]');
         const then = Date.now() - 2 * 86400000;
