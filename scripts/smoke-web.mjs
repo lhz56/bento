@@ -1199,6 +1199,12 @@ for (const { label, type, device, launch = {} } of browsers.filter(
           'bento.projects',
           JSON.stringify(list.map((p) => ({ ...p, at: then }))),
         );
+        // (and a conversation about each, kept from that visit)
+        const said = [{ id: 1, q: 'where is add?', a: 'In src/add.js.', files: [] }];
+        localStorage.setItem(
+          'bento.atlasThreads',
+          JSON.stringify(Object.fromEntries(list.map((p) => [p.key, said]))),
+        );
       });
       await page.goto(`${base}/try/`);
       const card = page.locator('.wst-yours .has-news').first();
@@ -1215,6 +1221,16 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         throw new Error(`the strip says: ${strip}`);
       if (await page.locator('.chg-files').count())
         throw new Error('files are listed before a box');
+      // (nothing over it: on a phone, the conversation kept from before waits as a pill)
+      const onTop = await page
+        .locator('.chg-box')
+        .first()
+        .evaluate((el) => {
+          el.scrollIntoView({ block: 'center' });
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        });
+      if (!onTop) throw new Error('something covers what changed');
       const all = [];
       let gone = 0;
       let withAdd = -1;

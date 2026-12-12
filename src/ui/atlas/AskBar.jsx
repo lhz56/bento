@@ -169,7 +169,14 @@ export function AskBar({ name, threadKey, onAsk, onQuick, onNeedAI, onOpen, init
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' });
   }, [thread]);
   const busy = thread.some((x) => x.loading);
-  const [min, setMin] = useState(false);
+  // (on a phone, a conversation kept from an earlier visit waits as a small pill: the project comes first, with
+  // what changed since; asking again opens it)
+  const [min, setMin] = useState(
+    () =>
+      thread.length > 0 &&
+      typeof matchMedia !== 'undefined' &&
+      matchMedia('(max-width: 700px), (max-height: 500px) and (max-width: 950px)').matches,
+  );
   useEffect(() => {
     if (busy) setMin(false);
   }, [busy]);
