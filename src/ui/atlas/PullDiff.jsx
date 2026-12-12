@@ -33,6 +33,9 @@ export default function PullDiff({
   const [label, icon, color] = AREAS[file.area];
   const focus = (r) => note && (note.side === 'before' ? r.old : r.now) === note.line;
   const rows = hunk?.rows || [];
+  // Hunk ends are exclusive. Keep both gutters aligned even when the change
+  // crosses a power of ten or the reader shows only a few of the rows.
+  const digits = hunk ? String(Math.max(hunk.oldEnd, hunk.newEnd) - 1).length : 1;
   const marks = useMemo(() => highlights(hunk?.rows || []), [hunk]);
   const showDiff =
     mode === 'Before' ||
@@ -120,6 +123,7 @@ export default function PullDiff({
             </div>
             <div
               className="pull-code"
+              style={{ '--pull-line-width': `${digits + 0.8}ch` }}
               ref={pane}
               role="region"
               aria-label={`${mode} in ${file.p}`}

@@ -285,6 +285,24 @@ export async function checkQuizJourney({
       await countedAction('try:play-another-1', () =>
         page.goto(`${base}/try/?repo=lhz56/bento/pull/7`),
       );
+      await waitFor('.pull-ln[aria-label="After line 10000"]');
+      const gutters = await page.locator('.pull-ln[aria-label]').evaluateAll((cells) =>
+        cells.map((cell) => ({
+          value: cell.textContent,
+          fits:
+            cell.scrollWidth <= cell.clientWidth + 1 &&
+            cell.clientHeight <= parseFloat(getComputedStyle(cell).lineHeight) + 1,
+          width: cell.clientWidth,
+        })),
+      );
+      assert.deepEqual(
+        gutters.map((g) => g.value),
+        ['9999', '10000'],
+      );
+      assert(
+        gutters.every((g) => g.fits && g.width === gutters[0].width),
+        'wrapped or clipped line numbers',
+      );
       await page.goto(`${base}/try/?repo=lhz56/bento/pull/3`);
       await waitFor('.pull-filehead');
       await page.waitForLoadState('networkidle');

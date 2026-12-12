@@ -615,6 +615,10 @@ body.touch .pull-next.pressed {
   flex: none;
   width: 4.6ch;
 }
+.pull-ln {
+  min-width: var(--pull-line-width);
+  white-space: nowrap;
+}
 .pull-sign {
   width: 2.7ch;
   text-align: center;

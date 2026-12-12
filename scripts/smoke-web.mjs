@@ -265,12 +265,13 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       return route.fulfill(json({ has_pull_requests: false }));
     if (/\/repos\/lhz56\/bento\/pulls\/(3|7)(?:\/|$|\?)/.test(url)) {
       const number = Number(new URL(url).pathname.split('/')[5]);
+      const range = number === 7 ? '-9999 +10000' : '-105 +107';
       const fix = {
         filename: 'src/ui/Stage.jsx',
         status: 'modified',
         additions: 1,
         deletions: 1,
-        patch: '@@ -105 +107 @@\n-{tab && <Tests />}\n+{tab && lesson?.tests && <Tests />}',
+        patch: `@@ ${range} @@\n-{tab && <Tests />}\n+{tab && lesson?.tests && <Tests />}`,
       };
       return route.fulfill(
         json(
