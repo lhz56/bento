@@ -11,7 +11,8 @@ import { IS_MAC } from './platform.js';
 import { startStill } from './still.js';
 import Hosted from './ui/Hosted.jsx';
 import { winWords } from './winwords.js';
-import { WEB, count, dayOf, readmeVisit, visit } from './web.js';
+import { WEB, count, dayOf, readmeVisit, used, visit } from './web.js';
+import { browserVisit } from './web/changeReturns.js';
 import WebBar from './ui/WebBar.jsx';
 import { keepFresh } from './web/fresh.js';
 // macOS draws its window buttons over the top-left corner: pages leave room for them when the sidebar is closed
@@ -23,7 +24,18 @@ if (!window.bento) document.body.classList.add('browser');
 // takeitapart.app/try: the app in any browser, with what ships already written (web.js)
 if (WEB) {
   document.body.classList.add('web');
-  count('try_open', visit());
+  // Shared challenges have their own HTML for link previews. Restore the regular
+  // /try/ base before anything resolves a relative URL (workers, lessons or OAuth).
+  const shared = location.pathname.match(/^\/try\/challenge\/([a-z0-9-]+)\/(?:index\.html)?$/);
+  if (shared) {
+    const url = new URL(location.href);
+    url.pathname = '/try/';
+    url.searchParams.set('challenge', shared[1]);
+    history.replaceState(history.state, '', url);
+  }
+  const visiting = visit();
+  count('try_open', visiting);
+  browserVisit(visiting === 'new', used);
   // (once a day: which day this is for this browser, counted from its first)
   const day = dayOf();
   if (day) count('day', day);

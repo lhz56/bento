@@ -103,7 +103,7 @@
   margin-left: auto;
   gap: 3px;
 }
-.updates button:not(.updates-item),
+.updates button:not(.updates-item, .change-pick button),
 .updates summary {
   display: inline-flex;
   align-items: center;
@@ -122,7 +122,7 @@
 .updates .updates-actions .updates-refresh {
   min-width: 34px;
 }
-.updates button:not(.updates-item):hover:enabled,
+.updates button:not(.updates-item, .change-pick button):hover:enabled,
 .updates summary:hover {
   background: var(--bg-2);
 }
@@ -322,7 +322,7 @@
 }
 @media (pointer: coarse), (max-width: 750px) {
   .updates .updates-actions .updates-refresh,
-  .updates button:not(.updates-item),
+  .updates button:not(.updates-item, .change-pick button),
   .updates summary,
   .updates .updates-filters select,
   .updates-trouble .ght a,

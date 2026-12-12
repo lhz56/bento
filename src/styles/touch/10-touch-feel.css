@@ -19,6 +19,11 @@ body.touch .pressed.big {
   opacity: 1;
   transform: scale(0.975);
 }
+/* Small challenge controls keep their text legible throughout the tap. */
+body.touch :is(.change-pick, .crash-challenge, .change-quiz-share) button.pressed {
+  opacity: 1;
+  transform: scale(0.98);
+}
 body.touch .pressed.prow {
   opacity: 1;
   background-image: linear-gradient(

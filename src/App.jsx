@@ -1126,6 +1126,7 @@ export default function App() {
               narrate,
               reopenAtlas,
               openRepo,
+              openRepoAt,
               remember: lib.remember,
               onSetup: () => setOnb(1),
               openCompare,

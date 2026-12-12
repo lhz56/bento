@@ -13,7 +13,7 @@ Bento is a free, open-source Mac app that teaches how software is built. It uses
 
 ## Install the app
 
-**Needs:** macOS 13 or later, Apple Silicon or Intel. On Windows there is an early, unsigned build (`Bento-<version>-x64.exe` on the [releases page](https://github.com/lhz56/bento-releases/releases/latest); Windows asks before it runs, and the steps below are for the Mac only). On Linux there is an early AppImage for 64-bit Intel and AMD computers (`Bento-<version>-x86_64.AppImage` on the same page): download it, `chmod +x` it and open it; the steps below are for the Mac only.
+**Needs:** macOS 13 or later, Apple Silicon or Intel. On Windows there is an early, unsigned build (`Bento-<version>-x64.exe` on the [download page](https://takeitapart.app/#downloads); Windows asks before it runs, and the steps below are for the Mac only). On Linux there is an early AppImage for 64-bit Intel and AMD computers (`Bento-<version>-x86_64.AppImage` on the same page): download it, `chmod +x` it and open it; the steps below are for the Mac only.
 
 ### 1. Check what's there
 

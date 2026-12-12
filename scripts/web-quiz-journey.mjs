@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { changeById, changes } from '../src/atlas/changeChallenges.js';
 
 export async function checkQuizJourney({
   page,
@@ -31,6 +32,15 @@ export async function checkQuizJourney({
       .slice(start)
       .filter(Boolean)
       .map((body) => JSON.parse(body).detail);
+  const copyChallenge = async () => {
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }),
+    );
+    await click('.change-share > button');
+    await click('.change-share .pull-copy button');
+    await waitFor('.change-share .pull-copy button:text-is("Copied")');
+    return new URL(await page.evaluate(() => window.__copiedByTest));
+  };
 
   await step(
     'the README challenge opens before the downloads and leads to a real project map',
@@ -177,6 +187,126 @@ export async function checkQuizJourney({
     assert(!log.includes('try:readme-first') && !log.includes('try:readme-check'));
     await page.evaluate(() => localStorage.removeItem('bento.web.readme'));
   });
+
+  await step(
+    'a homepage challenge has a playable link, a fresh answer and a way back',
+    async () => {
+      const start = counted.length;
+      const before = asked.length;
+      await page.evaluate(() => {
+        localStorage.removeItem('bento.web.first-merge');
+        localStorage.removeItem('bento.changes.solved');
+      });
+      await page.goto(base + '/');
+      await countedAction('try:challenge-home', () => click('[data-challenge]'));
+      await waitFor(choose);
+      assert.equal(await page.locator('.guide-card, .after-answer').count(), 0);
+      assert.equal(new URL(page.url()).searchParams.get('challenge'), 'react-exit');
+      await countedAction('try:play-first', () => click(choose));
+      await waitFor('.crash-choices .retry');
+      await click(choose + ':last-child');
+      await waitFor(`.change-progress:has-text("1 of ${changes.length} solved")`);
+      const link = await copyChallenge();
+      assert.equal(link.href, 'https://takeitapart.app/try/challenge/react-exit/');
+      await page.evaluate(() => {
+        const key = 'bento.web.first-merge';
+        const first = JSON.parse(localStorage.getItem(key));
+        localStorage.setItem(key, JSON.stringify({ ...first, day: first.day - 7 }));
+      });
+      await countedAction('try:challenge-arrive', () => page.goto(base + link.pathname));
+      await waitFor(choose);
+      assert.equal(
+        await page.locator('meta[property="og:url"]').getAttribute('content'),
+        link.href,
+      );
+      assert.equal(await page.locator('.crash-choices .solved, .after-answer').count(), 0);
+      await click(choose + ':last-child');
+      await click('.change-next');
+      await page.waitForFunction(() => !location.search.includes('react-exit'));
+      await waitFor('.crash-choices button[aria-disabled="false"]');
+      assert(!events(start).some((x) => x?.includes('-another-')));
+      const next = changeById(new URL(page.url()).searchParams.get('challenge'));
+      assert(next);
+      await page.waitForFunction((title) => document.title.includes(title), next.title);
+      await countedAction('try:play-another-7', () =>
+        click(`${choose}:nth-child(${next.correct + 1})`),
+      );
+      await waitFor(`.change-progress:has-text("2 of ${changes.length} solved")`);
+      await page.goBack();
+      await waitFor('.crash-choices .solved');
+      assert.equal(new URL(page.url()).searchParams.get('challenge'), 'react-exit');
+      await page.waitForLoadState('networkidle');
+      const log = events(start);
+      for (const action of ['hint', 'copy', 'home', 'arrive', 'next'])
+        assert.equal(log.filter((x) => x === 'try:challenge-' + action).length, 1, action);
+      assert.equal(log.filter((x) => x === 'try:play-first').length, 1);
+      assert.equal(log.filter((x) => x === 'try:play-another-7').length, 1);
+      assert.equal(log.filter((x) => x === 'try:challenge-solved').length, 3);
+      assert(!log.some((x) => /^try:(readme-|pull-open)/.test(x)));
+      assert.doesNotMatch(counted.slice(start).join(''), /react-exit|38279|exitCode/i);
+      assert.equal(asked.length, before);
+    },
+  );
+
+  await step(
+    'sharing a question inside a PR checks its revision and counts a later merge once',
+    async () => {
+      await page.goto(`${base}/try/?repo=lhz56/bento/pull/3`);
+      await click('.pull-learn-toggle');
+      const link = await copyChallenge();
+      assert.equal(link.searchParams.get('quiz'), '1');
+      assert.equal(link.searchParams.get('file'), 'src/ui/Stage.jsx');
+      assert.equal(link.searchParams.get('rev'), 'b'.repeat(40));
+      await page.evaluate(() => {
+        for (const key of ['bento.web.first-merge', 'bento.web.next-day', 'bento.web.last'])
+          localStorage.removeItem(key);
+      });
+      const start = counted.length;
+      await countedAction('try:play-first', () => page.goto(base + link.pathname + link.search));
+      await waitFor('.pull-quiz > b:focus');
+      await page.waitForLoadState('networkidle');
+      const saved = await page.evaluate(() => {
+        const key = 'bento.web.first-merge';
+        const first = JSON.parse(localStorage.getItem(key));
+        localStorage.setItem(key, JSON.stringify({ ...first, day: first.day - 1 }));
+        localStorage.setItem('bento.web.next-day', String(first.day - 1));
+        return first;
+      });
+      assert.match(saved.first, /^[a-f0-9]{32}$/);
+      assert.equal(saved.viaQuiz, true);
+      link.searchParams.set('rev', 'c'.repeat(40));
+      await countedAction('try:visit-next-day', () =>
+        page.goto(base + link.pathname + link.search),
+      );
+      await waitFor('.pull-warning:has-text("latest revision")');
+      assert.equal(await page.locator('.pull-quiz').count(), 0);
+      await page.waitForLoadState('networkidle');
+      assert(!events(start).some((x) => x?.includes('-another-')));
+      await countedAction('try:play-another-1', () =>
+        page.goto(`${base}/try/?repo=lhz56/bento/pull/7`),
+      );
+      await page.goto(`${base}/try/?repo=lhz56/bento/pull/3`);
+      await waitFor('.pull-filehead');
+      await page.waitForLoadState('networkidle');
+      const log = events(start);
+      for (const ev of [
+        'visit-first',
+        'visit-next-day',
+        'play-first',
+        'play-another-1',
+        'challenge-live-arrive',
+      ])
+        assert.equal(log.filter((x) => x === 'try:' + ev).length, 1, ev);
+      assert(!log.includes('try:walk-first'));
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem('bento.web.first-merge')),
+        'done',
+      );
+      const sent = counted.slice(start).join('');
+      assert(!sent.includes(saved.first));
+      assert.doesNotMatch(sent, /lhz56|Stage\.jsx|lesson\.tests|b{40}/i);
+    },
+  );
 
   await step(
     'blocked browser storage still allows the quiz and a session-only follow',

@@ -1,13 +1,20 @@
 // A project entered here always goes through the GitHub reader. Never route malformed input to Ask.
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { MAX_PROJECTS, projectName } from '../../atlas/following.js';
-import { invalidPull, parsePull, PULL_HELP } from '../../atlas/githubLinks.js';
+import { EXAMPLE_PULL, invalidPull, parsePull, PULL_HELP } from '../../atlas/githubLinks.js';
 import { follow, useFollowing } from '../../hooks/useFollowing.js';
 import { usedFromReadme, usedOnce, WEB } from '../../web.js';
 import { seenNow } from '../Showcase.jsx';
 import Icon from '../Icons.jsx';
 
-export default function AfterAnswer({ full, number, openRepo, onUpdates, current = '' }) {
+export default function AfterAnswer({
+  full,
+  number,
+  openRepo,
+  onUpdates,
+  current,
+  challenge = false,
+}) {
   const { list, temporary } = useFollowing();
   const following = list.some((p) => p.full.toLowerCase() === full.toLowerCase());
   const limit = !following && list.length >= MAX_PROJECTS;
@@ -19,9 +26,15 @@ export default function AfterAnswer({ full, number, openRepo, onUpdates, current
   const input = useRef(null);
   const id = useId();
   const track = (action) => {
-    if (current) usedOnce(`pull-${action}`);
-    // Count the challenge's two successful next steps together, even if someone does both.
-    else if (action === 'follow' || action === 'own-ok') usedFromReadme('next');
+    if (!challenge) usedOnce(`pull-${action}`);
+    else {
+      usedOnce(`challenge-${action}`, current);
+      if (action === 'follow' || action === 'own-ok') {
+        usedOnce('challenge-continue', current);
+        if (current === EXAMPLE_PULL) usedFromReadme('next');
+      }
+      if (current !== EXAMPLE_PULL) return;
+    }
     usedFromReadme(action);
   };
 

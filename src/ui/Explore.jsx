@@ -2,15 +2,11 @@
 // popular projects, and see the projects you opened before.
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icons.jsx';
-import {
-  EXAMPLE_PULL,
-  invalidPull,
-  parsePull,
-  parseRepo,
-  PULL_HELP,
-} from '../atlas/githubLinks.js';
+import { invalidPull, parsePull, parseRepo, PULL_HELP } from '../atlas/githubLinks.js';
 import Yours, { yoursOf } from './Yours.jsx';
 import Updates from './Updates.jsx';
+import ChallengePick from './ChallengePick.jsx';
+import { forProjects } from '../atlas/changeChallenges.js';
 import { useFollowing } from '../hooks/useFollowing.js';
 import { TOUCH } from '../platform.js';
 import { t, tx } from '../i18n.js';
@@ -220,13 +216,7 @@ export default function Explore({
           </p>
         )}
 
-        {!query && (
-          <button className="wst-pull ex-pull" onClick={() => onOpenRepo(EXAMPLE_PULL)}>
-            <Icon name="pull" size={17} />
-            <span>Walk through a crash fix in Bento</span>
-            <Icon name="chevron" size={15} />
-          </button>
-        )}
+        {!query && !forProjects(list).length && <ChallengePick onOpen={onOpenRepo} />}
         {!WEB && (
           <div className="site-try">
             <span>or take apart a website you use:</span>

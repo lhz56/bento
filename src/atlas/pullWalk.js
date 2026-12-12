@@ -168,12 +168,14 @@ export function reviewOf(file, hunk) {
         'Changing a value',
         'Look for readers of this value. Follow one input through both versions to see whether it produces a different result.',
         3,
-        {
-          ask: `Which value does ${right[1]} have after the edit?`,
-          choices: [left[2], right[2]],
-          correct: 1,
-          why: `The line marked + sets ${right[1]} to ${right[2]}.`,
-        },
+        /(?:^|_)version$/i.test(right[1])
+          ? null
+          : {
+              ask: `Which value does ${right[1]} have after the edit?`,
+              choices: [left[2], right[2]],
+              correct: 1,
+              why: `The line marked + sets ${right[1]} to ${right[2]}.`,
+            },
       );
   }
   // A rendering guard is particularly useful to a beginner: identify both what is checked and what appears.

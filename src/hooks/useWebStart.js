@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { needsMac, readmeVisit, used, usedOnce, WEB } from '../web.js';
 import { EXAMPLE_PULL, fragmentRepo, parsePull, parseRepo } from '../atlas/githubLinks.js';
+import { changeById, keyOf } from '../atlas/changeChallenges.js';
 
 export default function useWebStart({
   askLesson,
@@ -27,7 +28,7 @@ export default function useWebStart({
     () =>
       WEB &&
       (!!fragmentRepo(location.hash) ||
-        /[?&](repo|code|daily|puzzle|design|idea)=/.test(location.search)),
+        /[?&](repo|challenge|code|daily|puzzle|design|idea)=/.test(location.search)),
   );
   useEffect(() => {
     if (!WEB || ran.current) return;
@@ -62,6 +63,14 @@ export default function useWebStart({
       }
       const back = await finishSignIn();
       if (!back) {
+        if (!shared && !kind && asked.has('challenge')) {
+          const item = changeById(asked.get('challenge'));
+          history.replaceState(history.state, '', location.pathname);
+          if (!item) return setNotice('That challenge isn’t available. Pick one in Explore.');
+          usedOnce(asked.get('from') === 'home' ? 'challenge-home' : 'challenge-arrive');
+          openRepo(keyOf(item), { challenge: 'start' });
+          return;
+        }
         if (shared) {
           history.replaceState(history.state, '', location.pathname);
           // Only the public example has a README challenge. A shared file always opens at its line.
@@ -80,7 +89,11 @@ export default function useWebStart({
           if (parsePull(shared)) {
             if (!fromHash && file) usedOnce('pull-arrive');
             if (file && file.length <= 2048 && openRepoAt) {
-              openRepoAt(shared, file, { part: Number(asked.get('part')), rev: asked.get('rev') });
+              openRepoAt(shared, file, {
+                part: Number(asked.get('part')),
+                rev: asked.get('rev'),
+                quiz: !fromHash && asked.get('quiz') === '1',
+              });
             } else openRepo(shared);
           } else if (step && openRepoAt) {
             usedOnce('arrive-step');

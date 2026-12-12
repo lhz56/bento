@@ -12,13 +12,13 @@
 <p align="center">
   <a href="https://github.com/lhz56/bento-releases/releases/latest/download/Bento-arm64.dmg"><img src="https://img.shields.io/badge/Download-for%20Mac-121212?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac"></a>
   <a href="https://github.com/lhz56/bento-releases/releases/latest/download/Bento-x64.dmg"><img src="https://img.shields.io/badge/Intel-Mac-ffffff?style=for-the-badge&logo=intel&logoColor=121212&labelColor=ffffff" alt="Intel Mac"></a>
-  <a href="https://github.com/lhz56/bento-releases/releases/latest"><img src="https://img.shields.io/badge/Windows-early-ffffff?style=for-the-badge&labelColor=ffffff&color=121212" alt="Windows, an early build"></a>
-  <a href="https://github.com/lhz56/bento-releases/releases/latest"><img src="https://img.shields.io/badge/Linux-early-ffffff?style=for-the-badge&logo=linux&logoColor=121212&labelColor=ffffff&color=121212" alt="Linux, an early build"></a>
+  <a href="https://takeitapart.app/#downloads"><img src="https://img.shields.io/badge/Windows-early-ffffff?style=for-the-badge&labelColor=ffffff&color=121212" alt="Windows, an early build"></a>
+  <a href="https://takeitapart.app/#downloads"><img src="https://img.shields.io/badge/Linux-early-ffffff?style=for-the-badge&logo=linux&logoColor=121212&labelColor=ffffff&color=121212" alt="Linux, an early build"></a>
   <a href="https://takeitapart.app/try/"><img src="https://img.shields.io/badge/Try%20it-in%20your%20browser-ffffff?style=for-the-badge&labelColor=ffffff&color=ff8a5b" alt="Try it in your browser"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-121212?style=for-the-badge" alt="MIT license"></a>
 </p>
 
-<p align="center"><sub><b>Mac</b> is signed and notarized. <b>Windows</b> (64-bit installer) and <b>Linux</b> (AppImage) are early builds and not signed yet: get them from the <a href="https://github.com/lhz56/bento-releases/releases/latest">latest release</a>.<br>Nothing to install? <a href="https://takeitapart.app/try/"><b>takeitapart.app/try</b></a> runs in any browser, phones included: take apart any public GitHub repo, run the lessons that ship with Bento, and connect a free AI to ask your own questions.</sub></p>
+<p align="center"><sub><b>Mac</b> is signed and notarized. <b>Windows</b> (64-bit installer) and <b>Linux</b> (AppImage) are unsigned early builds. Get them on the <a href="https://takeitapart.app/#downloads">download page</a>.<br>Nothing to install? <a href="https://takeitapart.app/try/"><b>takeitapart.app/try</b></a> runs in any browser, phones included: take apart any public GitHub repo, run the lessons that ship with Bento, and connect a free AI to ask your own questions.</sub></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS-13%2B-121212?style=flat-square" alt="macOS 13+">
@@ -72,6 +72,12 @@ The whole app as one picture. Click any part for the real word. Watch a request 
 
 **30 well-known projects, already taken apart.** How [React](https://takeitapart.app/how/react/), [Next.js](https://takeitapart.app/how/nextjs/), [Node.js](https://takeitapart.app/how/nodejs/), [Django](https://takeitapart.app/how/django/), [Git](https://takeitapart.app/how/git/), [SQLite](https://takeitapart.app/how/sqlite/), [Redis](https://takeitapart.app/how/redis/), [curl](https://takeitapart.app/how/curl/), [Ollama](https://takeitapart.app/how/ollama/) and [the rest](https://takeitapart.app/how/) work inside: their parts, one action followed through the real files, and the clever idea in each. Every file path is checked against the real repo.
 
+### Predict what a real change does.
+
+[Can a failed test look like a pass?](https://takeitapart.app/try/challenge/react-exit/) Try a question from a real React fix. Pick an answer, get a hint, then see the exact line in the original pull request. **Share challenge** sends a fresh question that anyone can play in a browser without signing in.
+
+Open **All 10** in Explore for more changes from React, Next.js and Bento. Bento saves progress on this device and suggests an unsolved question from a project you follow when one is available.
+
 ### Walk through a pull request.
 
 [Walk through Bento’s Tests tab fix](https://takeitapart.app/try/?repo=lhz56/bento/pull/3&from=readme) or paste a GitHub pull request into Learn or Explore. Pick a file on the map, switch between **Before** and **After**, then try **Teach me this change**. Can you tell which line keeps the Tests tab from opening when a lesson has no tests?
@@ -82,7 +88,7 @@ The walkthrough works without an AI. You can share a step from a public pull req
 
 Choose **Follow** on a project or pull request, or [pick projects in What’s changed](https://takeitapart.app/try/?updates=1). When you return, open any merge to walk through the code. Filter by project or mark the list read.
 
-Bento checks the 30 most recently updated closed pull requests per project and shows the ones that merged, newest merge first. Follow up to six projects on this device. The list stores project names and read PR numbers locally. Following in Bento leaves your GitHub notification settings alone. The walkthrough and feed are available on the web and in builds from source.
+Bento checks the 30 most recently updated closed pull requests per project and shows the ones that merged, newest merge first. Follow up to six projects on this device. The list stores project names and read PR numbers locally. Following in Bento leaves your GitHub notification settings alone. The walkthrough, challenges and feed are available on the web, in Bento for Mac 0.3.15 and later, and in builds from source.
 
 ## ▍In the box
 
@@ -124,7 +130,7 @@ Missing one? Bento installs it in Terminal, where you can watch every step.
 | **Your code** | Runs on your Mac. Python is real CPython in WebAssembly, in a sandbox. |
 | **Apps you take apart** | Only read, never run. |
 | **What leaves your Mac** | Your questions, to your own AI. The pages you ask for. Nothing else. |
-| **Telemetry** | The desktop app has no analytics. The website and `/try` count visits and actions anonymously, including quiz attempts and follows. Counts use no cookies or personal IDs and store no IP addresses or code. Only built-in examples are counted by name. The browser remembers the day you opened a README link to count a [return within a week](docs/ARCHITECTURE.md#pull-requests). For questions in `/try`, only a [topic](src/web/topics.js) like `python` or `git` is counted. [See how the counts work](src/web.js). |
+| **Telemetry** | The desktop app has no analytics. The website and `/try` count visits and actions anonymously, including quiz attempts and follows. Counts use no cookies or personal IDs and store no IP addresses or code. Only built-in examples are counted by name. The browser counts next-day visits and [returns to a different public change](docs/ARCHITECTURE.md#playable-changes) within a week. The comparison stays on your device. For questions in `/try`, only a [topic](src/web/topics.js) like `python` or `git` is counted. [See how the counts work](src/web.js). |
 
 **On your iPhone and iPad:** coming soon.
 

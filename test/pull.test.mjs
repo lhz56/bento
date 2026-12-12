@@ -454,7 +454,7 @@ test('step order leads with the behavioral change and deep links use the origina
   const quiz = steps[0].note.quiz;
   assert.match(quiz.ask, /exactly 50/);
   assert.equal(quiz.choices[quiz.correct], 'Yes');
-  assert.equal(steps[1].note.quiz.choices[steps[1].note.quiz.correct], '2');
+  assert.equal(steps[1].note.quiz, null, 'a version bump is context, not a quiz');
   const focus = { path: price.filename, part: 1, rev: head };
   assert.deepEqual(startAt(steps, focus, head), { index: 1, warning: '' });
   assert.match(startAt(steps, focus, 'other').warning, /latest/);

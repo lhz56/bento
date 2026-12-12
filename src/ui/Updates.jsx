@@ -2,6 +2,8 @@
 // Names, titles, filters and read history stay here. Usage counts have fixed names only.
 import { useRef, useState, useEffect } from 'react';
 import { feedItems, MAX_PROJECTS, projectName } from '../atlas/following.js';
+import { forProjects } from '../atlas/changeChallenges.js';
+import ChallengePick from './ChallengePick.jsx';
 import {
   follow,
   readChanges,
@@ -244,9 +246,11 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
     if (!back || !panel.current) return;
     const last = back;
     back = null;
-    const entry = [...panel.current.querySelectorAll('.updates-item')].find(
-      (el) => el.dataset.key === last.key,
-    );
+    const entry = last.challenge
+      ? panel.current.querySelector('.change-play')
+      : [...panel.current.querySelectorAll('.updates-item')].find(
+          (el) => el.dataset.key === last.key,
+        );
     if (entry) {
       entry.focus({ preventScroll: true });
       entry.scrollIntoView({ block: 'nearest', behavior: 'instant' });
@@ -362,6 +366,16 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
               </button>
             )}
           </div>
+          {!manage && (
+            <ChallengePick
+              feed
+              items={forProjects(selected)}
+              onOpen={onOpen}
+              onChoose={() => {
+                back = { filter: active, limit, challenge: true };
+              }}
+            />
+          )}
           <Trouble failed={failed} onConnect={onConnect} focusManage={focusManage} />
           {!!disabled.length && (
             <div className="updates-note">

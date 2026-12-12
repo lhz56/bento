@@ -351,6 +351,28 @@ await step(
   },
 );
 
+await step('a bundled change can be answered and replayed without GitHub or an AI', async () => {
+  await p.locator('.change-all').click({ timeout: 8000 });
+  const items = p.locator('.change-library button');
+  must((await items.count()) >= 10, 'the challenge library is incomplete');
+  await items.filter({ hasText: 'React #38279' }).click({ timeout: 5000 });
+  await p.locator('.crash-choices button').first().click({ timeout: 5000 });
+  await p.locator('.crash-choices .retry').waitFor({ timeout: 5000 });
+  await p.locator('.crash-choices button').last().click();
+  await p.locator('.change-next').click({ timeout: 5000 });
+  await p.waitForFunction(
+    () => !document.querySelector('.crash-byline')?.textContent.includes('38279'),
+  );
+  await p.goBack();
+  await p.locator('.crash-choices .solved').waitFor({ timeout: 5000 });
+  must(
+    JSON.parse(await p.evaluate(() => localStorage.getItem('bento.changes.solved'))).includes(
+      'react-exit',
+    ),
+    'no local progress',
+  );
+});
+
 await step('a crashed page comes back by itself, and the crash is logged', async () => {
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].webContents.forcefullyCrashRenderer(),

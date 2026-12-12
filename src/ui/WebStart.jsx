@@ -4,9 +4,11 @@ import { useRef, useState } from 'react';
 import { bestBuiltin, projectNames, namesALesson } from '../findProject.js';
 import { t } from '../i18n.js';
 import { DOWNLOAD, needsMac, used } from '../web.js';
-import { EXAMPLE_PULL, invalidPull, parsePull, PULL_HELP } from '../atlas/githubLinks.js';
+import { invalidPull, parsePull, PULL_HELP } from '../atlas/githubLinks.js';
+import { forProjects } from '../atlas/changeChallenges.js';
+import { useFollowing } from '../hooks/useFollowing.js';
+import ChallengePick from './ChallengePick.jsx';
 import { parseBlob, parseRepo, parseSite } from './Explore.jsx';
-import Icon from './Icons.jsx';
 import { seenNow } from './Showcase.jsx';
 import Yours, { yoursOf } from './Yours.jsx';
 import Updates from './Updates.jsx';
@@ -44,6 +46,7 @@ export default function WebStart({
     if (what !== 'demo') seenNow();
   };
   const yours = yoursOf(projects);
+  const { list } = useFollowing();
   const known = KNOWN.filter(([full]) => !yours.some((p) => p.full === full));
   const [text, setText] = useState('');
   const box = useRef(null);
@@ -117,18 +120,9 @@ export default function WebStart({
             </button>
           ))}
         </div>
-        <button
-          className="wst-pull"
-          onClick={() => {
-            choose('example');
-            used('pull-example');
-            onOpenRepo(EXAMPLE_PULL);
-          }}
-        >
-          <Icon name="pull" size={17} />
-          <span>Walk through a crash fix in Bento</span>
-          <Icon name="chevron" size={15} />
-        </button>
+        {!forProjects(list).length && (
+          <ChallengePick onOpen={onOpenRepo} onChoose={() => choose('example')} />
+        )}
         <button
           className="wst-again"
           onClick={() => {

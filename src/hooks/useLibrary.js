@@ -290,9 +290,11 @@ export default function useLibrary({
     const { key, number } = pull;
     const src = { ...pull, kind: 'pull' };
     const name = `${pull.full} #${number}`;
-    // Keep the challenge result on Back, without saving it to the project library.
-    setAtlases((m) => ({ ...m, [key]: { key, name, src, challenge } }));
-    setAtlasKey(key);
+    // The question and its walkthrough have separate history entries. Back from the
+    // diff should still show the answer. Only the full PR goes in the project library.
+    const screen = challenge ? `challenge:${key}` : key;
+    setAtlases((m) => ({ ...m, [screen]: { key, name, src, challenge } }));
+    setAtlasKey(screen);
     setViewRaw('atlas');
   };
   const openSite = async (url) => {
@@ -372,7 +374,7 @@ export default function useLibrary({
     }
   };
   const [pendingFile, setPendingFile] = useState(null);
-  /** @param {string} full @param {string | null} path @param {{ line?: number, step?: number, part?: number, rev?: string }} [at] */
+  /** @param {string} full @param {string | null} path @param {{ line?: number, step?: number, part?: number, rev?: string, quiz?: boolean, fromChallenge?: boolean }} [at] */
   const openRepoAt = (full, path, at = {}) => {
     setPendingFile({ key: full, path, ...at });
     openRepo(full);

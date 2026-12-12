@@ -3,6 +3,8 @@
 // slides in and comes back at the spot you left it, and phoneTitle is the title in its top bar.
 import { useEffect, useRef, useLayoutEffect } from 'react';
 import { api } from '../bridge.js';
+import { changeFor } from '../atlas/changeChallenges.js';
+import { WEB } from '../web.js';
 import { t } from '../i18n.js';
 import { TOUCH } from '../platform.js';
 import { isRoot, forgetScroll, restoreScroll, enter } from '../ui/Phone.jsx';
@@ -48,7 +50,17 @@ export default function useNavigation({
     )
       return;
     if (!cur?.bento) history.replaceState({ ...st, depth: 0 }, '');
-    else history.pushState({ ...st, depth: (cur.depth || 0) + 1 }, '');
+    else {
+      // A refresh or a copied address should reopen the public question, never its answer.
+      // Use the ordinary /try/ base here so relative links still work.
+      const item =
+        WEB && view === 'atlas' && atlasKey?.startsWith('challenge:')
+          ? changeFor(atlasKey.slice('challenge:'.length))
+          : null;
+      const leaving = WEB && cur.view === 'atlas' && cur.atlasKey?.startsWith('challenge:');
+      const url = item ? `?challenge=${item.id}` : leaving ? location.pathname : undefined;
+      history.pushState({ ...st, depth: (cur.depth || 0) + 1 }, '', url);
+    }
   }, [view, currentId, atlasKey, siteKey]);
   // which way the next page arrives (Phone.jsx: enter): set by Back; Safari's own swipe back has animated already
   const navDir = useRef(null);

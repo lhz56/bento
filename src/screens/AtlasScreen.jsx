@@ -33,6 +33,7 @@ export default function AtlasScreen({
   reopenAtlas,
   remember,
   openRepo,
+  openRepoAt,
   onSetup,
   openCompare,
   pendingFile,
@@ -59,6 +60,7 @@ export default function AtlasScreen({
           api={api}
           atlas={atlas}
           openRepo={openRepo}
+          openRepoAt={openRepoAt}
           onUpdates={() => setViewRaw('explore')}
           initial={pendingFile?.key === atlasKey ? pendingFile : null}
           onReady={() => {

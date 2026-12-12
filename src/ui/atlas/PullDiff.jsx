@@ -13,11 +13,22 @@ export default function PullDiff({
   model,
   disabledAI,
   afterAnswer,
+  shareQuiz,
+  showQuiz,
 }) {
   const { file, note, hunk } = step;
   const [mode, setMode] = useState('Changes');
   const [around, setAround] = useState(0);
-  const [teach, setTeach] = useState(false);
+  const [teach, setTeach] = useState(showQuiz);
+  const quizHeading = useRef(null);
+  useLayoutEffect(() => {
+    if (!showQuiz) return;
+    const raf = requestAnimationFrame(() => {
+      quizHeading.current?.scrollIntoView({ block: 'center' });
+      quizHeading.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [showQuiz]);
   const review = useRef(null);
   const [label, icon, color] = AREAS[file.area];
   const focus = (r) => note && (note.side === 'before' ? r.old : r.now) === note.line;
@@ -191,7 +202,12 @@ export default function PullDiff({
               <div className="pull-lesson">
                 <h3>{note.concept}</h3>
                 <p>{note.lesson}</p>
-                {note.quiz && <QuickCheck quiz={note.quiz} afterAnswer={afterAnswer} />}
+                {note.quiz && (
+                  <>
+                    {shareQuiz && <div className="change-quiz-share">{shareQuiz}</div>}
+                    <QuickCheck quiz={note.quiz} afterAnswer={afterAnswer} heading={quizHeading} />
+                  </>
+                )}
                 {!disabledAI && (
                   <div>
                     <button className="btn ghost" onClick={onTeach}>
@@ -218,13 +234,15 @@ export default function PullDiff({
 }
 
 // Only ask about outcomes that follow directly from a matched edit. No code or test is executed.
-function QuickCheck({ quiz, afterAnswer }) {
+function QuickCheck({ quiz, afterAnswer, heading }) {
   const [choice, setChoice] = useState(null);
   const right = choice === quiz.correct;
   return (
     <>
       <section className="pull-quiz" aria-label="Check your understanding">
-        <b>{quiz.ask}</b>
+        <b ref={heading} tabIndex={-1}>
+          {quiz.ask}
+        </b>
         <div>
           {quiz.choices.map((answer, i) => (
             <button
@@ -247,7 +265,9 @@ function QuickCheck({ quiz, afterAnswer }) {
         </div>
         <span role="status">
           {choice != null &&
-            (right ? `That’s right. ${quiz.why}` : 'Try again. Look at the line marked +.')}
+            (right
+              ? `That’s right. ${quiz.why}`
+              : `Try again. ${quiz.hint || 'Look at the line marked +.'}`)}
         </span>
       </section>
       {right && afterAnswer}

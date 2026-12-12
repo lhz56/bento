@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { cleanErr } from '../bridgeError.js';
 import { modelLabel, noAI } from '../ai.js';
 import {
+  DOWNLOAD,
   aiReady,
   failKind,
   needsMac,
@@ -13,8 +14,9 @@ import {
   usedOnce,
   WEB,
 } from '../web.js';
+import { mergedVisit } from '../web/changeReturns.js';
 import { lessonFor, overview, startAt, walkthrough } from '../atlas/pullWalk.js';
-import { EXAMPLE_PULL } from '../atlas/githubLinks.js';
+import { challengePath, changeFor, withChallenge } from '../atlas/changeChallenges.js';
 import GitHubToken from '../ui/atlas/GitHubToken.jsx';
 import Icon from '../ui/Icons.jsx';
 import FollowProject from '../ui/FollowProject.jsx';
@@ -23,18 +25,21 @@ import { I } from '../ui/atlas/phone/kit.jsx';
 import { ChangeMap, Impact } from '../ui/atlas/PullMap.jsx';
 import PullDiff from '../ui/atlas/PullDiff.jsx';
 import AfterAnswer from '../ui/atlas/AfterAnswer.jsx';
-import ReadmeChallenge from '../ui/atlas/ReadmeChallenge.jsx';
+import ChangeChallenge from '../ui/atlas/ChangeChallenge.jsx';
+import Share from '../ui/atlas/ShareChange.jsx';
 import '../styles/app/70-pull-request.css';
 import '../styles/app/72-pull-quiz.css';
 
 export default function PullScreen(props) {
-  const { atlas, openRepo, onUpdates } = props;
-  // The two original lines ship with the example. No GitHub requests until the reader wants the PR.
-  if (WEB && atlas.src.key === EXAMPLE_PULL && atlas.challenge) {
+  const { atlas, openRepo, openRepoAt, onUpdates } = props;
+  const item = atlas.challenge && changeFor(atlas.src.key);
+  if (item) {
     return (
-      <ReadmeChallenge
+      <ChangeChallenge
+        item={item}
         solved={atlas.challenge === 'solved'}
         openRepo={openRepo}
+        openRepoAt={openRepoAt}
         onUpdates={onUpdates}
       />
     );
@@ -80,15 +85,37 @@ function Walkthrough({
       try {
         const pr = await api.ghPull(full, number, WEB ? ctl.signal : undefined);
         if (ctl.signal.aborted) return;
-        const walk = walkthrough(pr.files);
+        const walk = withChallenge(pr, walkthrough(pr.files));
         const start = startAt(walk.steps, focus, pr.head);
         setAt(start.index);
-        setWarning(start.warning);
+        const sharedQuiz =
+          focus?.quiz &&
+          pr.private === false &&
+          !start.warning &&
+          focus.rev === pr.head &&
+          focus.part === walk.steps[start.index]?.part &&
+          !!walk.steps[start.index]?.note?.quiz;
+        setWarning(
+          start.warning ||
+            (focus?.quiz && !sharedQuiz
+              ? 'That question is no longer available. You can still read the change.'
+              : ''),
+        );
         setImpact(pr.savedImpact || null);
-        setSnapshot({ pr, ...walk, startPath: walk.steps[start.index]?.file.p });
-        if (pr.state === 'Merged') readChanges([{ full, number }]);
+        setSnapshot({
+          pr,
+          ...walk,
+          startPath: walk.steps[start.index]?.file.p,
+          sharedQuiz: sharedQuiz ? start.index : -1,
+        });
+        if (pr.state === 'Merged') {
+          readChanges([{ full, number }]);
+          if (WEB && walk.steps.some((s) => s.note))
+            mergedVisit(pr, sharedQuiz || focus?.fromChallenge, used);
+        }
         ready.current();
         usedOnce('pull-ok', key);
+        if (sharedQuiz) usedOnce('challenge-live-arrive');
         usedFromReadme('walk');
       } catch (e) {
         if (ctl.signal.aborted) return;
@@ -134,10 +161,25 @@ function Walkthrough({
   const { pr, files, groups, steps } = snapshot || {};
   const step = steps?.[at];
   const file = step?.file;
+  useEffect(() => {
+    if (!snapshot || !focus?.fromChallenge || warning) return;
+    const frame = requestAnimationFrame(() => {
+      const target = detail.current;
+      if (!target) return;
+      target.scrollIntoView({ block: 'start' });
+      target.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [snapshot, focus, warning]);
   const share = useMemo(() => {
-    if (!step || pr.private) return '';
+    if (!step || pr.private !== false) return '';
     return `${shareLink(key)}&file=${encodeURIComponent(step.file.p)}&part=${step.part}&rev=${pr.head}`;
   }, [key, pr, step]);
+  const example = snapshot?.example;
+  const quizLink =
+    example?.code && step?.file.p === example.path && step.part === example.part
+      ? new URL(challengePath(example), DOWNLOAD).href
+      : share + '&quiz=1';
   const go = (i) => {
     if (i < 0 || i >= steps.length) return;
     if (i !== at) usedOnce('pull-next', key);
@@ -252,6 +294,19 @@ function Walkthrough({
                 </button>
               )}
               <h1>{pr.title}</h1>
+              {snapshot.example && (
+                <button
+                  type="button"
+                  className="change-in-reader"
+                  onClick={() => {
+                    usedOnce('challenge-reader', key);
+                    openRepo(key, { challenge: 'start' });
+                  }}
+                >
+                  <Icon name="practice" size={17} /> Try the challenge · {snapshot.example.title}
+                  <Icon name="chevron" size={15} />
+                </button>
+              )}
               <div className="pull-meta">
                 <span className={`pull-state is-${pr.state.toLowerCase()}`}>{pr.state}</span>
                 {pr.savedImpact && <span role="status">Saved example</span>}
@@ -394,6 +449,12 @@ function Walkthrough({
                       <PullDiff
                         key={at}
                         step={step}
+                        showQuiz={snapshot.sharedQuiz === at}
+                        shareQuiz={
+                          share && step.note?.quiz ? (
+                            <Share challenge link={quizLink} title={step.note.quiz.ask} />
+                          ) : null
+                        }
                         open={open}
                         onSource={(line) => api.openExternal(sourceURL(pr, file.p, line))}
                         onTeach={teach}
@@ -434,74 +495,4 @@ function Walkthrough({
 
 function sourceURL(pr, p, line = null) {
   return `https://github.com/${pr.full}/blob/${pr.head}/${p.split('/').map(encodeURIComponent).join('/')}${line ? '#L' + line : ''}`;
-}
-
-function Share({ link, title }) {
-  const [show, setShow] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const input = useRef(null);
-  const toggle = useRef(null);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      used('pull-copy');
-    } catch {
-      input.current?.focus();
-      input.current?.select();
-    }
-  };
-  const share = async () => {
-    if (show) return setShow(false);
-    if (navigator.share) {
-      try {
-        await navigator.share({ title, url: link });
-        used('pull-share');
-        return;
-      } catch (e) {
-        if (e.name === 'AbortError') return;
-      }
-    }
-    setCopied(false);
-    setShow(true);
-  };
-  return (
-    <div
-      className="pull-share"
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setShow(false);
-      }}
-      onKeyDown={(e) => {
-        if (show && e.key === 'Escape') {
-          e.stopPropagation();
-          toggle.current?.focus();
-          setShow(false);
-        }
-      }}
-    >
-      <button ref={toggle} onClick={share} aria-expanded={show}>
-        Share step
-      </button>
-      {show && (
-        <div className="pull-copy">
-          <input
-            ref={input}
-            readOnly
-            value={link}
-            aria-label="Link to this change"
-            autoFocus
-            onFocus={(e) => e.currentTarget.select()}
-          />
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={copy}
-            aria-live="polite"
-          >
-            {copied ? 'Copied' : 'Copy link'}
-          </button>
-        </div>
-      )}
-    </div>
-  );
 }

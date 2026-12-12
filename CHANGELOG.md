@@ -3,19 +3,17 @@
 Each version's section becomes its GitHub release notes, which is what "What's new" in the sidebar opens.
 Write for learners, not for developers.
 
-## Unreleased
+## 0.3.15
 
-- **Coming back shows where a project moved.** The parts of its map that changed since you last opened it light up, each with how many files. Press one to see just its files; each opens at the first line that changed.
-- **Connecting an AI in the browser is sturdier.** A sign-in that finishes in another tab (a sign-up email’s link opens one) now works, and backing out of sign-in puts you back on your question or your file. The sheet says in one line what an AI adds where you opened it.
-- **Read any project in a few steps, with no AI.** Open a GitHub project and press “Read it in 5 steps”: where it starts, where the work begins, the file most others lean on, where the real work is done, and where its data ends up. Each step lights its box on a small map and opens the file at the line that matters. On a phone, swipe between steps. Each step has a link you can share.
-- **The website starts with your project.** Paste a GitHub link on the home page, or open one of three in a tap. A first visit to /try opens on that box; the 1-minute demo is still one press away.
-- **Bento knows where a project starts, without an AI.** It works out whether a project is an app, a command-line tool, a library or several packages, and finds where it begins from what the project itself declares: `package.json`, `pyproject.toml`, `Cargo.toml`, `func main`, `int main`, framework files. Each answer says why (“bin in package.json”, “defines main()”), opens the file at that line, and says so when it isn’t sure. “What should I read first?” and “How does data flow through it?” now come from how the files fit together, not from searching for those words. On 32 real projects, the right starting file is named first on all of them; before, it was on 3.
-- **“Explain it line by line” works with no AI in the browser.** It pins notes to the file’s lines, read from the code itself: what the file brings in, each function and what it takes (in its author’s words when there’s a comment), and the patterns Bento knows, like list comprehensions and async/await. Tap or point at a note to read it. An AI is one button away for the rest.
-- **In the browser, questions about your project get an answer with no AI.** Pressing a suggested question, or asking about a file, used to stop at “connect an AI”. Now Bento searches the project’s code and shows the files and lines that answer it, with a button to have an AI explain it if you want more.
-- **Private repos in the browser.** If a GitHub project can’t be found, you can paste a read-only GitHub token and it opens. The token stays in your browser and is only sent to GitHub; Settings can forget it. Asked for in issue 1.
-- **What people ask about, never what they ask.** In the browser, a question for a lesson is counted as one topic from a fixed list (Python, Git, SQL…), so the ready-made lessons can follow what people want. The words never leave the browser.
-- **In the browser, the first tour card takes you to your own project.** Most people come to see their own code, so under “press what’s lit” there’s a box for a GitHub link: paste one and the tour gets out of the way.
-- **In Go, each file gets its own users.** A Go import names a folder, so all of a package’s users went to one of its files and the rest said “fairly safe to change”. Now the names a file uses (`gin.Context`) say which file it uses, and a package’s files are linked by the names they share. On gin, the files showing no users went from 51 of 58 to 4. Thanks to Leon GyeongMan Baek.
+- **Can a failed test look like a pass?** Try ten short challenges from real changes to React, Next.js and Bento. Predict the result, get a hint if you need one, then jump to the line that explains the fix. Your progress stays on this device.
+- **Send a challenge to a friend.** They can play in a browser without an account, an install or an AI. You can also share a question or a specific step from a public pull request.
+- **Walk through a pull request.** Paste a GitHub link or `owner/project#42`. Pick a file on the map, compare the old and new code and see which tests and other files depend on it.
+- **Follow up to six projects in Explore.** See what merged since you last checked and try an unsolved question from a project you follow. Following stays in Bento and leaves your GitHub notifications alone.
+- **Get a guided tour of a repository.** “Read it in 5 steps” opens the important files at the lines that matter. Bento finds where a project starts, even in a workspace with several packages. When you come back, the map shows which parts changed.
+- **Go projects have more accurate maps.** Bento connects each name to the file that defines it, even when a package spans many files. Thanks to Leon GyeongMan Baek.
+- **Try your own project in the browser.** Paste a GitHub link on the homepage. The reader can point to files that answer your question and explain familiar patterns line by line without an AI. Private projects can use a read-only GitHub token. Thanks to the person who requested this in issue #1.
+- **Browser sign-in works across tabs.** Finish connecting an AI in the tab your email opens, then return to your question. If you cancel, the page explains how to try again.
+- **Anonymous browser counts help us improve the lessons.** Bento counts broad topics and whether readers return the next day or explore a different merge within a week. The counters receive no question text, code or personal identifiers.
 
 ## 0.3.14
 

@@ -263,7 +263,8 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     if (url.includes('/repos/no/pulls-here/pulls?')) return route.fulfill(json({}, 404));
     if (url === 'https://api.github.com/repos/no/pulls-here')
       return route.fulfill(json({ has_pull_requests: false }));
-    if (url.includes('/repos/lhz56/bento/pulls/3')) {
+    if (/\/repos\/lhz56\/bento\/pulls\/(3|7)(?:\/|$|\?)/.test(url)) {
+      const number = Number(new URL(url).pathname.split('/')[5]);
       const fix = {
         filename: 'src/ui/Stage.jsx',
         status: 'modified',
@@ -277,7 +278,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
             ? [fix]
             : {
                 ...prMeta,
-                number: 3,
+                number,
                 changed_files: 1,
                 title: 'A lesson without tests',
                 merged: true,
@@ -1752,6 +1753,8 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       if (phone) await form.locator('button').tap();
       else await form.locator('button').click();
       await page.locator('.pull-impact small').waitFor({ timeout: 10000 });
+      await press('.pull-learn-toggle');
+      await page.locator('.pull-lesson').waitFor({ timeout: 5000 });
       if (
         (await page.locator('.pull-share').count()) ||
         !privateReads.some((url) => url.includes('/git/blobs/'))
