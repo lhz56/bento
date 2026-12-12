@@ -160,6 +160,11 @@
 .app.phone .aq-dock .aq-a {
   font-size: 16px;
 }
+/* WebKit can give a new fixed sheet zero size while the conversation is sliding in.
+   Anchor both layers to the phone frame, which also resizes for the keyboard. */
+.app.phone > :is(.drawer, .drawer-veil) {
+  position: absolute;
+}
 /* a file, opened from anywhere in the Atlas: a sheet that slides up */
 .app.phone .drawer {
   top: calc(56px + env(safe-area-inset-top));

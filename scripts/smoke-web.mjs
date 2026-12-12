@@ -66,7 +66,12 @@ async function step(name, run) {
     console.log(`✓ ${name}${detail ? ` (${detail})` : ''}`);
   } catch (err) {
     failures++;
-    console.log(`✗ ${name}: ${String(err.message || err).split('\n')[0]}`);
+    // Include the locator and the first actionability check if the browser timed out.
+    const reason = String(err.message || err)
+      .split('\n')
+      .slice(0, 5)
+      .join('\n');
+    console.log(`✗ ${name}: ${reason}`);
     // what the page was showing, to tell a slow computer from a real problem
     const seen = await current
       ?.evaluate(() => ({
@@ -1116,6 +1121,37 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     },
   );
 
+  // A control can update before its counter request arrives. Listen before the action.
+  const countedAction = (detail, action) =>
+    Promise.all([
+      page.waitForRequest(
+        (r) =>
+          r.method() === 'POST' &&
+          r.url().endsWith('/rpc/bento_hit') &&
+          r.postDataJSON()?.detail === detail,
+        { timeout: 10000 },
+      ),
+      action(),
+    ]);
+  // The conversation slides into place and scrolls to its newest answer. Use a real tap or
+  // click on the visible file in that answer, then wait for the file to open.
+  const openAdd = async () => {
+    const hit = page.locator('.aq-turn:not(.aq-folded) .aq-hit', { hasText: 'src/add.js' }).first();
+    if (device.hasTouch) await hit.tap();
+    else await hit.click();
+    await page
+      .locator('.drawer .dr-path', { hasText: 'src/add.js' })
+      .waitFor({ state: 'attached' });
+    if (device.hasTouch) {
+      // A mounted drawer can still be zero-sized or behind the chat in WebKit.
+      await page.waitForFunction(
+        () =>
+          document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('.drawer') != null,
+        null,
+        { timeout: 10000 },
+      );
+    }
+  };
   await step('a question about a project, with no AI, shows where the code says it', async () => {
     await page.evaluate(() => localStorage.removeItem('bento.web.ai'));
     await page.goto(`${base}/try/?repo=me/tiny`);
@@ -1130,19 +1166,17 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     await noSheet();
     if (!(await page.locator('.aq-plain').count())) throw new Error('it doesn’t say no AI read it');
     // one tap says whether it helped: counted as which way, and the buttons are done
-    await press('.aq-rate .ib >> nth=0');
+    const [rating] = await countedAction('try:ask-up', () => press('.aq-rate .ib >> nth=0'));
     await page.locator('.aq-rate .ib.on').waitFor({ timeout: 5000 });
-    if (!counted.some((b) => b.includes('try:ask-up'))) throw new Error('ask-up wasn’t counted');
-    if (counted.some((b) => /where is add/.test(b))) throw new Error('the question was sent');
+    if ([...counted, rating.postData()].some((b) => /where is add/.test(b)))
+      throw new Error('the question was sent');
   });
 
   await step(
     'asking about a file, with no AI, searches the code instead of asking for one',
     async () => {
-      await press('.aq-hit');
+      await countedAction('try:file-1st', openAdd);
       await page.locator('.dr-ask input').waitFor();
-      if (!counted.some((b) => b.includes('try:file-1st')))
-        throw new Error('the first file opened wasn’t counted');
       await page.locator('.dr-ask input').fill('what does add do?');
       await page.locator('.dr-ask input').press('Enter');
       await page.locator('.drawer').waitFor({ state: 'detached', timeout: 15000 });
@@ -1163,6 +1197,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       if (!/what does add do\?/.test(turn) || !/add\.js/.test(turn))
         throw new Error(`it found the wrong place: ${turn.replace(/\s+/g, ' ')}`);
       await press('.aq-dock-h .ib:last-child'); // (the conversation is cleared for the steps after this one)
+      await page.locator('.aq-dock').waitFor({ state: 'detached' });
     },
   );
 
@@ -1171,8 +1206,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     async () => {
       await page.locator('#atlas-ask').fill('where is add?');
       await page.locator('#atlas-ask').press('Enter');
-      await page.locator('.aq-hit').first().waitFor({ timeout: 15000 });
-      await press('.aq-hit');
+      await openAdd();
       // The drawer paints before its file arrives. A DOM click on the disabled button is lost.
       const explain = page.getByRole('button', { name: 'Explain it line by line' });
       if (device.hasTouch) await explain.tap();

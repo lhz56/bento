@@ -13,6 +13,7 @@ body.touch select {
   font-size: max(16px, 1em);
 }
 .app.phone {
+  position: relative;
   display: block;
   height: 100dvh;
   font-size: 15px;
