@@ -20,10 +20,12 @@ const MOVED =
 function problem(status, limited = false) {
   if (status === 429 || limited)
     return new Error('GitHub’s hourly limit was reached. Try again later.');
-  if (status === 404)
-    return new Error(
+  if (status === 404) {
+    const error = new Error(
       'Couldn’t find this pull request on GitHub. Check the number and your access to the project.',
     );
+    return Object.assign(error, { why: '404' });
+  }
   if (status === 401 || status === 403)
     return new Error(
       'GitHub declined access. Check your sign-in and read access to pull requests and contents.',
@@ -33,13 +35,24 @@ function problem(status, limited = false) {
   return new Error('Couldn’t reach GitHub. Check your connection and try again.');
 }
 
-// One bounded read per followed project. Updated order admits old PRs merged today, but also old
+// One bounded list per followed project. Updated order admits old PRs merged today, but also old
 // discussions with new comments. Only an actual merge earns a place, ordered by the merge itself.
 /** @param {string} full @param {(path:string) => Promise<any>} get */
 async function readMerged(full, get) {
   if (!validRepo(full)) throw new Error('Enter a GitHub project as owner/name.');
   const path = `repos/${full}/pulls?state=closed&sort=updated&direction=desc&per_page=30`;
-  const rows = await get(path);
+  let rows;
+  try {
+    rows = await get(path);
+  } catch (error) {
+    if (error?.why !== '404') throw error;
+    // GitHub also returns 404 on a public repository that has turned off pull requests. Only
+    // check the setting in that case. Missing metadata never implies a private project is public.
+    const repo = await get(`repos/${full}`).catch(() => null);
+    if (repo?.has_pull_requests === false)
+      return { merges: [], limited: false, pullsDisabled: true };
+    throw error;
+  }
   if (!Array.isArray(rows)) throw new Error('GitHub didn’t send a list of changes. Try again.');
   const seen = new Set();
   const merges = [];

@@ -110,6 +110,44 @@ test('a busy project has a bounded feed and a bad project never reaches GitHub',
     /hourly limit/,
   );
 });
+test('a project with pull requests turned off needs no token, even though GitHub sends a 404', async () => {
+  const calls = [];
+  const result = await readMerged(full, async (path) => {
+    calls.push(path);
+    if (path.includes('/pulls?')) throw problem(404);
+    return { has_pull_requests: false, description: 'Not for the feed' };
+  });
+  assert.deepEqual(calls, [
+    `repos/${full}/pulls?state=closed&sort=updated&direction=desc&per_page=30`,
+    `repos/${full}`,
+  ]);
+  assert.deepEqual(result, { merges: [], limited: false, pullsDisabled: true });
+  for (const metadata of [null, {}, { has_pull_requests: true }, { has_pull_requests: 'false' }]) {
+    const missing = problem(404);
+    await assert.rejects(
+      readMerged(full, async (path) => {
+        if (path.includes('/pulls?')) throw missing;
+        if (!metadata) throw problem(403);
+        return metadata;
+      }),
+      (error) => error === missing,
+    );
+  }
+  await assert.rejects(
+    readMerged(full, async () => null),
+    /list of changes/,
+  );
+  for (const code of [0, 401, 403, 429]) {
+    let reads = 0;
+    await assert.rejects(
+      readMerged(full, async () => {
+        reads++;
+        throw problem(code);
+      }),
+    );
+    assert.equal(reads, 1);
+  }
+});
 test('follow accepts a project or PR, rejects malformed links and recovers a damaged local list', () => {
   for (const name of [
     full,

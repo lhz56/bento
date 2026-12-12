@@ -63,7 +63,7 @@ Websites (`site:inspect`) work the same way, using headers, scripts and markup a
 
 ### What’s changed
 
-`src/ui/Updates.jsx` opens the same walkthrough from Explore or Learn. `readMerged` in `electron/pull.cjs` requests the 30 most recently updated closed PRs per project, drops unmerged entries and sorts by merge time. An older discussion can reappear in GitHub’s results, so this is a recent sample. The feed returns only the title, number and merge time per row.
+`src/ui/Updates.jsx` opens the same walkthrough from Explore or Learn. `readMerged` in `electron/pull.cjs` requests the 30 most recently updated closed PRs per project, drops unmerged entries and sorts by merge time. An older discussion can reappear in GitHub’s results, so this is a recent sample. The feed returns only the title, number and merge time per row. On a 404, it also checks the repository’s `has_pull_requests` setting so a project that turned off pull requests doesn’t prompt for a token.
 
 `src/atlas/following.js` limits the local list to six project names and up to 240 read numbers per project. `src/hooks/useFollowing.js` stores this list in `bento.following` on each device. If storage is unavailable, changes last for that session. Titles stay in memory. Returning to the feed or bringing it back into focus reuses successful results for 15 minutes. Refresh discards them immediately, as does changing GitHub access in the browser or unpairing a device. At most two projects load together. Following creates no GitHub subscription and requires no AI.
 

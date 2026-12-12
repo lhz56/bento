@@ -252,6 +252,9 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       );
     }
     if (url.includes('/repos/quiet/project/pulls?')) return route.fulfill(json([]));
+    if (url.includes('/repos/no/pulls-here/pulls?')) return route.fulfill(json({}, 404));
+    if (url === 'https://api.github.com/repos/no/pulls-here')
+      return route.fulfill(json({ has_pull_requests: false }));
     if (url.includes('/repos/lhz56/bento/pulls/3')) {
       const fix = {
         filename: 'src/ui/Stage.jsx',
@@ -1904,6 +1907,23 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       }
     },
   );
+
+  await step('a project with pull requests turned off never asks for a token', async () => {
+    await page.goto(`${base}/try/?updates=1`);
+    const input = page.locator('.updates-projects input');
+    await input.fill('no/pulls-here');
+    await input.press('Enter');
+    await page
+      .locator('.updates-note', { hasText: 'Pull requests are turned off' })
+      .waitFor({ timeout: 10000 });
+    if (await page.locator('.updates-trouble, .updates .ght').count())
+      throw new Error('asked for credentials');
+    await press('.updates-manage');
+    await press('.updates-note button');
+    await input.waitFor({ timeout: 5000 });
+    await press('.updates-followed button');
+    await page.waitForLoadState('networkidle');
+  });
 
   await step(
     'the homepage opens a fresh feed and explains when following lasts only for this tab',

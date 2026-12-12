@@ -186,6 +186,7 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
   const active = list.some((p) => p.full === filter) ? filter : '';
   const selected = list.filter((p) => !active || active === p.full);
   const busy = selected.some((p) => !results[p.full]);
+  const disabled = selected.filter((p) => results[p.full]?.pullsDisabled);
   const failed = selected
     .filter((p) => results[p.full]?.error)
     .map((p) => ({ full: p.full, error: results[p.full].error }));
@@ -198,6 +199,10 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
   const choose = (full) => {
     setFilter(full);
     setLimit(3);
+  };
+  const toggleProjects = () => {
+    if (!manage) used('updates-manage');
+    setManage(!manage);
   };
   useEffect(() => {
     if (!WEB || compact) return;
@@ -272,10 +277,7 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
             className="updates-manage"
             aria-expanded={manage}
             ref={toggle}
-            onClick={() => {
-              if (!manage) used('updates-manage');
-              setManage(!manage);
-            }}
+            onClick={toggleProjects}
           >
             <Icon name={manage ? 'tick' : hasProjects ? 'gear' : 'plus'} size={16} />
             {manage ? 'Done' : hasProjects ? 'Projects' : 'Follow projects'}
@@ -330,13 +332,36 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
             )}
           </div>
           <Trouble failed={failed} onConnect={onConnect} />
+          {!!disabled.length && (
+            <div className="updates-note">
+              <div role="status">
+                {oneProject
+                  ? 'Pull requests are turned off.'
+                  : disabled.map(({ full }) => (
+                      <p key={full}>
+                        <bdi>{full}</bdi> has pull requests turned off.
+                      </p>
+                    ))}
+              </div>
+              {!manage && (
+                <button
+                  onClick={() => {
+                    toggle.current?.focus();
+                    toggleProjects();
+                  }}
+                >
+                  {list.length < MAX_PROJECTS ? 'Choose another project' : 'Manage projects'}
+                </button>
+              )}
+            </div>
+          )}
           {busy && !rows.length && (
             <div className="updates-loading" aria-hidden="true">
               <div className="shimmer" />
               <div className="shimmer" />
             </div>
           )}
-          {!busy && !rows.length && !failed.length && (
+          {!busy && !rows.length && !failed.length && !disabled.length && (
             <p className="updates-note" role="status">
               No recent merges here. New pull requests appear once they merge.
             </p>

@@ -316,6 +316,7 @@
   font: 500 12px/1.4 var(--round);
   color: var(--ink-3);
 }
+.updates .updates-note button,
 .updates .updates-bottom button {
   color: var(--violet-ink);
 }
