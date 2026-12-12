@@ -371,6 +371,8 @@ function createRemote() {
     atlasFetch: (full) => call('atlas:fetch', full),
     atlasHistory: (full) => call('atlas:history', full),
     ghIssues: (full) => call('gh:issues', full),
+    ghPull: (full, number) => call('gh:pull', full, number),
+    ghPullImpact: (full, head, paths) => call('gh:pull-impact', full, head, paths),
     atlasRefresh: (full) => call('atlas:refresh', full),
     atlasAnalyze: (root, name) => call('atlas:analyze', root, name),
     atlasMeta: (full) => call('atlas:meta', full),

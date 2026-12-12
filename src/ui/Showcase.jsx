@@ -10,6 +10,7 @@ import { t } from '../i18n.js';
 import { emptyLesson, applyBlock } from '../lesson.js';
 import { DEMO_NAME, DEMO_ROOT, used } from '../web.js';
 import { SHOW_BLOCKS, SHOW_ID, SHOW_Q, toggleSquare } from '../web/showLesson.js';
+import { fragmentRepo } from '../atlas/githubLinks.js';
 import { parseRepo } from './Explore.jsx';
 
 const PART = 'The route finder';
@@ -26,6 +27,7 @@ export const firstVisit = () => {
     const ask = new URLSearchParams(location.search);
     return (
       !localStorage.getItem(SEEN) &&
+      !fragmentRepo(location.hash) &&
       !['repo', 'code', 'error', 'daily', 'design', 'puzzle', 'idea'].some((k) => ask.has(k))
     );
   } catch {

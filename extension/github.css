@@ -1,0 +1,81 @@
+/* Scope every rule to the GitHub launcher. Follow GitHub's colour preferences and keep both actions keyboard accessible. */
+#bento-github-launch {
+  display: inline-flex;
+  align-self: center;
+  align-items: stretch;
+  flex: none;
+  border-radius: 6px;
+  vertical-align: middle;
+  white-space: nowrap;
+  border: 1px solid var(--button-default-borderColor-rest, var(--borderColor-default, #d0d7de));
+  background: var(--button-default-bgColor-rest, var(--bgColor-muted, #f6f8fa));
+  box-shadow: var(--shadow-resting-small, 0 1px 0 #1f23280a);
+}
+#bento-github-launch > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  font:
+    500 12px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  color: var(--fgColor-default, #1f2328);
+  border-radius: 5px 0 0 5px;
+  padding: 0 10px;
+  min-height: 28px;
+}
+#bento-github-launch > a + a {
+  padding: 0 7px;
+  border-inline-start: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 0 5px 5px 0;
+}
+#bento-github-launch > a:hover {
+  background: var(--button-default-bgColor-hover, var(--bgColor-neutral-muted, #eaeef2));
+}
+#bento-github-launch > a:focus-visible {
+  outline: 2px solid var(--focus-outlineColor, #0969da);
+  outline-offset: 2px;
+}
+#bento-github-launch svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+}
+#bento-github-launch a > span {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background: #1f1b16;
+  box-shadow: 0 0 0 1px #ffffff25;
+}
+#bento-github-launch a > span::before,
+#bento-github-launch a > span::after {
+  content: '';
+  position: absolute;
+  border-radius: 1.6px;
+  top: 2.5px;
+  left: 2.5px;
+  width: 5px;
+  height: 11px;
+  background: #ff8a5b;
+}
+#bento-github-launch a > span::after {
+  left: 9px;
+  width: 4.5px;
+  height: 4.8px;
+  background: #4cc9a0;
+  box-shadow: 0 6.2px #a78bfa;
+}
+@media (pointer: coarse) {
+  #bento-github-launch > a {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+}

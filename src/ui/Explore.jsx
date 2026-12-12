@@ -2,6 +2,13 @@
 // popular projects, and see the projects you opened before.
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icons.jsx';
+import {
+  EXAMPLE_PULL,
+  invalidPull,
+  parsePull,
+  parseRepo,
+  PULL_HELP,
+} from '../atlas/githubLinks.js';
 import Yours, { yoursOf } from './Yours.jsx';
 import { TOUCH } from '../platform.js';
 import { t, tx } from '../i18n.js';
@@ -49,17 +56,13 @@ export const parseBlob = (s) => {
   const m = /github\.com\/([\w.-]+\/[\w.-]+)\/(?:blob|tree)\/[^/]+\/(.+?)(?:[?#].*)?$/.exec(
     String(s || '').trim(),
   );
-  return m ? { full: m[1], path: decodeURIComponent(m[2]) } : null;
+  try {
+    return m ? { full: m[1], path: decodeURIComponent(m[2]) } : null;
+  } catch {
+    return null;
+  }
 };
-export const parseRepo = (input) => {
-  const text = String(input || '')
-    .trim()
-    .replace(/\.git$/, '')
-    .replace(/\/$/, '');
-  const match =
-    /(?:github\.com[/:])([\w.-]+)\/([\w.-]+)/.exec(text) || /^([\w-]+)\/([\w.-]+)$/.exec(text);
-  return match ? `${match[1]}/${match[2]}` : null;
-};
+export { parseRepo };
 
 export default function Explore({
   top,
@@ -118,9 +121,12 @@ export default function Explore({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a shelf searches when you pick it
   }, [shelf]);
   const repo = parseRepo(query);
+  const pull = parsePull(query);
+  const badPull = invalidPull(query);
   const site = !repo && parseSite(query);
   const submit = (e) => {
     e.preventDefault();
+    if (badPull) return;
     const blob = parseBlob(query);
     if (blob && onOpenAt) return onOpenAt(blob.full, blob.path);
     if (repo) return onOpenRepo(repo);
@@ -164,16 +170,16 @@ export default function Explore({
                 ))}
               </div>
             </div>
-            <div className="mini-h ex-or">{t('Or find any app')}</div>
+            <div className="mini-h ex-or">{t('Or paste a project or pull request')}</div>
           </>
         ) : (
           <>
             <p className="ex-sub long">
               {t(
-                'Search open source, paste a GitHub link, or paste any website. Bento shows what every part does, how the parts connect, which outside tools it leans on, and why it was built that way.',
+                'Search open source, paste a GitHub project or pull request, or paste any website. Bento shows what every part does, how the parts connect, which outside tools it leans on, and why it was built that way.',
               )}
             </p>
-            <p className="ex-sub short">{t('Paste a GitHub link or a website, or search.')}</p>
+            <p className="ex-sub short">{t('Paste a project, a pull request, or a website.')}</p>
           </>
         )}
 
@@ -183,12 +189,15 @@ export default function Explore({
             ref={inp}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search or paste a GitHub project or pull request"
+            aria-invalid={badPull}
+            aria-describedby={badPull ? 'ex-pull-help' : undefined}
             placeholder={`Try “${ASK[ph % ASK.length]}”`}
           />
-          <button className="send" disabled={!query.trim()}>
+          <button className="send" disabled={!query.trim() || badPull}>
             {repo ? (
               <>
-                Take apart <b>{repo.split('/')[1]}</b>
+                Take apart <b>{pull ? `#${pull.number}` : repo.split('/')[1]}</b>
               </>
             ) : site ? (
               <>
@@ -200,7 +209,19 @@ export default function Explore({
             <kbd>↵</kbd>
           </button>
         </form>
+        {badPull && (
+          <p className="pull-help" id="ex-pull-help" role="status">
+            {PULL_HELP}
+          </p>
+        )}
 
+        {!query && (
+          <button className="wst-pull ex-pull" onClick={() => onOpenRepo(EXAMPLE_PULL)}>
+            <Icon name="pull" size={17} />
+            <span>Walk through a real pull request</span>
+            <Icon name="chevron" size={15} />
+          </button>
+        )}
         {!WEB && (
           <div className="site-try">
             <span>or take apart a website you use:</span>
@@ -318,7 +339,7 @@ export default function Explore({
                 ))}
               </div>
             )}
-            {projects.length > 1 && (
+            {projects.filter((p) => p.kind === 'github' || p.kind === 'local').length > 1 && (
               <button className="cmp-cta" onClick={onCompare}>
                 <span>⇄</span>
                 <b>Compare two apps</b>

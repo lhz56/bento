@@ -1,4 +1,5 @@
 // A project taken apart (the Atlas), with everything it can do from there: ask, open files, make a path, go back.
+import { lazy, Suspense } from 'react';
 import { noAI } from '../ai.js';
 import {
   answerAboutProject,
@@ -14,6 +15,8 @@ import { aiReady, needsMac, used, WEB } from '../web.js';
 import Atlas from '../ui/Atlas.jsx';
 import { modelLabel } from '../ui/Side.jsx';
 
+const PullScreen = lazy(() => import('./PullScreen.jsx'));
+
 export default function AtlasScreen({
   api,
   asProject,
@@ -28,6 +31,9 @@ export default function AtlasScreen({
   news,
   onNewsDone,
   reopenAtlas,
+  remember,
+  openRepo,
+  onSetup,
   openCompare,
   pendingFile,
   phone,
@@ -39,6 +45,32 @@ export default function AtlasScreen({
   stopReading,
 }) {
   const atlas = atlases[atlasKey];
+  if (atlas.src.kind === 'pull')
+    return (
+      <Suspense
+        fallback={
+          <div className="pull-wait" role="status">
+            Opening pull request…
+          </div>
+        }
+      >
+        <PullScreen
+          key={atlasKey}
+          api={api}
+          atlas={atlas}
+          openRepo={openRepo}
+          initial={pendingFile?.key === atlasKey ? pendingFile : null}
+          onReady={() => {
+            remember(atlas);
+            if (pendingFile?.key === atlasKey) setPendingFile(null);
+          }}
+          askLesson={askLesson}
+          providers={providers}
+          settings={settings}
+          onSetup={onSetup}
+        />
+      </Suspense>
+    );
   return (
     <Atlas
       key={atlasKey}

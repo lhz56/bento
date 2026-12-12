@@ -83,13 +83,16 @@ module.exports = function registerGithub(ctx) {
     return { url: `https://${login}.github.io/bento-pages/${slug}/`, repo, dry };
   });
 
-  async function gh(args) {
+  async function gh(args, timeout = 0) {
     if (HIDDEN.has('gh') || process.env.BENTO_NO_GH) throw new Error('GitHub CLI isn’t available.');
     await envReady;
     const [code, stdout, stderr] = await launch('gh', args);
     return new Promise((res, rej) =>
-      execFile(code, stdout, { env: ENV, maxBuffer: 20 * 1024 * 1024, ...stderr }, (e, out, se) =>
-        e ? rej(new Error(String(se || e.message).trim())) : res(out),
+      execFile(
+        code,
+        stdout,
+        { env: ENV, maxBuffer: 20 * 1024 * 1024, timeout, ...stderr },
+        (e, out, se) => (e ? rej(new Error(String(se || e.message).trim())) : res(out)),
       ),
     );
   }

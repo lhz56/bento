@@ -207,7 +207,12 @@ export default function LessonScreen({
             ),
           );
         }}
-        onBackToRepo={showAtlas}
+        onBackToRepo={(key) => {
+          const follow = current.context?.pull;
+          if (follow)
+            openRepoAt(key, current.context.path, { part: follow.part, rev: follow.head });
+          else showAtlas(key);
+        }}
         onOpenUrl={(u) => api.openExternal(u)}
         knownWords={progress.words}
         reopened={

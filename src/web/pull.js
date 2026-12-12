@@ -1,0 +1,34 @@
+// Browser transport for the shared pull request reader. Credentials go through gh() to GitHub's API only.
+// A public tree can use the raw host for source files. Private files stay on GitHub's authenticated API.
+import { readImpact, readPull, problem } from '../../electron/pull.cjs';
+import { API, gh } from './github.js';
+
+function github(signal) {
+  return async (path) => {
+    const res = await gh(`${API}/${path}`, {
+      cache: 'no-store',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+    }).catch(() => {
+      throw problem(0);
+    });
+    if (!res.ok) throw problem(res.status, res.headers.get('x-ratelimit-remaining') === '0');
+    return res.json();
+  };
+}
+
+export const pull = (full, number, signal) => readPull(full, number, github(signal));
+export const impact = (full, head, paths, publicHead, signal) =>
+  readImpact(
+    full,
+    head,
+    paths,
+    github(signal),
+    publicHead
+      ? async (url) => {
+          const res = await fetch(url, {
+            signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+          });
+          return res.ok ? res.text() : null;
+        }
+      : null,
+  );

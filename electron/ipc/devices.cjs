@@ -32,6 +32,8 @@ module.exports = function registerDevices(ctx) {
     'atlas:fetch',
     'atlas:history',
     'gh:issues',
+    'gh:pull',
+    'gh:pull-impact',
     'atlas:refresh',
     'atlas:analyze',
     'atlas:meta',

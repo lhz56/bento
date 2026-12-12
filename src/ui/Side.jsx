@@ -421,7 +421,16 @@ export function Sidebar({
                         />
                       ) : (
                         <span className="rl-ic">
-                          <Icon name={project.kind === 'site' ? 'globe' : 'folder'} size={13} />
+                          <Icon
+                            name={
+                              project.kind === 'pull'
+                                ? 'pull'
+                                : project.kind === 'site'
+                                  ? 'globe'
+                                  : 'folder'
+                            }
+                            size={13}
+                          />
                         </span>
                       )}
                       <span className="rl-t">

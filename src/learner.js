@@ -69,7 +69,12 @@ export function learnerText({ progress = {}, lessons = [], question = '', on = t
   } catch {}
   const asked = [...lessons]
     .filter(
-      (l) => !l.builtin && l.q && l.q !== question && ['explain', 'code', 'build'].includes(l.mode),
+      (l) =>
+        !l.builtin &&
+        !l.context?.pull &&
+        l.q &&
+        l.q !== question &&
+        ['explain', 'code', 'build'].includes(l.mode),
     )
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
     .slice(0, 4)

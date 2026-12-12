@@ -909,7 +909,7 @@ export default function App() {
         )}
         {view === 'compare' && (
           <Compare
-            projects={projects.filter((x) => x.kind !== 'site')}
+            projects={projects.filter((x) => x.kind === 'github' || x.kind === 'local')}
             atlases={atlases}
             ensure={ensureProject}
             pair={pair}
@@ -1125,6 +1125,9 @@ export default function App() {
               makePath,
               narrate,
               reopenAtlas,
+              openRepo,
+              remember: lib.remember,
+              onSetup: () => setOnb(1),
               openCompare,
               news: repoNews[atlasKey] || null,
               onNewsDone: () => setRepoNews((m) => ({ ...m, [atlasKey]: null })),

@@ -3,6 +3,7 @@
 const path = require('node:path');
 const fsp = require('node:fs').promises;
 const { app, ipcMain, net } = require('electron');
+const { readPull, readImpact, problem } = require('../pull.cjs');
 const { projectRootOk } = require('../roots.cjs');
 const { writeSafeAsync } = require('../safewrite.cjs');
 
@@ -12,17 +13,15 @@ module.exports = function registerAtlas(ctx) {
   const REPOS = path.join(app.getPath('userData'), 'repos');
   const CACHE = path.join(app.getPath('userData'), 'atlas');
   const cacheReady = fsp.mkdir(CACHE, { recursive: true }).catch(() => {});
-  const ghOk = (() => {
-    let value = null;
-    return async () =>
-      (value ??=
-        !process.env.BENTO_NO_GH &&
-        !!(await which('gh')) &&
-        (await gh(['auth', 'status']).then(
-          () => true,
-          () => false,
-        )));
-  })();
+  let githubLogin = null;
+  const ghOk = () => (githubLogin ??= checkGitHub());
+  async function checkGitHub() {
+    if (process.env.BENTO_NO_GH || !(await which('gh'))) return false;
+    return gh(['auth', 'status', '--hostname', 'github.com'], 10_000).then(
+      () => true,
+      () => false,
+    );
+  }
   const REPO_RX = /^(?!\.+\/)[\w.-]+\/(?!\.+$)[\w.-]+$/; // owner/name, never ../..
 
   ipcMain.handle('atlas:fetch', async (e, full) => {
@@ -37,6 +36,50 @@ module.exports = function registerAtlas(ctx) {
     roots.add(dir);
     return { kind: 'github', root: dir, name: full, full };
   });
+  // Only fixed read-only endpoints built by the shared reader. No checkout, changing branches or running repo code.
+  const pullJSON = async (endpoint) => {
+    if (await ghOk()) {
+      try {
+        return JSON.parse(await gh(['api', '--hostname', 'github.com', endpoint], 20_000));
+      } catch (err) {
+        const status = Number(/HTTP (\d{3})/.exec(err.message)?.[1]);
+        if (status) throw problem(status, /rate limit/i.test(err.message));
+      }
+    }
+    const res = await net
+      .fetch(`https://api.github.com/${endpoint}`, {
+        headers: { 'User-Agent': 'Bento' },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(20_000),
+      })
+      .catch(() => {
+        throw problem(0);
+      });
+    if (!res.ok) throw problem(res.status, res.headers.get('x-ratelimit-remaining') === '0');
+    return res.json();
+  };
+  const pullRaw = async (url) => {
+    const res = await net.fetch(url, { signal: AbortSignal.timeout(12_000) });
+    return res.ok ? res.text() : null;
+  };
+  // The desktop bridge and paired devices cannot label a private commit as public. Only GitHub's own metadata
+  // from a completed read can opt that revision into raw downloads. Keep no file names or source here.
+  const publicHeads = new Set();
+  ipcMain.handle('gh:pull', async (_e, full, number) => {
+    const pr = await readPull(full, number, pullJSON).catch((error) => {
+      // A reader may sign in from Connections after a private PR returns 404. Try again must see that sign-in.
+      githubLogin = null;
+      throw error;
+    });
+    const id = `${pr.full}@${pr.head}`;
+    publicHeads.delete(id);
+    if (pr.publicHead) publicHeads.add(id);
+    if (publicHeads.size > 40) publicHeads.delete(publicHeads.values().next().value);
+    return pr;
+  });
+  ipcMain.handle('gh:pull-impact', (_e, full, head, paths) =>
+    readImpact(full, head, paths, pullJSON, publicHeads.has(`${full}@${head}`) ? pullRaw : null),
+  );
   // Beginner-friendly open issues in a project ("good first issue" and friends), newest first
   ipcMain.handle('gh:issues', async (_e, full) => {
     if (!REPO_RX.test(str(full, 200))) refuse();

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { IDEAS } from '../ideas.js';
 import { parseRepo, parseSite, parseBlob } from './Explore.jsx';
+import { invalidPull, parsePull, PULL_HELP } from '../atlas/githubLinks.js';
 import Brand from './Brand.jsx';
 import { useDialog } from './a11y.js';
 import { IS_MAC, TOUCH } from '../platform.js';
@@ -57,6 +58,8 @@ export default function Palette({
     const matches = (s) => !needle || String(s).toLowerCase().includes(needle);
     /** @type {Array<{ g: string, icon?: string, brand?: string, label: string, hint?: string, find?: string, run: () => void }>} */
     const out = [];
+    if (invalidPull(query)) return out;
+    const pull = parsePull(query);
     const repo = parseRepo(query);
     const blob = parseBlob(query);
     if (blob && onOpenAt)
@@ -71,8 +74,8 @@ export default function Palette({
       out.push({
         g: 'Take apart',
         icon: '⌥',
-        label: repo,
-        hint: 'open in Atlas',
+        label: pull ? `${pull.full} #${pull.number}` : repo,
+        hint: pull ? 'walk through this pull request' : 'open in Atlas',
         run: () => onOpenRepo(repo),
       });
     const site = !repo && parseSite(query);
@@ -93,7 +96,12 @@ export default function Palette({
           g: 'Projects',
           icon: '◈',
           label: project.name,
-          hint: project.kind === 'github' ? 'GitHub' : 'folder',
+          hint:
+            project.kind === 'pull'
+              ? 'Pull request'
+              : project.kind === 'github'
+                ? 'GitHub'
+                : 'folder',
           run: () => onProject(project),
         }),
       );
@@ -272,7 +280,7 @@ export default function Palette({
         <div className="pal-list" ref={list} id="pal-list" role="listbox" aria-label="Results">
           {items.length === 0 && (
             <div className="muted pad" role="status">
-              Nothing matches.
+              {invalidPull(query) ? PULL_HELP : 'Nothing matches.'}
             </div>
           )}
           {items.map((it, index) => {

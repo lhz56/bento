@@ -456,7 +456,7 @@ function Talk({ kind, first, progress, setProgress, projects = [], atlases = {},
                   >
                     <option value="">a project of mine</option>
                     {projects
-                      .filter((p) => p.kind !== 'site')
+                      .filter((p) => p.kind === 'github' || p.kind === 'local')
                       .map((p) => (
                         <option key={p.key} value={p.key}>
                           {p.name}

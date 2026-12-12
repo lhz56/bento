@@ -14,7 +14,7 @@ import {
 import { usePlans, Ring as PlanRing } from './Plans.jsx';
 import { t } from '../i18n.js';
 import { fmtStars, bestBuiltin, projectNames, namesALesson } from '../findProject.js';
-import { parseRepo } from './Explore.jsx';
+import { invalidPull, parsePull, parseRepo, PULL_HELP } from '../atlas/githubLinks.js';
 import Icon from './Icons.jsx';
 import IdeaFlow from './IdeaFlow.jsx';
 import { mod, TOUCH } from '../platform.js';
@@ -156,9 +156,15 @@ export default function Home({
           ? 'Good afternoon'
           : 'Good evening';
   const name = user?.name?.split(' ')[0] || user?.login || '';
-  const repoLink =
-    mode === 'explain' && /github\.com\//.test(question) ? parseRepo(question) : null;
+  const pull = mode === 'explain' && parsePull(question);
+  const badPull = mode === 'explain' && invalidPull(question);
+  const repoLink = pull
+    ? pull.key
+    : mode === 'explain' && /github\.com\//i.test(question)
+      ? parseRepo(question)
+      : null;
   const submit = () => {
+    if (badPull) return;
     if (repoLink) {
       onOpenRepo(repoLink);
       setQuestion('');
@@ -238,6 +244,8 @@ export default function Home({
               ref={ta}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
+              aria-invalid={badPull}
+              aria-describedby={badPull ? 'home-pull-help' : undefined}
               placeholder={placeholder}
               rows={mode === 'code' ? 7 : 2}
               aria-label={t(md)}
@@ -426,6 +434,7 @@ export default function Home({
                   repoLink ? `Take apart ${repoLink}` : mode === 'challenge' ? t('Start') : t('Ask')
                 }
                 disabled={
+                  badPull ||
                   (noModel && !repoLink) ||
                   (mode === 'feature' && (!project || project.loading)) ||
                   (mode !== 'challenge' && !question.trim() && !repoLink)
@@ -433,7 +442,7 @@ export default function Home({
               >
                 {repoLink ? (
                   <>
-                    Take apart <b>{repoLink.split('/')[1]}</b>
+                    Take apart <b>{pull ? `#${pull.number}` : repoLink.split('/')[1]}</b>
                   </>
                 ) : (
                   <svg
@@ -452,6 +461,11 @@ export default function Home({
                 )}
               </button>
             </div>
+            {badPull && (
+              <p className="pull-help" id="home-pull-help" role="status">
+                {PULL_HELP}
+              </p>
+            )}
             {finding && (
               <div className="finding fade-in" role="status">
                 <span className="lens-spin" aria-hidden="true" />
@@ -472,7 +486,7 @@ export default function Home({
                 Checking your AI connections…
               </div>
             )}
-            {!checking && noModel && (
+            {!checking && noModel && !repoLink && !badPull && (
               <div className="warn">
                 {providers.scanFailed
                   ? 'Bento couldn’t check your AI connections.'

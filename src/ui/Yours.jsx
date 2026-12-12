@@ -7,7 +7,9 @@ import { dayWord, newsOf } from '../web/changes.js';
 
 /** the ones to show: yours from GitHub, newest first @param {any[]} projects */
 export const yoursOf = (projects) =>
-  (projects || []).filter((p) => p.kind === 'github' && p.full && p.at).slice(0, 3);
+  (projects || [])
+    .filter((p) => (p.kind === 'github' || p.kind === 'pull') && p.full && p.at)
+    .slice(0, 3);
 
 /** "3 changes since Tuesday", for a project that moved on while you were away @param {{ n: number, more?: boolean }} news @param {number} at */
 export const newsLine = (news, at) =>
@@ -16,16 +18,19 @@ export const newsLine = (news, at) =>
 // Only the newest two are asked about (GitHub allows a browser 60 questions an hour).
 export default function Yours({ projects, onOpen }) {
   const [news, setNews] = useState({});
-  const names = projects.map((p) => p.full).join(' ');
+  const names = projects.map((p) => p.key).join(' ');
   useEffect(() => {
     let live = true;
     if (projects.length) used('yours-shown');
-    projects.slice(0, 2).forEach(async (p) => {
-      const n = await newsOf(p.full, p.at);
-      if (live && n) setNews((m) => ({ ...m, [p.full]: n }));
-      // (once per tab: a project you came back to says it moved on; never which one)
-      if (live && n?.n) usedOnce('changes-shown', p.full);
-    });
+    projects
+      .filter((p) => p.kind === 'github')
+      .slice(0, 2)
+      .forEach(async (p) => {
+        const n = await newsOf(p.full, p.at);
+        if (live && n) setNews((m) => ({ ...m, [p.full]: n }));
+        // (once per tab: a project you came back to says it moved on; never which one)
+        if (live && n?.n) usedOnce('changes-shown', p.full);
+      });
     return () => {
       live = false;
     };
@@ -37,23 +42,26 @@ export default function Yours({ projects, onOpen }) {
       <div className="mini-h">{t('Your projects')}</div>
       <div className="wst-known">
         {projects.map((p) => {
-          const n = news[p.full];
+          const pull = p.kind === 'pull';
+          const n = !pull && news[p.full];
           return (
             <button
-              key={p.full}
+              key={p.key}
               className={n?.n ? 'has-news' : ''}
               onClick={() => {
                 used(n?.n ? 'changes-open' : 'yours-open');
-                onOpen(p.full, n?.n ? n : null);
+                onOpen(pull ? p.key : p.full, n?.n ? n : null);
               }}
             >
-              <b>{p.full.split('/')[1]}</b>
+              <b>{pull ? p.name.split('/').pop() : p.full.split('/')[1]}</b>
               <span>
-                {n?.n
-                  ? newsLine(n, p.at)
-                  : n
-                    ? `${t('Nothing new since')} ${dayWord(p.at)}`
-                    : `${t('Opened')} ${dayWord(p.at)}`}
+                {pull
+                  ? 'Pull request'
+                  : n?.n
+                    ? newsLine(n, p.at)
+                    : n
+                      ? `${t('Nothing new since')} ${dayWord(p.at)}`
+                      : `${t('Opened')} ${dayWord(p.at)}`}
               </span>
             </button>
           );

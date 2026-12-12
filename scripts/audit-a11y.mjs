@@ -1,5 +1,5 @@
 // Every main screen, in light and dark, checked with axe-core (WCAG AA, contrast included): Home, the path, Explore,
-// clever ideas, puzzles, the playgrounds, the map, words, a project's Atlas, a lesson, settings, ⌘K, the model picker,
+// clever ideas, puzzles, the playgrounds, the map, words, a project's Atlas, a PR, a lesson, settings, ⌘K, the model picker,
 // and the sidebar closed. It sets up what it needs itself (a pretend AI writes the lesson), so it costs nothing.
 //
 //   npx vite build && node scripts/audit-a11y.mjs        the app from this folder
@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { fakePrivatePull } from '../test/fixtures/private-pull.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -144,6 +145,16 @@ const pass = async (theme) => {
   await p.click('.feat-i:has-text("taxonomy")');
   await p.waitForSelector('.ab-nav', { timeout: 30000 });
   await audit('a project (Atlas)', theme);
+  if (theme === 'light') await app.evaluate(fakePrivatePull);
+  await app.evaluate(({ BrowserWindow }) => {
+    const url = 'bento://open?u=' + encodeURIComponent('https://github.com/bento-test/shop/pull/4');
+    BrowserWindow.getAllWindows()[0].webContents.send('deeplink', url);
+  });
+  await p.waitForSelector('.pull-impact small', { timeout: 10000 });
+  await audit('pull request', theme);
+  await p.click('.pull-learn-toggle');
+  await p.waitForSelector('.pull-quiz');
+  await audit('PR lesson', theme);
   await p.click('.side .recent .rl-main:has-text("hash map")');
   await p.waitForSelector('.story-head h1:not(.sr-only)');
   await audit('a lesson', theme);

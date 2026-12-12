@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { used } from '../../web.js';
 import { NEW_TOKEN, getToken, looksLikeToken, setToken } from '../../web/github.js';
 
-/** @param {{ onSaved: () => void }} props */
-export default function GitHubToken({ onSaved }) {
+/** @param {{ onSaved: () => void, pull?: boolean }} props */
+export default function GitHubToken({ onSaved, pull = false }) {
   const had = !!getToken();
+  const access = 'Allow read access to Pull requests and Contents for this repository.';
   const [open, setOpen] = useState(!had);
   const [value, setValue] = useState('');
   const ok = looksLikeToken(value);
@@ -21,6 +22,7 @@ export default function GitHubToken({ onSaved }) {
     return (
       <div className="ght">
         <span>You’ve added a GitHub token.</span>
+        {pull && <span>{access}</span>}
         <button type="button" className="link" onClick={() => setOpen(true)}>
           Use a different one
         </button>
@@ -28,9 +30,9 @@ export default function GitHubToken({ onSaved }) {
     );
   return (
     <form className="ght" onSubmit={save}>
-      <b>Private? Add a GitHub token</b>
+      <b>{pull ? 'Add a GitHub token' : 'Private? Add a GitHub token'}</b>
       <span>
-        Read-only, for the repos you choose.{' '}
+        {pull ? access : 'Read-only, for the repos you choose.'}{' '}
         <a href={NEW_TOKEN} target="_blank" rel="noopener noreferrer">
           Make one on GitHub ↗
         </a>

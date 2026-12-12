@@ -12,6 +12,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fakePrivatePull } from '../test/fixtures/private-pull.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB_BUILD = path.join(root, 'dist-web');
@@ -119,7 +120,12 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   await context.addInitScript(() => {
     try {
       Object.defineProperty(navigator, 'clipboard', {
-        value: { writeText: async () => {}, readText: async () => '' },
+        value: {
+          writeText: async (text) => {
+            window.__copiedByTest = text;
+          },
+          readText: async () => '',
+        },
         configurable: true,
       });
     } catch {}
@@ -168,12 +174,97 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     'src/app.js': "import { price } from './price.js';\nprice(3);",
     'src/price.js': 'export const price = (n) => n * 2;',
   };
+  // A PR on a fork, first read without an AI. The default branch has no test and a different price.
+  const prHead = 'b'.repeat(40);
+  const prPaths = {
+    ...SHOP,
+    'src/prices.js': 'export function priceOf(id) {\n  return { id, cents: 200 * id.length };\n}',
+    'test/prices.test.js':
+      "import { priceOf } from '../src/prices.js';\ntest('Two dollars', () => expect(priceOf('a').cents).toBe(200));",
+  };
+  const prFiles = [
+    {
+      filename: 'src/prices.js',
+      status: 'modified',
+      additions: 1,
+      deletions: 1,
+      patch:
+        '@@ -1,3 +1,3 @@\n export function priceOf(id) {\n-  return { id, cents: 100 * id.length };\n+  return { id, cents: 200 * id.length };\n }',
+    },
+    {
+      filename: 'test/prices.test.js',
+      status: 'added',
+      additions: 2,
+      deletions: 0,
+      patch:
+        "@@ -0,0 +1,2 @@\n+import { priceOf } from '../src/prices.js';\n+test('Two dollars', () => expect(priceOf('a').cents).toBe(200));",
+    },
+    {
+      filename: 'src/old.js',
+      status: 'removed',
+      additions: 0,
+      deletions: 1,
+      patch: '@@ -9 +0,0 @@\n-return 100;',
+    },
+    { filename: 'assets/logo.png', status: 'added', additions: 0, deletions: 0 },
+  ];
+  const prMeta = {
+    number: 17,
+    title: 'Two dollars per letter',
+    body: 'Private wording from the PR author',
+    user: { login: 'someone' },
+    head: { sha: prHead, repo: { private: false } },
+    base: { sha: 'a'.repeat(40), ref: 'main', repo: { private: false } },
+    state: 'open',
+    changed_files: 4,
+    additions: 3,
+    deletions: 2,
+  };
   const sentToken = []; // every address the token went to
+  const privatePull = { net: { fetch: () => Promise.reject(new Error('Unexpected request')) } };
+  fakePrivatePull(privatePull);
+  const privateReads = [];
   context.on('request', (r) => {
     if ((r.headers().authorization || '').includes(TOKEN)) sentToken.push(new URL(r.url()).host);
   });
   await context.route('https://api.github.com/**', (route) => {
     const url = route.request().url();
+    if (url.includes('/repos/bento-test/shop/')) {
+      if (route.request().headers().authorization !== `Bearer ${TOKEN}`)
+        return route.fulfill(json({}, 404));
+      privateReads.push(url);
+      return privatePull.net.fetch(url).then(async (res) => route.fulfill(json(await res.json())));
+    }
+    if (url.includes('/me/shop/pulls/17'))
+      return route.fulfill(json(url.includes('/files?') ? prFiles : prMeta));
+    if (url.includes('/me/shop/pulls/18')) return route.fulfill(json({}, 404));
+    if (url.includes('/me/shop/pulls/19')) {
+      if (!url.includes('/files?'))
+        return route.fulfill(json({ ...prMeta, number: 19, changed_files: 3000, merged: true }));
+      const offset = 100 * (Number(new URL(url).searchParams.get('page')) - 1);
+      return route.fulfill(
+        json(
+          Array.from({ length: 100 }, (_, i) => ({
+            filename: `src/long-folder-name/component-with-a-long-name-${offset + i + 1}.js`,
+            status: 'modified',
+            additions: 1,
+            deletions: 1,
+            patch: '@@ -25 +25 @@\n-return false;\n+return true;',
+          })),
+        ),
+      );
+    }
+    if (url.includes('/me/shop/git/trees/' + prHead))
+      return route.fulfill(
+        json({
+          tree: Object.entries(prPaths).map(([path, text], i) => ({
+            type: 'blob',
+            path,
+            size: text.length,
+            sha: String(i + 1).padStart(40, '0'),
+          })),
+        }),
+      );
     if (/\/repos\/me\/secret\b/.test(url)) {
       if (route.request().headers().authorization !== `Bearer ${TOKEN}`)
         return route.fulfill(json({ message: 'Not Found' }, 404));
@@ -261,6 +352,10 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   );
   await context.route('https://raw.githubusercontent.com/**', (route) => {
     const url = route.request().url();
+    if (url.includes('/me/shop/' + prHead + '/')) {
+      const p = url.split(prHead + '/')[1];
+      return route.fulfill({ ...json(null), contentType: 'text/plain', body: prPaths[p] || '' });
+    }
     const file = new URL(url).pathname.split('/HEAD/')[1];
     const files = filesOf(url);
     return files[file]
@@ -600,7 +695,12 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     await page.waitForTimeout(1200);
     if (Math.abs(((await box.boundingBox())?.y ?? 0) - (at ?? 0)) > 1)
       throw new Error('the box moved as the page loaded');
-    await page.locator('.examples a').first().click();
+    const example = page.locator('.examples a').first();
+    if (device.hasTouch) {
+      // Keep the target clear of the bottom of WebKit's visual viewport and use a real tap.
+      await example.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await example.tap();
+    } else await example.click();
     await page.locator('.atlas').waitFor({ timeout: 20000 });
     if (!counted.some((b) => b.includes('home-example')))
       throw new Error('the example wasn’t counted');
@@ -1319,6 +1419,246 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       // (nothing still downloading when the next step leaves the page: WebKit reports a download cut short as an error)
       await page.waitForLoadState('networkidle');
       return said.replace(/\s+/g, ' ');
+    },
+  );
+
+  await step(
+    'a PR link from the homepage opens its own diff, map, tests and lesson without AI',
+    async () => {
+      await page.goto(`${base}/`);
+      await page.evaluate(() => localStorage.removeItem('bento.web.ai'));
+      const before = asked.length;
+      await page
+        .locator('[data-paste] input[name="repo"]')
+        .fill('https://github.com/me/shop/pull/17/files#diff-xyz');
+      await page.locator('[data-paste]').evaluate((form) => form.requestSubmit());
+      await page.locator('.pull-impact small').waitFor({ timeout: 15000 });
+      await noSheet();
+      const check = async (selector, text) => {
+        const value = await page.locator(selector).first().innerText();
+        if (!text.test(value))
+          throw new Error(`Missing ${text} in ${selector}: ${value.slice(0, 90)}`);
+      };
+      await check('.pull-heading', /Two dollars per letter/);
+      await check('.pull-impact', /cart\.js/);
+      await check('.pull-impact', /prices\.test\.js/);
+      await check('.pull-row.is-line', /200 \* id/);
+      if (await page.locator('.plain-card,.atlas,.guide-card').count())
+        throw new Error('opened the project instead of the pull request');
+      if (await page.locator('.pull-page').evaluate((e) => e.scrollWidth > e.clientWidth))
+        throw new Error('sideways scroll');
+      if (/iPhone/.test(label)) {
+        const bad = await page
+          .locator('.pull-page button')
+          .evaluateAll((els) =>
+            els
+              .filter((e) => e.offsetWidth && (e.offsetWidth < 44 || e.offsetHeight < 44))
+              .map((e) => e.className),
+          );
+        if (bad.length) throw new Error('small buttons ' + bad.join(', '));
+      }
+      await press('.pull-modes button:nth-child(2)');
+      await check('.pull-code', /100 \* id/);
+      if (await page.locator('.pull-row.is-add').count())
+        throw new Error('new line still in Before');
+      await press('.pull-modes button:nth-child(3)');
+      await check('.pull-code', /200 \* id/);
+      if (await page.locator('.pull-row.is-del').count())
+        throw new Error('old line still in After');
+      await press('.pull-question');
+      await page.locator('.pull-row.is-line:focus').waitFor({ timeout: 4000 });
+      await press('.pull-learn-toggle');
+      await check('.pull-lesson', /Return values/);
+      if (asked.length !== before) throw new Error('opening a PR or reading the note asked an AI');
+      await press('.pull-next');
+      await check('.pull-question', /Old line 9/);
+      await press('.pull-next');
+      await check('.pull-filehead', /test\/prices\.test\.js/);
+      await press('.pull-next');
+      await check('.pull-no-patch', /text diff/);
+      await press('.pull-next');
+      await check('.pull-end', /last change/);
+      await press('.pull-next');
+      await check('.pull-filehead', /src\/prices\.js/);
+      if (counted.some((b) => /prices\.js|shop\/pull|two dollars|someone|Private wording/i.test(b)))
+        throw new Error('the counter saw pull request data');
+    },
+  );
+
+  await step(
+    'PR sharing, links to old revisions, and returning to the correct step after AI sign-in',
+    async () => {
+      await page.evaluate(() =>
+        Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }),
+      );
+      await press('.pull-next');
+      const openShare = page.locator('.pull-share button').first();
+      if (device.hasTouch) await openShare.tap();
+      else await openShare.click();
+      const link = new URL(await page.locator('.pull-share input').inputValue());
+      const copyLink = page.locator('.pull-copy button');
+      if (device.hasTouch) await copyLink.tap();
+      else await copyLink.click();
+      await page.locator('.pull-copy button:text-is("Copied")').waitFor({ timeout: 5000 });
+      if ((await page.evaluate(() => window.__copiedByTest)) !== link.href)
+        throw new Error('the copy button lost the exact step');
+      await page.keyboard.press('Escape');
+      if (await page.locator('.pull-copy').count()) throw new Error('share control stayed open');
+      if (
+        link.searchParams.get('repo') !== 'me/shop/pull/17' ||
+        link.searchParams.get('file') !== 'src/old.js' ||
+        link.searchParams.get('rev') !== prHead
+      )
+        throw new Error('share link missing revision or file');
+      await page.goto(base + link.pathname + link.search);
+      await page.locator('.pull-question', { hasText: 'Old line 9' }).waitFor({ timeout: 10000 });
+      await page.goto(base + link.pathname + link.search.replace(prHead, 'c'.repeat(40)));
+      await page
+        .locator('.pull-warning', { hasText: 'latest revision' })
+        .waitFor({ timeout: 10000 });
+      await press('.pull-learn-toggle');
+      await press('.pull-lesson .btn');
+      await page
+        .locator('.web-sheet .wst-adds', { hasText: 'selected change' })
+        .waitFor({ timeout: 5000 });
+      const chats = () => asked.filter((x) => x.path === '/api/v1/chat/completions');
+      const before = chats().length;
+      await press('.wst-opt.main');
+      await page.locator('.pull-question', { hasText: 'Old line 9' }).waitFor({ timeout: 15000 });
+      if (chats().length !== before)
+        throw new Error('AI called without asking for the full lesson');
+      await press('.pull-learn-toggle');
+      await press('.pull-lesson .btn');
+      // The back link renders before the network request. Wait for the lesson to answer.
+      await page.locator('#content').getByText('It works.').first().waitFor({ timeout: 15000 });
+      const prompt = JSON.stringify(chats()[before]?.body);
+      if (
+        !prompt?.includes('PULL REQUEST LESSON') ||
+        !prompt.includes('return 100') ||
+        /Private wording|prices\.test/.test(prompt)
+      )
+        throw new Error('wrong excerpt sent');
+      await press('.back-repo');
+      await page.locator('.pull-question', { hasText: 'Old line 9' }).waitFor({ timeout: 10000 });
+      await page.evaluate(() => localStorage.removeItem('bento.web.ai'));
+      await page.goto(`${base}/try/?repo=me/shop/pull/18`);
+      await page
+        .locator('.pull-wait [role=alert]', { hasText: 'number' })
+        .waitFor({ timeout: 10000 });
+      if (!(await page.locator('.pull-wait .ght').count()))
+        throw new Error('no private access recovery');
+      await page.goto(`${base}/try/`);
+      await enter('github.com/me/shop/pull/17');
+      await page.locator('.pull-heading').waitFor({ timeout: 10000 });
+      await page.waitForLoadState('networkidle');
+    },
+  );
+
+  await step('a private PR can be opened with a token, even on a small screen', async () => {
+    const size = page.viewportSize();
+    const phone = /iPhone/.test(label);
+    const sent = sentToken.length;
+    try {
+      if (phone) await page.setViewportSize({ width: 320, height: 640 });
+      await page.goto(`${base}/try/?from=github#repo=bento-test%2Fshop%2Fpull%2F4`);
+      const form = page.locator('.pull-wait .ght');
+      await form.locator('input').waitFor({ timeout: 10000 });
+      const fits = await form.evaluate((el) => {
+        const box = (sel) => el.querySelector(sel).getBoundingClientRect();
+        return (
+          box('b').bottom <= box('span').top &&
+          box('input').right < box('button').left &&
+          box('button').bottom <= window.innerHeight
+        );
+      });
+      if (!fits) throw new Error('the sign-in form overlaps or the submit button falls offscreen');
+      await form.locator('input').fill(TOKEN);
+      if (phone) await form.locator('button').tap();
+      else await form.locator('button').click();
+      await page.locator('.pull-impact small').waitFor({ timeout: 10000 });
+      if (
+        (await page.locator('.pull-share').count()) ||
+        !privateReads.some((url) => url.includes('/git/blobs/'))
+      )
+        throw new Error(
+          'the private change has a share link or did not read an authenticated blob',
+        );
+      if (sentToken.slice(sent).some((host) => host !== 'api.github.com'))
+        throw new Error('token sent outside GitHub');
+      await page.waitForLoadState('networkidle');
+    } finally {
+      await page.evaluate(() => localStorage.removeItem('bento.web.gh'));
+      if (phone) await page.setViewportSize(size);
+    }
+  });
+
+  await step(
+    'a pull request name from the extension opens on the first visit and stays out of host requests',
+    async () => {
+      await page.evaluate(() => localStorage.removeItem('bento.web.seen'));
+      const sent = [];
+      const track = (r) => {
+        if (r.url().startsWith(base)) sent.push(r.url());
+      };
+      page.on('request', track);
+      try {
+        await page.goto(`${base}/try/?from=github#repo=me%2Fshop%2Fpull%2F17`);
+        await page.locator('.pull-row.is-line').waitFor({ timeout: 10000 });
+        if (
+          sent.some((url) => decodeURIComponent(url).includes('me/shop')) ||
+          new URL(page.url()).hash
+        )
+          throw new Error('project in a site request or left in the address');
+        if (await page.locator('.guide-card,.wst-box').count())
+          throw new Error('first visit covers the change');
+      } finally {
+        page.off('request', track);
+        await page.evaluate(() => localStorage.setItem('bento.web.seen', '1'));
+      }
+      await page.goto(`${base}/try/`);
+      const before = asked.length;
+      await enter('https://github.com/me/shop/pull/oops');
+      await page.locator('#web-pull-help').waitFor({ timeout: 5000 });
+      if (asked.length !== before || (await page.locator('.web-sheet').count()))
+        throw new Error('bad link went to an AI');
+      await page.waitForLoadState('networkidle');
+    },
+  );
+
+  await step(
+    'a 3,000-file PR opens near the end, with a searchable map and numbered jumps',
+    async () => {
+      const size = page.viewportSize();
+      const phone = /iPhone/.test(label);
+      try {
+        if (phone) await page.setViewportSize({ width: 320, height: 640 });
+        const file = 'src/long-folder-name/component-with-a-long-name-2700.js';
+        await page.goto(`${base}/try/?repo=me/shop/pull/19&file=${file}&part=1&rev=${prHead}`);
+        await page.locator('.pull-filehead', { hasText: file }).waitFor({ timeout: 15000 });
+        if (phone) await page.locator('.pull-list-toggle').tap();
+        const selected = page.locator('.pull-paths [aria-current]');
+        if (!(await selected.innerText()).includes('2700.js')) throw new Error('wrong file in map');
+        if ((await page.locator('.pull-paths button').count()) > 100)
+          throw new Error('the map rendered too many rows at once');
+        const search = page.locator('.pull-tree input');
+        await search.fill('2999.js');
+        const match = page.locator('.pull-paths button').first();
+        if (phone) await match.tap();
+        else await match.click();
+        await page.locator('.pull-filehead', { hasText: '2999.js' }).waitFor({ timeout: 5000 });
+        const seek = page.locator('.pull-seek input');
+        await seek.fill('3000');
+        await seek.press('Enter');
+        await page.locator('.pull-filehead', { hasText: '3000.js' }).waitFor({ timeout: 5000 });
+        for (const selector of ['.pull-page', '.pull-pager'])
+          if (await page.locator(selector).evaluate((e) => e.scrollWidth > e.clientWidth))
+            throw new Error('sideways scroll in ' + selector);
+        await press('.pull-next');
+        await page.locator('.pull-end').waitFor({ timeout: 5000 });
+        await page.waitForLoadState('networkidle');
+      } finally {
+        if (phone) await page.setViewportSize(size);
+      }
     },
   );
 

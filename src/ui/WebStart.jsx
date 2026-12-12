@@ -4,7 +4,9 @@ import { useRef, useState } from 'react';
 import { bestBuiltin, projectNames, namesALesson } from '../findProject.js';
 import { t } from '../i18n.js';
 import { DOWNLOAD, needsMac, used } from '../web.js';
+import { EXAMPLE_PULL, invalidPull, parsePull, PULL_HELP } from '../atlas/githubLinks.js';
 import { parseBlob, parseRepo, parseSite } from './Explore.jsx';
+import Icon from './Icons.jsx';
 import { seenNow } from './Showcase.jsx';
 import Yours, { yoursOf } from './Yours.jsx';
 
@@ -46,9 +48,11 @@ export default function WebStart({
   const box = useRef(null);
   const value = text.trim();
   const repo = parseRepo(value);
+  const badPull = invalidPull(value);
   const site = !repo && parseSite(value);
   const ready =
     !repo &&
+    !badPull &&
     !site &&
     value.length > 5 &&
     !projectNames(value).some((n) => !namesALesson(n, builtins))
@@ -56,7 +60,7 @@ export default function WebStart({
       : null;
   const go = (e) => {
     e.preventDefault();
-    if (!value) return box.current?.focus();
+    if (!value || badPull) return box.current?.focus();
     const blob = parseBlob(value);
     setText('');
     box.current?.blur();
@@ -71,9 +75,7 @@ export default function WebStart({
       <div className="wst-in">
         <h1 className="wst-h">{t('Open any app.')}</h1>
         <p className="wst-sub">
-          {t(
-            'Paste a GitHub link for a quick map of it, made without AI. Add an AI to have it explained.',
-          )}
+          {t('Paste a GitHub project or pull request. See how it fits together, no AI needed.')}
         </p>
         <form className={`wst-box ${repo ? 'is-repo' : ''}`} onSubmit={go}>
           <input
@@ -82,15 +84,22 @@ export default function WebStart({
             onChange={(e) => setText(e.target.value)}
             placeholder={t('github.com/…')}
             aria-label={t('A GitHub link, or a question')}
+            aria-invalid={badPull}
+            aria-describedby={badPull ? 'web-pull-help' : undefined}
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="go"
           />
-          <button className="wst-go" disabled={!value}>
-            {repo ? t('Open') : t('Go')}
+          <button className="wst-go" disabled={!value || badPull}>
+            {parsePull(value) ? t('Review') : repo ? t('Open') : t('Go')}
           </button>
         </form>
+        {badPull && (
+          <p className="pull-help" id="web-pull-help" role="status">
+            {PULL_HELP}
+          </p>
+        )}
         <Yours projects={yours} onOpen={onOpenYours || onOpenRepo} />
         <div className="wst-known">
           {known.map(([full, name]) => (
@@ -106,6 +115,18 @@ export default function WebStart({
             </button>
           ))}
         </div>
+        <button
+          className="wst-pull"
+          onClick={() => {
+            choose('example');
+            used('pull-example');
+            onOpenRepo(EXAMPLE_PULL);
+          }}
+        >
+          <Icon name="pull" size={17} />
+          <span>Walk through a real pull request</span>
+          <Icon name="chevron" size={15} />
+        </button>
         <button
           className="wst-again"
           onClick={() => {

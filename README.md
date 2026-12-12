@@ -68,6 +68,12 @@ The whole app as one picture. Click any part for the real word. Watch a request 
 
 **30 well-known projects, already taken apart.** How [React](https://takeitapart.app/how/react/), [Next.js](https://takeitapart.app/how/nextjs/), [Node.js](https://takeitapart.app/how/nodejs/), [Django](https://takeitapart.app/how/django/), [Git](https://takeitapart.app/how/git/), [SQLite](https://takeitapart.app/how/sqlite/), [Redis](https://takeitapart.app/how/redis/), [curl](https://takeitapart.app/how/curl/), [Ollama](https://takeitapart.app/how/ollama/) and [the rest](https://takeitapart.app/how/) work inside: their parts, one action followed through the real files, and the clever idea in each. Every file path is checked against the real repo.
 
+### Walk through a pull request.
+
+Paste [Bento’s Tests tab fix](https://github.com/lhz56/bento/pull/3) into Learn or Explore. Pick a file on the map, switch between **Before** and **After**, then try **Teach me this change**. Can you tell which line keeps the Tests tab from opening when a lesson has no tests?
+
+The walkthrough works without an AI. You can share a step from a public pull request or ask your connected AI for a full lesson. The [optional GitHub extension](extension/README.md) adds **Open in Bento** to projects and **Explain with Bento** to pull requests. Both features are available from source.
+
 ## ▍In the box
 
 <table>

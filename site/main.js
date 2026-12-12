@@ -199,6 +199,14 @@ document.addEventListener(
 const paste = $('[data-paste]');
 const bad = $('[data-paste-bad]');
 const repoOf = (text) => {
+  const input = String(text).trim();
+  const pull =
+    /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?([\w-]+\/(?!\.+(?:\/|#))[\w.-]+)(?:\/pull\/|#)([1-9]\d{0,9})(?:[/?#][^\s]*)?$/i.exec(
+      input,
+    );
+  if (pull && pull[1].length <= 200) return `${pull[1]}/pull/${pull[2]}`;
+  if (/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?[\w-]+\/[\w.-]+\/pull(?:[/?#]|$)/i.test(input))
+    return null;
   const m =
     /^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?(?:[/?#].*)?$/.exec(
       String(text).trim(),
@@ -211,7 +219,8 @@ paste?.addEventListener('submit', (e) => {
   if (bad) bad.hidden = !!full;
   if (!full) return paste.elements.repo.focus();
   count('click', 'home-paste');
-  location.href = `try/?repo=${full}&from=home`;
+  // Keep pasted names (including private ones) out of the request for the page itself.
+  location.href = `try/?from=home#repo=${encodeURIComponent(full)}`;
 });
 paste?.elements.repo.addEventListener('input', () => bad && (bad.hidden = true));
 

@@ -9,6 +9,7 @@ import {
   detectStack,
   emptyNarr,
 } from '../atlas/analyze.js';
+import { parsePull } from '../atlas/githubLinks.js';
 import { addWord } from '../progress.js';
 import { detectSite, buildSitePrompt } from '../atlas/site.js';
 import { load, save, cleanErr } from '../store.js';
@@ -281,7 +282,18 @@ export default function useLibrary({
       return null;
     }
   };
-  const openRepo = (full) => openAtlas({ kind: 'github', full });
+  // Each pull request gets its own entry in history. Keep only the address there. Its patch is read afresh
+  // and never goes into the project's code cache, starts a narration or changes the active working folder.
+  const openRepo = (full) => {
+    const pull = parsePull(full);
+    if (!pull) return openAtlas({ kind: 'github', full });
+    const { key, number } = pull;
+    const src = { ...pull, kind: 'pull' };
+    const name = `${pull.full} #${number}`;
+    setAtlases((m) => ({ ...m, [key]: { key, name, src } }));
+    setAtlasKey(key);
+    setViewRaw('atlas');
+  };
   const openSite = async (url) => {
     let host;
     try {
@@ -359,7 +371,7 @@ export default function useLibrary({
     }
   };
   const [pendingFile, setPendingFile] = useState(null);
-  /** @param {string} full @param {string | null} path @param {{ line?: number, step?: number }} [at] */
+  /** @param {string} full @param {string | null} path @param {{ line?: number, step?: number, part?: number, rev?: string }} [at] */
   const openRepoAt = (full, path, at = {}) => {
     setPendingFile({ key: full, path, ...at });
     openRepo(full);
@@ -382,11 +394,13 @@ export default function useLibrary({
     if (r) openAtlas({ kind: 'local', root: r.root, name: r.name });
   };
   const openProject = (p) =>
-    p.kind === 'site'
-      ? openSite(p.url)
-      : p.kind === 'github'
-        ? openRepo(p.full)
-        : openAtlas({ kind: 'local', root: p.root, name: p.name });
+    p.kind === 'pull'
+      ? openRepo(p.key)
+      : p.kind === 'site'
+        ? openSite(p.url)
+        : p.kind === 'github'
+          ? openRepo(p.full)
+          : openAtlas({ kind: 'local', root: p.root, name: p.name });
   useEffect(() => api.onAtlasProgress?.((full, p) => patchAtlas(full, { progress: p })), [api]);
   useEffect(() => {
     api
@@ -400,6 +414,7 @@ export default function useLibrary({
       .catch(() => {});
   }, [api]);
   const showAtlas = (key) => {
+    if (parsePull(key)) return openRepo(key);
     const sp = projects.find((x) => x.key === key && x.kind === 'site');
     if (sp) return openSite(sp.url);
     setAtlasKey(key);
@@ -462,6 +477,7 @@ export default function useLibrary({
     setSiteKey,
     stopReading,
     patchAtlas,
+    remember,
     asProject,
     narrate,
     openAtlas,

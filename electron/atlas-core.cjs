@@ -2479,6 +2479,12 @@ module.exports = {
   ANALYSIS_VERSION,
   READS_IMPORTS,
   analyzeFiles,
+  // Also classify paths outside a map's sample, including files a pull request deletes.
+  fileKind: (p) => {
+    const lang = LANG[extOf(p)] || null;
+    const [layer, sub] = classify(p, lang);
+    return { lang, layer, sub, asset: ASSET.test(p), lock: LOCK.test(p) };
+  },
   declaredEntries,
   entryCandidates,
   fetchFirst,

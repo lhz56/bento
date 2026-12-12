@@ -34,7 +34,7 @@ export default function useAtlasQuestions({ askLesson, projects, setPair, setVie
   };
   const openCompare = (first) => {
     setPair((prev) => {
-      const apps = projects.filter((x) => x.kind !== 'site');
+      const apps = projects.filter((x) => x.kind === 'github' || x.kind === 'local');
       const left = first || prev[0] || apps[0]?.key || null;
       const right =
         prev[1] && prev[1] !== left

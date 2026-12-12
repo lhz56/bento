@@ -11,12 +11,14 @@ const AI = {
   explain: 'Let an AI explain it.',
   atlas: 'Let an AI explain it.',
   file: 'Let an AI explain it.',
+  pull: 'Learn from this change.',
   connect: 'Bring an AI.',
 };
 // what an AI adds, said for where the sheet was opened (one line)
 const ADDS = {
   lesson: 'It writes a lesson for your exact question, with code that runs right here.',
   quick: 'It reads this project’s code and answers in plain words, pointing at the lines.',
+  pull: 'It can turn the selected change into a lesson. Once connected, choose the change to send.',
   file: 'It explains each line in plain words and answers your follow-ups.',
   explain: 'It draws the real map of this project and walks you through each part.',
   atlas: 'It draws the real map of this project and walks you through each part.',

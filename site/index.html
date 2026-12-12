@@ -198,7 +198,7 @@
         </div>
         <p class="eyebrow">Free and open source · Mac, Windows and Linux</p>
         <h1>Take software apart.</h1>
-        <p class="sub">Paste any GitHub project. See how it’s built, right in your browser.</p>
+        <p class="sub">Paste a GitHub project or pull request to see how it works.</p>
         <form class="paste" action="try/" method="get" data-paste>
           <input
             name="repo"
@@ -209,13 +209,15 @@
             spellcheck="false"
             enterkeyhint="go"
             placeholder="github.com/owner/name"
-            aria-label="A GitHub project: a link, or owner/name"
+            aria-label="A GitHub project or pull request link, or owner/name"
             required
           />
           <input type="hidden" name="from" value="home" />
           <button class="btn" type="submit">Take it apart</button>
         </form>
-        <p class="paste-bad" data-paste-bad hidden>That isn’t a GitHub project. Try owner/name.</p>
+        <p class="paste-bad" data-paste-bad hidden>
+          Try owner/name or a GitHub pull request link with its number.
+        </p>
         <div class="examples" aria-label="Or open one of these">
           <a href="try/?repo=shadcn-ui/taxonomy&amp;from=home" data-ex
             ><svg viewBox="0 0 24 24" aria-hidden="true">

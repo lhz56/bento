@@ -57,8 +57,8 @@ export default [
     },
   },
   {
-    // The marketing site.
-    files: ['site/**/*.js'],
+    // The marketing site and GitHub content script.
+    files: ['site/**/*.js', 'extension/**/*.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

@@ -12,6 +12,7 @@
 // WebKit comes from Playwright (npx playwright-core install webkit); WK=/path/to/pw_run.sh picks another build.
 import { _electron as electron, webkit, devices } from 'playwright-core';
 import fs from 'node:fs';
+import { fakePrivatePull } from '../test/fixtures/private-pull.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -170,7 +171,7 @@ const skipTips = async () => {
   if (await s.count())
     await s
       .first()
-      .click({ timeout: 3000 })
+      .tap({ timeout: 3000 })
       .catch(() => {});
 };
 const nav = IPAD
@@ -178,16 +179,16 @@ const nav = IPAD
       // held upright, an iPad tucks the sidebar away while a lesson or project is open: open it first, as a person would
       tab: async (name) => {
         if (await p.locator('.app.side-closed').count()) {
-          await p.click('button[aria-label^="Show the sidebar"]');
+          await p.tap('button[aria-label^="Show the sidebar"]');
           await p.waitForSelector('.side nav', { state: 'visible', timeout: 5000 });
         }
-        await p.click(`.side nav button:has-text("${name}")`);
+        await p.tap(`.side nav button:has-text("${name}")`);
       },
-      sub: async (name) => p.click(`.gtabs button:has-text("${name}")`),
+      sub: async (name) => p.tap(`.gtabs button:has-text("${name}")`),
     }
   : {
-      tab: async (name) => p.click(`.ptabs button:has-text("${name}")`),
-      sub: async (name) => p.click(`.pseg button:has-text("${name}")`),
+      tab: async (name) => p.tap(`.ptabs button:has-text("${name}")`),
+      sub: async (name) => p.tap(`.pseg button:has-text("${name}")`),
     };
 
 let st;
@@ -207,7 +208,7 @@ await step('an unpaired device sees how to pair, and a wrong code is refused', a
   await p.goto(st.pairUrl.replace(/#.*/, ''));
   await p.waitForSelector('.pair', { timeout: 20000 });
   await p.fill('.pair-code', 'ZZZZZZZZ');
-  await p.click('.pair-go');
+  await p.tap('.pair-go');
   await p.waitForSelector('.pair-err', { timeout: 10000 });
   return await p.locator('.pair-err').innerText();
 });
@@ -244,17 +245,17 @@ await step('a built-in lesson: its story, then its Python, run on this device', 
     await p.waitForTimeout(150);
     homeAt = await mainScroll();
   }
-  await p.click(IPAD ? '.side-search[aria-label^="Search"]' : '.pbar-btn[aria-label^="Search"]');
+  await p.tap(IPAD ? '.side-search[aria-label^="Search"]' : '.pbar-btn[aria-label^="Search"]');
   await p.keyboard.type('Binary search trees');
   await p.waitForTimeout(300);
-  await p.locator('.pl-i:has(.pl-l:text-is("Binary search trees"))').first().click();
+  await p.locator('.pl-i:has(.pl-l:text-is("Binary search trees"))').first().tap();
   await p.waitForSelector('.story-head h1', { timeout: 20000 });
   await skipTips();
   if (!IPAD) {
-    await p.click('.pseg button:has-text("Code")');
+    await p.tap('.pseg button:has-text("Code")');
     await p.waitForTimeout(400);
   }
-  await p.locator('.desk button:has-text("Run")').first().click();
+  await p.locator('.desk button:has-text("Run")').first().tap();
   await p.waitForSelector('.stage-body svg, .stage-body .tree, .stage-body .viz', {
     timeout: 120000,
   });
@@ -263,7 +264,7 @@ if (!IPAD)
   await step(
     'Back returns to where you were, at the same spot; a tab keeps its spot too',
     async () => {
-      await p.click('.pbar-back');
+      await p.tap('.pbar-back');
       await p.waitForSelector('.home', { timeout: 10000 });
       await p.waitForTimeout(300);
       const back = await mainScroll();
@@ -285,7 +286,7 @@ let title = '';
 await step('asking writes a new lesson with the Mac’s AI, and the Mac shows it too', async () => {
   if (IPAD) await nav.tab('Learn');
   await p.waitForSelector('.cx textarea', { timeout: 20000 });
-  await p.click('.cx textarea');
+  await p.tap('.cx textarea');
   await p.keyboard.type('How does a hash map find things so fast?');
   await p.keyboard.press('Enter');
   await p.waitForSelector('.story-head h1', { timeout: 60000 });
@@ -306,10 +307,10 @@ await step('asking writes a new lesson with the Mac’s AI, and the Mac shows it
   return title;
 });
 await step('a project, taken apart, and a file opened from its code city', async () => {
-  if (!IPAD) await p.click('.pbar-back').catch(() => {});
+  if (!IPAD) await p.tap('.pbar-back').catch(() => {});
   await nav.tab('Explore');
   await nav.sub('Code');
-  await p.click('.feat-i:has-text("taxonomy")');
+  await p.tap('.feat-i:has-text("taxonomy")');
   await p.waitForSelector('.ab-nav', { timeout: 30000 });
   await skipTips();
   // (an iPhone shows the city as a picture in the page; tapping the picture opens the city full screen)
@@ -317,7 +318,7 @@ await step('a project, taken apart, and a file opened from its code city', async
   if (full) {
     await p.evaluate(() => document.querySelector('.cc-card').scrollIntoView({ block: 'center' }));
     await p.waitForTimeout(400);
-    await p.click('.cc-hit');
+    await p.tap('.cc-hit');
     await p.waitForSelector('.cv-full', { timeout: 5000 });
   } else
     await p.evaluate(() => document.querySelector('.city')?.scrollIntoView({ block: 'center' }));
@@ -329,15 +330,15 @@ await step('a project, taken apart, and a file opened from its code city', async
   const b = p.locator(`${city} .bld`).nth(3);
   await b.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
   await p.waitForTimeout(300);
-  await b.click({ force: true });
+  await b.tap({ force: true });
   await p.waitForSelector('.cap-f', { timeout: 5000 });
   for (let i = 0; i < 20 && !(await p.locator('.drawer').count()); i++) {
-    await b.click({ force: true });
+    await b.tap({ force: true });
     await p.waitForTimeout(1500);
   }
   await p.waitForSelector('.drawer', { timeout: 10000 });
   // (on an iPhone a file opens on what it's about; its code is the other tab)
-  if (await p.locator('.dr-tabs').count()) await p.click('.dr-tabs button:has-text("Code")');
+  if (await p.locator('.dr-tabs').count()) await p.tap('.dr-tabs button:has-text("Code")');
   await p.waitForFunction(
     () =>
       /\w/.test(
@@ -358,11 +359,11 @@ if (!IPAD)
       must(!(await p.locator('.drawer').count()), 'the sheet stayed');
       // the city it was opened from is still there, full screen; Done puts it away
       if (await p.locator('.cv-done').count()) {
-        await p.click('.cv-done');
+        await p.tap('.cv-done');
         await p.waitForTimeout(500);
         must(!(await p.locator('.cv-full').count()), 'the city stayed');
       }
-      await p.click('.ab-nav button:text-is("Code")');
+      await p.tap('.ab-nav button:text-is("Code")');
       await p.waitForTimeout(1400);
       const off = await p.evaluate(() =>
         Math.round(
@@ -413,6 +414,36 @@ await step('a fresh QR code pairs it, even while it holds an old key', async () 
     'the Mac doesn’t see it',
   );
 });
+
+await step(
+  'a private pull request opens through the paired Mac, with no public share link',
+  async () => {
+    // This is the final check, with the network replaced only in this run's throwaway Mac. Exercise the real
+    // phone bridge, including the second read for imports, with no GitHub account or connection required.
+    await app.evaluate(fakePrivatePull);
+    await nav.tab('Learn');
+    const input = p.locator('.cx textarea').first();
+    await input.fill('https://github.com/bento-test/shop/pull/4/files');
+    await input.press('Enter');
+    await p.locator('.pull-impact small').waitFor({ timeout: 10000 });
+    must(
+      /1 file at this revision/.test(await p.locator('.pull-impact').innerText()),
+      'no private code',
+    );
+    must(!(await p.locator('.pull-share').count()), 'sharing offered for private code');
+    await p.locator('.pull-modes button:text-is("Before")').tap();
+    must(/cost = 20/.test(await p.locator('.pull-code').innerText()), 'wrong old price');
+    await p.locator('.pull-modes button:text-is("After")').tap();
+    must(/cost = 30/.test(await p.locator('.pull-code').innerText()), 'wrong new price');
+    await p.locator('.pull-learn-toggle').tap();
+    await p.locator('.pull-lesson h3:text-is("Changing a value")').waitFor({ timeout: 5000 });
+    await p.locator('.pull-quiz button:text-is("20")').tap();
+    await p.locator('.pull-quiz [role=status]:has-text("Try again")').waitFor({ timeout: 3000 });
+    await p.locator('.pull-quiz button:text-is("30")').tap();
+    await p.locator('.pull-quiz [role=status]:has-text("That’s right")').waitFor({ timeout: 3000 });
+    must(!errors.length, errors.slice(0, 3).join(' | '));
+  },
+);
 
 await browser.close();
 await app.close().catch(() => {});

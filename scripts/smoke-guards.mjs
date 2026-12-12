@@ -6,6 +6,7 @@
 //   node scripts/smoke-guards.mjs --packaged               the app electron-builder made (BENTO_RELEASE_DIR to point elsewhere)
 import { _electron as electron } from 'playwright-core';
 import fs from 'node:fs';
+import { fakePrivatePull } from '../test/fixtures/private-pull.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -144,6 +145,21 @@ await step('the whole disk and the home folder can’t be opened as a project', 
 await step('repo names are owner/name, never ../..', async () => {
   must(REFUSED.test((await call(() => window.bento.ghTree('../..'))).e || ''), '../.. accepted');
 });
+await step(
+  'a pull request can only read a GitHub project at a numeric PR or a pinned commit',
+  async () => {
+    const results = await Promise.all([
+      call(() => window.bento.ghPull('../..', 1)),
+      call(() => window.bento.ghPull('me/shop', '1/files')),
+      call(() => window.bento.ghPullImpact('me/shop', 'HEAD', ['price.js'], true)),
+      call(() => window.bento.ghPullImpact('me/shop', 'a'.repeat(40), ['../x'], true)),
+    ]);
+    must(
+      results.every((r) => /pull request/.test(r.e || '')),
+      'invalid request accepted',
+    );
+  },
+);
 await step('requests of the wrong shape are refused in plain words', async () => {
   const r = await Promise.all([
     call(() => window.bento.readFile(42, {})),
@@ -280,6 +296,47 @@ await step('after an update, “What’s new” shows once', async () => {
   await p.waitForTimeout(600);
   must((await p.locator('.upd-pill.fresh').count()) === 0, 'shown again');
 });
+await step(
+  'the GitHub extension’s desktop link opens a PR with no clone, provider or public share',
+  async () => {
+    // Deliver the protocol event inside our test instance only. Never open a system link into the user's own app.
+    await app.evaluate(fakePrivatePull, true);
+    await app.evaluate(({ BrowserWindow }) => {
+      const url =
+        'bento://open?u=' + encodeURIComponent('https://github.com/bento-test/shop/pull/4');
+      BrowserWindow.getAllWindows()[0].webContents.send('deeplink', url);
+    });
+    const view = p;
+    await view.locator('.pull-wait [role=alert]').waitFor({ timeout: 10000 });
+    must(
+      await view.locator('.pull-wait .link:has-text("Connect GitHub")').isVisible(),
+      'no way to sign in after a private PR was refused',
+    );
+    await view.locator('.pull-wait .btn:has-text("Try again")').click();
+    await view.locator('.pull-impact small').waitFor({ timeout: 10000 });
+    must(
+      /New delivery cost/.test(await view.locator('.pull-heading').innerText()),
+      'wrong pull request',
+    );
+    must(!(await view.locator('.pull-share').count()), 'offered to share private code');
+    await view.locator('.pull-question').focus();
+    await view.keyboard.press('Enter');
+    await view.locator('.pull-row.is-line:focus').waitFor({ timeout: 5000 });
+    must(
+      /cost = 30/.test(await view.locator('.pull-row.is-line:focus').innerText()),
+      'wrong review line',
+    );
+    const history = await view.evaluate(() =>
+      JSON.parse(localStorage.getItem('bento.projects') || '[]'),
+    );
+    must(
+      history[0]?.key === 'bento-test/shop/pull/4' && !JSON.stringify(history).includes('cost.js'),
+      'the diff went into history',
+    );
+    must(!fs.existsSync(path.join(profile, 'repos', 'bento-test', 'shop')), 'cloned a project');
+  },
+);
+
 await step('a crashed page comes back by itself, and the crash is logged', async () => {
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].webContents.forcefullyCrashRenderer(),

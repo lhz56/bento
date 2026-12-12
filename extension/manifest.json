@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Open in Bento",
+  "version": "0.1.0",
+  "description": "Open a GitHub project or walk through a pull request in Bento, in your browser or on your desktop.",
+  "icons": { "96": "icon.png" },
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*"],
+      "js": ["github.js"],
+      "css": ["github.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

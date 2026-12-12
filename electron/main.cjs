@@ -95,6 +95,17 @@ const sizeOf = (v) => {
 };
 // A separate profile (fresh lessons, projects and settings), handy for demos, screenshots and tests.
 if (process.env.BENTO_USERDATA) app.setPath('userData', process.env.BENTO_USERDATA);
+// An unsigned Mac test bundle can wait for approval to use the installed app’s Keychain entry,
+// blocking even anonymous GitHub reads and shutdown. Give hidden tests their own mock store.
+if (
+  process.platform === 'darwin' &&
+  app.isPackaged &&
+  TEST_BUILD &&
+  process.env.BENTO_HIDDEN === '1' &&
+  process.env.BENTO_USERDATA &&
+  !process.env.BENTO_SHOW
+)
+  app.commandLine.appendSwitch('use-mock-keychain');
 // `Bento --mcp`: started by your AI agent (Claude Code, Codex…) as its tool server. No window, no Dock icon, none of
 // the app below: it passes the agent's tool calls to the Bento you have open (agent.cjs). Its own scratch data goes in
 // a folder of its own, so it never touches the open Bento's.

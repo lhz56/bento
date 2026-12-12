@@ -53,6 +53,14 @@ The same instrumentation counts steps for the **Growth** chart (Big-O) and stops
 
 Websites (`site:inspect`) work the same way, using headers, scripts and markup as the clues (`src/atlas/site.js`).
 
+### Pull requests
+
+`src/atlas/githubLinks.js` gives each PR a separate `owner/repo/pull/number` key. History keeps the address and reopens it with fresh data. The [extension](../extension/README.md) and homepage pass the address in a URL fragment to keep pasted names out of requests to the web host. The desktop link uses `bento://open?u=…`.
+
+`electron/pull.cjs` reads GitHub’s PR and paginated files endpoints through `electron/ipc/atlas.cjs` on desktop and paired devices or `src/web/pull.js` in a browser. It rechecks the head, base and file count for unmerged PRs. It lists up to 3,000 files and marks incomplete patches. There is no checkout or execution of the branch. A separate read at the head commit traces imports using `atlas-core.cjs`. The sample is bounded to 3 MB and 100 files for confirmed public heads, or 32 files via the GitHub API when visibility is private or unknown. Missing links are inconclusive.
+
+`src/atlas/pullWalk.js` parses the diff into steps, each with its own original line numbers and review question when a text patch exists. `src/screens/PullScreen.jsx` renders the comparisons and map. Public step links name the file, original hunk and head revision. The reader warns when the revision has changed. The short lesson runs locally. Only an explicit request for a full lesson sends the chosen excerpt, path and teaching focus to the selected AI.
+
 ## Shipped content
 
 The idea lessons (`src/ideas-prebuilt.json`), the path lessons (`src/path-prebuilt.json`) and three featured Atlases (`src/atlas-featured.json`), plus 12 daily bugs (`src/bugs-prebuilt.json`) are generated with the real app by `scripts/pregen-ideas.mjs`, `scripts/pregen-path.mjs` and `scripts/featured-atlas.mjs`, and checked to run without errors. The featured Atlases' facts (not their narrations) are read again with no AI by `scripts/featured-facts.mjs` whenever the engine changes (`test/atlas.test.mjs` fails until they are). They let new users learn before connecting an AI. The pre-written lessons are used only when the explanation language is English; otherwise Bento writes them fresh.

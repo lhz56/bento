@@ -4,7 +4,7 @@
 // (?idea=bloom).
 import { useEffect, useRef, useState } from 'react';
 import { needsMac, used, usedOnce, WEB } from '../web.js';
-import { parseRepo } from '../ui/Explore.jsx';
+import { fragmentRepo, parsePull, parseRepo } from '../atlas/githubLinks.js';
 
 export default function useWebStart({
   askLesson,
@@ -18,14 +18,15 @@ export default function useWebStart({
 }) {
   const ran = useRef(false);
   // the project you were in, at the file you had open
-  const reopen = ({ repo, file }) =>
-    file && openRepoAt ? openRepoAt(repo, file, {}) : openRepo(repo);
+  const reopen = ({ repo, file, part, rev }) =>
+    file && openRepoAt ? openRepoAt(repo, file, { part, rev }) : openRepo(repo);
   const [notice, setNotice] = useState(null);
   useEffect(() => {
     if (!WEB || ran.current) return;
     ran.current = true;
     const asked = new URLSearchParams(location.search);
-    const shared = parseRepo(asked.get('repo') || '');
+    const fromHash = fragmentRepo(location.hash);
+    const shared = fromHash || parseRepo(asked.get('repo') || '');
     // something a link names: it opens there (and the tour stays out of the way: Showcase.firstVisit)
     const openers = {
       daily: openDaily,
@@ -55,12 +56,18 @@ export default function useWebStart({
       if (!back) {
         if (shared) {
           history.replaceState(history.state, '', location.pathname);
-          used('shared');
+          if (fromHash && asked.get('from') === 'github') used('github-extension');
+          else if (asked.get('from') !== 'home') used('shared');
           // (a link to a step of its 5-step walk, or to a file at a line: counted once, never which)
           const step = Math.max(0, Math.round(+asked.get('step') || 0));
           const file = asked.get('file') || '';
           const line = Math.max(0, Math.round(+asked.get('line') || 0));
-          if (step && openRepoAt) {
+          if (parsePull(shared)) {
+            if (!fromHash && file) usedOnce('pull-arrive');
+            if (file && file.length <= 2048 && openRepoAt) {
+              openRepoAt(shared, file, { part: Number(asked.get('part')), rev: asked.get('rev') });
+            } else openRepo(shared);
+          } else if (step && openRepoAt) {
             usedOnce('arrive-step');
             openRepoAt(shared, null, { step });
           } else if (file && openRepoAt && /^[\w@.\-+/ ]+$/.test(file) && !file.includes('..')) {

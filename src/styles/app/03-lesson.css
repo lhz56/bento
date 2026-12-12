@@ -390,7 +390,7 @@
   margin-top: 8px;
 }
 /* a private GitHub project on the web: a token opens it (ui/atlas/GitHubToken.jsx) */
-.story-err .ght {
+:is(.story-err, .pull-wait) .ght {
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid color-mix(in srgb, var(--rose-ink) 18%, transparent);
@@ -405,7 +405,7 @@
 .ght a {
   color: var(--accent-ink);
 }
-.story-err .ght-row {
+:is(.story-err, .pull-wait) .ght-row {
   margin-top: 6px;
   display: flex;
   gap: 8px;
