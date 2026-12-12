@@ -435,7 +435,7 @@ export default function Atlas({
       onExplain={onExplainFile}
       onAsk={ask}
       canWalk={onNeedAI ? () => !aiReady() : null}
-      onNeedAI={onNeedAI}
+      onNeedAI={onNeedAI ? () => onNeedAI(drawer) : null}
     />
   );
 

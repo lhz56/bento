@@ -10,7 +10,17 @@ const AI = {
   quick: 'Bring an AI to ask that.',
   explain: 'Let an AI explain it.',
   atlas: 'Let an AI explain it.',
+  file: 'Let an AI explain it.',
   connect: 'Bring an AI.',
+};
+// what an AI adds, said for where the sheet was opened (one line)
+const ADDS = {
+  lesson: 'It writes a lesson for your exact question, with code that runs right here.',
+  quick: 'It reads this project’s code and answers in plain words, pointing at the lines.',
+  file: 'It explains each line in plain words and answers your follow-ups.',
+  explain: 'It draws the real map of this project and walks you through each part.',
+  atlas: 'It draws the real map of this project and walks you through each part.',
+  connect: 'It answers any question with a lesson, and explains any project you open.',
 };
 // (an iPad says it's a Mac; a Mac has no touch screen)
 const ON_MAC = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
@@ -51,6 +61,8 @@ export default function WebBar() {
       const others =
         !aiReady() && d.what === 'lesson' && !near.length && !d.then?.open ? lessonsToTry() : [];
       if (others.length) used('try-shown');
+      // (the first step toward connecting one: the sheet offering it; never what it was opened for)
+      if (!aiReady() && !(d.what in MAC)) used('connect-sheet');
       setAsk({ ...d, near, others });
     };
     addEventListener('bento:needs-mac', show);
@@ -215,6 +227,9 @@ export default function WebBar() {
                     : AI[what] || AI.connect
                   : MAC[what]}
             </h2>
+            {wantsAI && !on && !near.length && (
+              <p className="wst-adds">{ADDS[what] || ADDS.connect}</p>
+            )}
             {near.length > 0 && (
               <>
                 <p className="wst-q">“{asked.length > 90 ? `${asked.slice(0, 90)}…` : asked}”</p>
@@ -247,18 +262,18 @@ export default function WebBar() {
                 disabled={!!going}
               >
                 <b>Use a free one here</b>
-                <span>Free on OpenRouter, up to 50 requests a day. It takes about a minute.</span>
+                <span>Free on OpenRouter: 50 a day, ready in a minute.</span>
                 {/* what happens next, before you're sent away: most people who left did it on OpenRouter's page */}
                 <span className="wst-steps">
                   <span>
                     <i>1</i>
                     Sign in
-                    <em>Google or GitHub works</em>
+                    <em>Google or GitHub</em>
                   </span>
                   <span>
                     <i>2</i>
-                    Press Authorize
-                    <em>lets this browser ask</em>
+                    Authorize
+                    <em>one press</em>
                   </span>
                   <span>
                     <i>3</i>
@@ -266,9 +281,11 @@ export default function WebBar() {
                     <em>
                       {ask.then?.q
                         ? 'your answer opens'
-                        : ask.then?.repo
-                          ? 'your project opens'
-                          : 'ready to ask'}
+                        : ask.then?.file
+                          ? 'your file opens'
+                          : ask.then?.repo
+                            ? 'your project opens'
+                            : 'ready to ask'}
                     </em>
                   </span>
                 </span>
@@ -318,8 +335,7 @@ export default function WebBar() {
             )}
             {wantsAI && !on && (
               <p className="wst-fine">
-                Your questions go straight from this browser to OpenRouter. Free models may keep
-                what you send, so don’t paste secrets. Bento has no server and never sees them.
+                Sent straight to OpenRouter, never to Bento. Free models may keep it: no secrets.
               </p>
             )}
             <button className="wst-close" type="button" onClick={close}>

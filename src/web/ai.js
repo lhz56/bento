@@ -6,6 +6,15 @@ import { PROMPT_LANGUAGE } from './language.js';
 
 const KEY = 'bento.web.ai';
 const PENDING = 'bento.web.signin'; // sessionStorage: the sign-in under way, and what to do once it's done
+// (a copy in localStorage, for a sign-in that ends in another tab: an email's link to finish signing up opens one)
+const STRAY = 'bento.web.signin.any';
+const STRAY_FOR = 30 * 60_000;
+const forget = () => {
+  try {
+    sessionStorage.removeItem(PENDING);
+    localStorage.removeItem(STRAY);
+  } catch {}
+};
 const BASE = 'https://openrouter.ai';
 
 // tried in order, so one busy model doesn't stop a lesson; the last picks any free model that's up
@@ -43,7 +52,11 @@ export async function connect(then) {
   const challenge = b64url(
     await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)),
   );
-  sessionStorage.setItem(PENDING, JSON.stringify({ verifier, state, then: then || null }));
+  const pending = { verifier, state, then: then || null };
+  sessionStorage.setItem(PENDING, JSON.stringify(pending));
+  try {
+    localStorage.setItem(STRAY, JSON.stringify({ ...pending, at: Date.now() }));
+  } catch {}
   const url = new URL('/auth', BASE);
   url.search = String(
     new URLSearchParams({
@@ -69,7 +82,7 @@ export function cameBack() {
   try {
     const pending = JSON.parse(sessionStorage.getItem(PENDING) || 'null');
     if (!pending || new URLSearchParams(location.search).get('code')) return null;
-    sessionStorage.removeItem(PENDING);
+    forget();
     return { then: pending.then };
   } catch {
     return null;
@@ -77,22 +90,30 @@ export function cameBack() {
 }
 
 /**
- * Back from signing in? Finishes it, and takes the one-time code out of the address bar.
- * @returns {Promise<null | { ok: boolean, then: any, error?: string }>}
+ * Back from signing in? Finishes it, and takes the one-time code out of the address bar. A sign-in that ends in
+ * another tab of this browser (started less than half an hour ago) finishes there too. `why` is one word for the
+ * counter when it didn't work: state, lost, key or net.
+ * @returns {Promise<null | { ok: boolean, then: any, error?: string, why?: string }>}
  */
 export async function finishSignIn() {
+  const params = new URLSearchParams(location.search);
+  const code = params.get('code');
+  if (!code) return null;
   let pending = null;
   try {
     pending = JSON.parse(sessionStorage.getItem(PENDING) || 'null');
+    const stray = JSON.parse(localStorage.getItem(STRAY) || 'null');
+    if (!pending && stray && Date.now() - stray.at < STRAY_FOR) pending = stray;
   } catch {}
-  const params = new URLSearchParams(location.search);
-  const code = params.get('code');
-  if (!pending || !code) return null;
-  sessionStorage.removeItem(PENDING);
   history.replaceState(history.state, '', location.pathname);
-  const failed = (error) => ({ ok: false, then: pending.then, error });
-  // not the answer to the sign-in this tab started
-  if (params.get('state') !== pending.state) return failed('That sign-in didn’t match. Try again.');
+  // (a code with no sign-in started in this browser: nothing to finish, but not left in the address bar either)
+  if (!pending)
+    return { ok: false, then: null, why: 'lost', error: 'That sign-in had expired. Try again.' };
+  forget();
+  const failed = (error, why) => ({ ok: false, then: pending.then, error, why });
+  // not the answer to the sign-in this browser started
+  if (params.get('state') !== pending.state)
+    return failed('That sign-in didn’t match. Try again.', 'state');
   try {
     const res = await fetch(`${BASE}/api/v1/auth/keys`, {
       method: 'POST',
@@ -104,11 +125,12 @@ export async function finishSignIn() {
       }),
     });
     const key = res.ok ? (await res.json())?.key : null;
-    if (typeof key !== 'string' || !key) return failed('The sign-in didn’t finish. Try again.');
+    if (typeof key !== 'string' || !key)
+      return failed('The sign-in didn’t finish. Try again.', 'key');
     localStorage.setItem(KEY, key);
     return { ok: true, then: pending.then };
   } catch {
-    return failed('Couldn’t reach OpenRouter to finish signing in. Try again.');
+    return failed('Couldn’t reach OpenRouter to finish signing in. Try again.', 'net');
   }
 }
 

@@ -137,7 +137,15 @@ export default function AtlasScreen({
               : `No answer this time. Try a full lesson (${keys('⌘↵')}).`,
         });
       }}
-      onNeedAI={WEB ? () => needsMac('quick', { repo: atlas.src?.full || atlas.name }) : null}
+      onNeedAI={
+        WEB
+          ? (file) =>
+              // (from an open file: the sheet says what an AI adds there, and you come back to that file)
+              typeof file === 'string'
+                ? needsMac('file', { repo: atlas.src?.full || atlas.name, file })
+                : needsMac('quick', { repo: atlas.src?.full || atlas.name })
+          : null
+      }
       onExplainFile={(p, text) =>
         askLesson(`Explain ${p}`, {
           mode: 'code',

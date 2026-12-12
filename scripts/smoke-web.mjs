@@ -796,6 +796,9 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       // nothing Bento has is about that: under "bring an AI" there are still lessons to open
       if ((await page.locator('.web-sheet .wst-opt.ready').count()) < 2)
         throw new Error('nothing to open on the sheet');
+      // one line says what an AI adds, for where the sheet was opened (here: a question)
+      const adds = await page.locator('.web-sheet .wst-adds').innerText();
+      if (!/lesson for your exact question/.test(adds)) throw new Error(`it says: ${adds}`);
       // it says what will happen before sending you to OpenRouter, ending with what you asked for
       const steps = await page.locator('.wst-opt.main .wst-steps').innerText();
       if (!/Sign in/.test(steps) || !/Authorize/.test(steps) || !/your answer opens/.test(steps))
@@ -809,6 +812,10 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       const chat = asked.find((x) => x.path === '/api/v1/chat/completions');
       if (chat.key !== 'Bearer test-key') throw new Error('the key wasn’t used');
       if (!chat.body.models.every((m) => /:free$|\/free$/.test(m))) throw new Error('not free');
+      // each step on the way is counted, never who: the sheet, leaving for OpenRouter, connected
+      for (const c of ['connect-sheet', 'connect', 'connected'])
+        if (!counted.some((b) => new RegExp(`try:${c}\\b(?!-)`).test(b)))
+          throw new Error(`${c} wasn’t counted`);
     },
   );
 
@@ -818,7 +825,50 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     await page.waitForTimeout(1200);
     if (await page.evaluate(() => localStorage.getItem('bento.web.ai')))
       throw new Error('signed in');
+    // (counted as one word, and the code isn't left in the address bar)
+    if (!counted.some((b) => b.includes('try:connect-fail-lost')))
+      throw new Error('connect-fail-lost wasn’t counted');
+    if (/code=/.test(page.url())) throw new Error('the code was left in the address bar');
   });
+
+  await step(
+    'a sign-in that ends in another tab of this browser finishes there, back at the file it was asked from',
+    async () => {
+      // (an email's link to finish signing up opens a new tab: this one's sign-in isn't in its sessionStorage)
+      const stray = (state) =>
+        page.evaluate(
+          (st) =>
+            localStorage.setItem(
+              'bento.web.signin.any',
+              JSON.stringify({
+                verifier: 'v',
+                state: st,
+                // (a project no other step opens: signed in, its map gets an AI's reading)
+                then: { repo: 'me/elsewhere', file: 'src/add.js' },
+                at: Date.now(),
+              }),
+            ),
+          state,
+        );
+      await stray('s');
+      await page.goto(`${base}/try/?code=c0de&state=other`);
+      await page.waitForTimeout(1200);
+      if (await page.evaluate(() => localStorage.getItem('bento.web.ai')))
+        throw new Error('a sign-in that doesn’t match was finished');
+      if (!counted.some((b) => b.includes('try:connect-fail-state')))
+        throw new Error('connect-fail-state wasn’t counted');
+      await stray('s');
+      await page.goto(`${base}/try/?code=c0de&state=s`);
+      await page
+        .locator('.drawer .dr-path', { hasText: 'src/add.js' })
+        .waitFor({ state: 'attached', timeout: 15000 });
+      if ((await page.evaluate(() => localStorage.getItem('bento.web.ai'))) !== 'test-key')
+        throw new Error('not signed in');
+      if (await page.evaluate(() => localStorage.getItem('bento.web.signin.any')))
+        throw new Error('the finished sign-in was kept');
+      await page.evaluate(() => localStorage.removeItem('bento.web.ai'));
+    },
+  );
 
   await step(
     'going to sign in and coming back without doing it puts you back in your project',
@@ -834,6 +884,21 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       await page.locator('.plain-card').waitFor({ timeout: 15000 });
       if (await page.evaluate(() => sessionStorage.getItem('bento.web.signin')))
         throw new Error('the unfinished sign-in was kept');
+      // from a question: back on the sheet with it, so it isn't lost
+      await page.evaluate(() =>
+        sessionStorage.setItem(
+          'bento.web.signin',
+          JSON.stringify({ verifier: 'v', state: 's', then: { q: 'zyxwv qponm lkjih' } }),
+        ),
+      );
+      await page.goto(`${base}/try/`);
+      await page.locator('.web-sheet .wst-opt.main').waitFor({ timeout: 15000 });
+      if (!/your answer opens/.test(await page.locator('.web-sheet .wst-steps').innerText()))
+        throw new Error('the sheet forgot the question');
+      if (!counted.some((b) => b.includes('try:connect-back')))
+        throw new Error('connect-back wasn’t counted');
+      await press('.wst-close');
+      await page.locator('.web-sheet').waitFor({ state: 'detached' });
     },
   );
 

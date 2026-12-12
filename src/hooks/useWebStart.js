@@ -3,7 +3,7 @@
 // (?design=payments), or what a page on takeitapart.app explains: a puzzle (?puzzle=twosum) or a clever idea
 // (?idea=bloom).
 import { useEffect, useRef, useState } from 'react';
-import { used, usedOnce, WEB } from '../web.js';
+import { needsMac, used, usedOnce, WEB } from '../web.js';
 import { parseRepo } from '../ui/Explore.jsx';
 
 export default function useWebStart({
@@ -17,6 +17,9 @@ export default function useWebStart({
   refreshProviders,
 }) {
   const ran = useRef(false);
+  // the project you were in, at the file you had open
+  const reopen = ({ repo, file }) =>
+    file && openRepoAt ? openRepoAt(repo, file, {}) : openRepo(repo);
   const [notice, setNotice] = useState(null);
   useEffect(() => {
     if (!WEB || ran.current) return;
@@ -42,7 +45,10 @@ export default function useWebStart({
       const left = cameBack();
       if (left) {
         used('connect-back');
-        if (left.then?.repo) openRepo(left.then.repo);
+        const then = left.then || {};
+        if (then.repo) reopen(then);
+        // (a question: the sheet it was on, with it, so it isn't lost)
+        else if (then.q) needsMac('lesson', then);
         return;
       }
       const back = await finishSignIn();
@@ -64,13 +70,14 @@ export default function useWebStart({
         }
         return;
       }
-      used(back.ok ? 'connected' : 'connect-failed');
+      // (counted: connected, or which of a few ways it failed; never who)
+      used(back.ok ? 'connected' : `connect-fail-${back.why || 'other'}`);
       if (back.ok) {
         document.body.classList.add('web-ai');
         refreshProviders();
         if (!back.then) setNotice('Connected. Ask anything.');
       } else setNotice(back.error);
-      if (back.then?.repo) openRepo(back.then.repo);
+      if (back.then?.repo) reopen(back.then);
       else if (back.ok && back.then?.q) askLesson(back.then.q, back.then.o || {});
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the page opens

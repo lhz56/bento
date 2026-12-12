@@ -564,6 +564,14 @@ body.showing .desk-stage .cgrid i:last-child::after {
   color: var(--bg);
 }
 /* lessons that are ready now, about what was asked: a play button, the title, what kind it is */
+/* what an AI adds, for where the sheet was opened (ui/WebBar.jsx) */
+.wst-adds {
+  margin: -6px 8px 4px;
+  font: 15px/1.4 var(--sans);
+  color: var(--ink-2);
+  text-align: center;
+  text-wrap: balance;
+}
 .wst-q {
   margin: -4px 8px 4px;
   font: italic 15px/1.4 var(--serif);

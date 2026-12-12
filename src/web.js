@@ -98,8 +98,8 @@ export const countOnce = (ev, key, detail) => {
 };
 
 // ask the page to show the "connect an AI" or "get the Mac app" sheet (ui/WebBar.jsx listens). then: what to pick up
-// again once an AI is connected: { repo } or { q, o }
-/** @param {string} [what] @param {{ repo?: string, q?: string, o?: any, open?: boolean } | null} [then] */
+// again once an AI is connected: { repo, file? } or { q, o }
+/** @param {string} [what] @param {{ repo?: string, file?: string, q?: string, o?: any, open?: boolean } | null} [then] */
 export const needsMac = (what, then = null) => {
   count('needs_mac', what);
   try {
