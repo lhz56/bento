@@ -366,9 +366,7 @@ await step('a bundled change can be answered and replayed without GitHub or an A
   await p.goBack();
   await p.locator('.crash-choices .solved').waitFor({ timeout: 5000 });
   must(
-    JSON.parse(await p.evaluate(() => localStorage.getItem('bento.changes.solved'))).includes(
-      'react-exit',
-    ),
+    (await p.evaluate(() => localStorage.getItem('bento.changes.solved.react-exit'))) === '1',
     'no local progress',
   );
 });

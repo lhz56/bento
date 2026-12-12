@@ -32,6 +32,42 @@ export async function checkQuizJourney({
       .slice(start)
       .filter(Boolean)
       .map((body) => JSON.parse(body).detail);
+  const clearSolved = () =>
+    page.evaluate(() => {
+      for (const key of Object.keys(localStorage))
+        if (key === 'bento.changes.solved' || key.startsWith('bento.changes.solved.'))
+          localStorage.removeItem(key);
+    });
+  // Read or age just the two return windows. Leave reader caches and the
+  // rest of this profile alone. Wait for commit before opening another tab.
+  const returnState = ({ reset = false, days = 0 } = {}) =>
+    page.evaluate(
+      ({ reset, days }) =>
+        new Promise((resolve, reject) => {
+          const open = indexedDB.open('bento-returns', 1);
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            const tx = db.transaction('windows', 'readwrite');
+            const store = tx.objectStore('windows');
+            const read = store.get('web');
+            read.onsuccess = () => {
+              if (reset) store.delete('web');
+              else if (days) {
+                const { visit, merge } = read.result;
+                store.put(
+                  { visit: visit - days, merge: { ...merge, day: merge.day - days } },
+                  'web',
+                );
+              }
+            };
+            tx.oncomplete = () => resolve(read.result);
+            tx.onabort = () => reject(tx.error);
+            db.close();
+          };
+        }),
+      { reset, days },
+    );
   const copyChallenge = async () => {
     await page.evaluate(() =>
       Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }),
@@ -193,10 +229,8 @@ export async function checkQuizJourney({
     async () => {
       const start = counted.length;
       const before = asked.length;
-      await page.evaluate(() => {
-        localStorage.removeItem('bento.web.first-merge');
-        localStorage.removeItem('bento.changes.solved');
-      });
+      await returnState({ reset: true });
+      await clearSolved();
       await page.goto(base + '/');
       await countedAction('try:challenge-home', () => click('[data-challenge]'));
       await waitFor(choose);
@@ -208,11 +242,14 @@ export async function checkQuizJourney({
       await waitFor(`.change-progress:has-text("1 of ${changes.length} solved")`);
       const link = await copyChallenge();
       assert.equal(link.href, 'https://takeitapart.app/try/challenge/react-exit/');
-      await page.evaluate(() => {
-        const key = 'bento.web.first-merge';
-        const first = JSON.parse(localStorage.getItem(key));
-        localStorage.setItem(key, JSON.stringify({ ...first, day: first.day - 7 }));
-      });
+      // Simulate a reader who started on the earlier localStorage build.
+      const { merge } = await returnState({ reset: true });
+      await page.evaluate((first) => {
+        localStorage.setItem(
+          'bento.web.first-merge',
+          JSON.stringify({ ...first, day: first.day - 7 }),
+        );
+      }, merge);
       await countedAction('try:challenge-arrive', () => page.goto(base + link.pathname));
       await waitFor(choose);
       assert.equal(
@@ -236,6 +273,7 @@ export async function checkQuizJourney({
       await waitFor('.crash-choices .solved');
       assert.equal(new URL(page.url()).searchParams.get('challenge'), 'react-exit');
       await page.waitForLoadState('networkidle');
+      assert.equal(await page.evaluate(() => localStorage.getItem('bento.web.first-merge')), null);
       const log = events(start);
       for (const action of ['hint', 'copy', 'home', 'arrive', 'next'])
         assert.equal(log.filter((x) => x === 'try:challenge-' + action).length, 1, action);
@@ -257,21 +295,13 @@ export async function checkQuizJourney({
       assert.equal(link.searchParams.get('quiz'), '1');
       assert.equal(link.searchParams.get('file'), 'src/ui/Stage.jsx');
       assert.equal(link.searchParams.get('rev'), 'b'.repeat(40));
-      await page.evaluate(() => {
-        for (const key of ['bento.web.first-merge', 'bento.web.next-day', 'bento.web.last'])
-          localStorage.removeItem(key);
-      });
+      await returnState({ reset: true });
+      await page.evaluate(() => localStorage.removeItem('bento.web.last'));
       const start = counted.length;
       await countedAction('try:play-first', () => page.goto(base + link.pathname + link.search));
       await waitFor('.pull-quiz > b:focus');
       await page.waitForLoadState('networkidle');
-      const saved = await page.evaluate(() => {
-        const key = 'bento.web.first-merge';
-        const first = JSON.parse(localStorage.getItem(key));
-        localStorage.setItem(key, JSON.stringify({ ...first, day: first.day - 1 }));
-        localStorage.setItem('bento.web.next-day', String(first.day - 1));
-        return first;
-      });
+      const { merge: saved } = await returnState({ days: 1 });
       assert.match(saved.first, /^[a-f0-9]{32}$/);
       assert.equal(saved.viaQuiz, true);
       link.searchParams.set('rev', 'c'.repeat(40));
@@ -316,15 +346,50 @@ export async function checkQuizJourney({
       ])
         assert.equal(log.filter((x) => x === 'try:' + ev).length, 1, ev);
       assert(!log.includes('try:walk-first'));
-      assert.equal(
-        await page.evaluate(() => localStorage.getItem('bento.web.first-merge')),
-        'done',
-      );
+      assert.equal((await returnState()).merge, 'done');
       const sent = counted.slice(start).join('');
       assert(!sent.includes(saved.first));
       assert.doesNotMatch(sent, /lhz56|Stage\.jsx|lesson\.tests|b{40}/i);
     },
   );
+
+  await step('two tabs keep both answers and count each start and return only once', async () => {
+    await returnState({ reset: true });
+    await clearSolved();
+    await page.evaluate(() => {
+      localStorage.removeItem('bento.web.last');
+      localStorage.setItem('bento.changes.solved', JSON.stringify(['bento-tests']));
+    });
+    const other = await page.context().newPage();
+    const start = counted.length;
+    const play = async (ids, total) => {
+      const tabs = [page, other];
+      await Promise.all(tabs.map((tab, i) => tab.goto(`${base}/try/challenge/${ids[i]}/`)));
+      await Promise.all(
+        tabs.map((tab, i) => tab.locator(choose).nth(changeById(ids[i]).correct).click()),
+      );
+      await Promise.all(
+        tabs.map((tab) =>
+          tab
+            .locator(`.change-progress:has-text("${total} of ${changes.length} solved")`)
+            .waitFor({ timeout: 10000 }),
+        ),
+      );
+      await Promise.all(tabs.map((tab) => tab.waitForLoadState('networkidle')));
+    };
+    try {
+      await play(['react-exit', 'next-default'], 3);
+      await returnState({ days: 1 });
+      await play(['react-native', 'react-native'], 4);
+      const log = events(start);
+      for (const ev of ['visit-first', 'visit-next-day', 'play-first', 'play-another-1'])
+        assert.equal(log.filter((x) => x === 'try:' + ev).length, 1, ev);
+      assert.deepEqual(await returnState(), { merge: 'done' });
+    } finally {
+      await other.close();
+      await page.bringToFront();
+    }
+  });
 
   await step(
     'blocked browser storage still allows the quiz and a session-only follow',

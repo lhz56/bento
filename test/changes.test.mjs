@@ -113,16 +113,6 @@ test('followed picks ignore casing and private names, prefer unsolved changes an
   assert.equal(pickChange([], []), null);
 });
 
-const store = () => {
-  const data = new Map();
-  return {
-    getItem: (key) => data.get(key) ?? null,
-    setItem: (key, v) => data.set(key, v),
-    removeItem: (key) => data.delete(key),
-    data,
-  };
-};
-
 test('the report changes day at midnight New York time, including both daylight-saving transitions', () => {
   const day = (s) => reportingDay(new Date(s));
   assert.equal(day('2026-03-09T04:00:00Z') - day('2026-03-08T05:00:00Z'), 1);
@@ -133,9 +123,12 @@ test('the report changes day at midnight New York time, including both daylight-
 
 test('new browsers returning the next day count once, excluding reloads and later arrivals', () => {
   for (const n of [1, 2, 7]) {
-    const storage = store(),
+    const state = {},
       out = [];
-    const visit = (day, first = false) => recordVisit(storage, first, day, (s) => out.push(s));
+    const visit = (day, first = false) => {
+      const event = recordVisit(state, first, day);
+      if (event) out.push(event);
+    };
     visit(80);
     visit(90, true);
     visit(90, true);
@@ -150,10 +143,12 @@ test('new browsers returning the next day count once, excluding reloads and late
 test('only a different merge on days 1 to 7 qualifies, once, under the original entry point', () => {
   for (const via of [true, false])
     for (const n of [1, 2, 7, 8]) {
-      const storage = store(),
+      const state = {},
         out = [];
-      const read = (day, pr, play = !via) =>
-        recordMerge(storage, pr, play, day, (s) => out.push(s));
+      const read = (day, pr, play = !via) => {
+        const event = recordMerge(state, pr, play, day);
+        if (event) out.push(event);
+      };
       read(10, 'first-hash', via);
       read(10, 'first-hash');
       read(10, 'other');
@@ -164,6 +159,16 @@ test('only a different merge on days 1 to 7 qualifies, once, under the original 
       read(28, 'other');
       const entry = via ? 'play' : 'walk';
       assert.deepEqual(out, [entry + '-first', ...(n <= 7 ? [entry + '-another-' + n] : [])]);
-      assert.deepEqual([...storage.data.values()], ['done']);
+      assert.deepEqual(state, { merge: 'done' });
     }
+});
+
+test('opening the app alone expires an old comparison and keeps the next-day counter independent', () => {
+  const state = {};
+  assert.equal(recordMerge(state, 'digest', true, 2), 'play-first');
+  assert.equal(recordVisit(state, true, 8), 'visit-first');
+  assert.equal(recordVisit(state, false, 9), 'visit-next-day');
+  assert.equal(state.merge.first, 'digest');
+  assert.equal(recordVisit(state, false, 10), undefined);
+  assert.deepEqual(state, { merge: 'done' });
 });
