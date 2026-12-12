@@ -1062,7 +1062,8 @@ h2 {
   font: 400 17px var(--sans);
 }
 .paste input[name='repo']::placeholder {
-  color: var(--fg-3);
+  color: var(--fg-2);
+  opacity: 1;
 }
 .paste .btn {
   flex: none;
@@ -1106,10 +1107,54 @@ h2 {
   font-weight: 600;
 }
 .examples span {
-  color: var(--fg-3);
+  color: var(--fg-2);
+}
+.pull-example {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 10px auto 0;
+  font-size: 15px;
+}
+.pull-example span {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  color: #7141b1;
+  font: 600 13px var(--mono);
+}
+@media (prefers-color-scheme: dark) {
+  .pull-example span {
+    color: #c6a3fb;
+  }
+}
+.pull-example svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pull-example b {
+  font-weight: 550;
+}
+.pull-example:hover b,
+.pull-example:focus-visible b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .hero .ctas.get {
   margin-top: 28px;
+}
+@media (max-width: 735px) {
+  .examples span {
+    display: none;
+  }
 }
 @media (max-width: 520px) {
   .paste {
@@ -1131,9 +1176,6 @@ h2 {
     padding: 0 11px 0 9px;
     font-size: 13.5px;
   }
-  .examples span {
-    display: none;
-  }
   .hero {
     padding-top: 36px;
   }
@@ -1141,6 +1183,28 @@ h2 {
     margin: 18px auto 24px;
   }
 }
-.examples + .hero-win {
-  margin-top: clamp(32px, 5vw, 56px);
+@media (max-width: 380px) {
+  .hero h1 {
+    font-size: 12.4vw;
+  }
+  .examples a {
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .pull-example {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .pull-example span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .examples svg {
+    display: none;
+  }
+}
+.pull-example + .hero-win {
+  margin-top: clamp(18px, 3vw, 34px);
 }

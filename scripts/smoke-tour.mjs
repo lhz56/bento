@@ -247,27 +247,21 @@ await step('city hover', async () => {
       .first()
       .click({ timeout: 3000 })
       .catch(() => {});
-  const top = p.locator('.bld .f-t').nth(1);
-  await top.scrollIntoViewIfNeeded();
-  const bb = await top.boundingBox();
-  const x = bb.x + bb.width / 2,
-    y = bb.y + bb.height / 2;
-  const under = await p.evaluate(
-    ([x, y]) => {
-      const el = document.elementFromPoint(x, y);
-      return el?.closest('.bld')
-        ? null
-        : `${el?.tagName.toLowerCase()}.${String(el?.className?.baseVal ?? el?.className ?? '')
-            .split(' ')
-            .join('.')}`;
-    },
-    [x, y],
-  );
-  if (under) throw new Error(`the building is covered by ${under}`);
+  // The painted roof moves up on hover. Aim at its stationary hit area, with Playwright checking
+  // the target is stable and actually receives the pointer (also in a hidden, packaged app).
+  const building = p.locator('.bld').nth(1);
+  const hit = building.locator('.bld-hit');
+  await hit.scrollIntoViewIfNeeded();
+  const position = await building.evaluate((el) => {
+    const roof = el.querySelector('.f-t').getBoundingClientRect();
+    const target = el.querySelector('.bld-hit').getBoundingClientRect();
+    return { x: target.width / 2, y: roof.height / 2 };
+  });
+  const file = await building.getAttribute('data-p');
   const cityTop = () => p.locator('.city-svg').evaluate((el) => el.getBoundingClientRect().top);
   const before = await cityTop();
-  await p.mouse.move(x, y, { steps: 4 });
-  await p.waitForSelector('.cap-f', { timeout: 5000 });
+  await hit.hover({ position, timeout: 5000 });
+  await p.locator('.cap-f .cap-where', { hasText: file }).waitFor({ timeout: 5000 });
   // pointing at a building mustn't move the city (a caption that grew pushed the building out from under the
   // pointer, and it flickered: lost, found, lost, many times a second)
   if (Math.abs((await cityTop()) - before) > 0.5)

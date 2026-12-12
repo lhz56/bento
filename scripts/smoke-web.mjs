@@ -229,6 +229,30 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   });
   await context.route('https://api.github.com/**', (route) => {
     const url = route.request().url();
+    if (url.includes('/repos/lhz56/bento/pulls/3')) {
+      const fix = {
+        filename: 'src/ui/Stage.jsx',
+        status: 'modified',
+        additions: 1,
+        deletions: 1,
+        patch: '@@ -105 +107 @@\n-{tab && <Tests />}\n+{tab && lesson?.tests && <Tests />}',
+      };
+      return route.fulfill(
+        json(
+          url.includes('/files?')
+            ? [fix]
+            : {
+                ...prMeta,
+                number: 3,
+                changed_files: 1,
+                title: 'A lesson without tests',
+                merged: true,
+              },
+        ),
+      );
+    }
+    if (url.includes('/repos/lhz56/bento/git/trees/' + prHead))
+      return route.fulfill(json({ tree: [] }));
     if (url.includes('/repos/bento-test/shop/')) {
       if (route.request().headers().authorization !== `Bearer ${TOKEN}`)
         return route.fulfill(json({}, 404));
@@ -979,6 +1003,8 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         throw new Error('not signed in');
       if (await page.evaluate(() => localStorage.getItem('bento.web.signin.any')))
         throw new Error('the finished sign-in was kept');
+      // The drawer opens before its file arrives. Navigating away mid-read makes WebKit report a CORS error.
+      await page.waitForLoadState('networkidle');
       await page.evaluate(() => localStorage.removeItem('bento.web.ai'));
     },
   );
@@ -993,6 +1019,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
           JSON.stringify({ verifier: 'v', state: 's', then: { repo: 'me/tiny' } }),
         ),
       );
+      await page.waitForLoadState('networkidle');
       await page.goto(`${base}/try/`);
       await page.locator('.plain-card').waitFor({ timeout: 15000 });
       if (await page.evaluate(() => sessionStorage.getItem('bento.web.signin')))
@@ -1422,6 +1449,24 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     },
   );
 
+  await step('the crash fix on the homepage opens the changed line in one tap', async () => {
+    await page.goto(`${base}/`);
+    await page.evaluate(() => localStorage.removeItem('bento.web.seen'));
+    const before = asked.length;
+    const link = page.locator('[data-pull-example]');
+    await link.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    if (device.hasTouch) await link.tap();
+    else await link.click();
+    await page
+      .locator('.pull-row.is-line', { hasText: 'lesson?.tests' })
+      .waitFor({ timeout: 15000 });
+    if (await page.locator('.guide-card,.atlas').count()) throw new Error('the fix is obscured');
+    if (asked.length !== before) throw new Error('the example asked an AI');
+    if (!counted.some((b) => b.includes('home-pull'))) throw new Error('example click missing');
+    await page.evaluate(() => localStorage.setItem('bento.web.seen', '1'));
+    await page.waitForLoadState('networkidle');
+  });
+
   await step(
     'a PR link from the homepage opens its own diff, map, tests and lesson without AI',
     async () => {
@@ -1512,6 +1557,8 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         throw new Error('share link missing revision or file');
       await page.goto(base + link.pathname + link.search);
       await page.locator('.pull-question', { hasText: 'Old line 9' }).waitFor({ timeout: 10000 });
+      // The question renders before the import graph. Let the old revision finish reading before leaving it.
+      await page.waitForLoadState('networkidle');
       await page.goto(base + link.pathname + link.search.replace(prHead, 'c'.repeat(40)));
       await page
         .locator('.pull-warning', { hasText: 'latest revision' })
@@ -1523,8 +1570,12 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         .waitFor({ timeout: 5000 });
       const chats = () => asked.filter((x) => x.path === '/api/v1/chat/completions');
       const before = chats().length;
+      await page.waitForLoadState('networkidle');
       await press('.wst-opt.main');
-      await page.locator('.pull-question', { hasText: 'Old line 9' }).waitFor({ timeout: 15000 });
+      // The very same line is visible behind the sign-in sheet. Only the returned page is connected.
+      await page
+        .locator('body.web-ai .pull-question', { hasText: 'Old line 9' })
+        .waitFor({ timeout: 15000 });
       if (chats().length !== before)
         throw new Error('AI called without asking for the full lesson');
       await press('.pull-learn-toggle');
@@ -1540,6 +1591,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         throw new Error('wrong excerpt sent');
       await press('.back-repo');
       await page.locator('.pull-question', { hasText: 'Old line 9' }).waitFor({ timeout: 10000 });
+      await page.waitForLoadState('networkidle');
       await page.evaluate(() => localStorage.removeItem('bento.web.ai'));
       await page.goto(`${base}/try/?repo=me/shop/pull/18`);
       await page
@@ -1547,6 +1599,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         .waitFor({ timeout: 10000 });
       if (!(await page.locator('.pull-wait .ght').count()))
         throw new Error('no private access recovery');
+      await page.waitForLoadState('networkidle');
       await page.goto(`${base}/try/`);
       await enter('github.com/me/shop/pull/17');
       await page.locator('.pull-heading').waitFor({ timeout: 10000 });
@@ -1611,6 +1664,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
           throw new Error('project in a site request or left in the address');
         if (await page.locator('.guide-card,.wst-box').count())
           throw new Error('first visit covers the change');
+        await page.waitForLoadState('networkidle');
       } finally {
         page.off('request', track);
         await page.evaluate(() => localStorage.setItem('bento.web.seen', '1'));

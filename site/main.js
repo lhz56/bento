@@ -185,6 +185,7 @@ document.addEventListener(
     const h = a.getAttribute('href') || '';
     // (one of the hero's examples: counted as an example, never which)
     if (a.hasAttribute('data-ex')) count('click', 'home-example');
+    else if (a.hasAttribute('data-pull-example')) count('click', 'home-pull');
     else if (/\.dmg$/.test(h)) count('click', 'download');
     else if (/\.exe$/.test(h)) count('click', 'download-win');
     else if (/\.AppImage$/.test(h)) count('click', 'download-linux');
