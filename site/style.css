@@ -1115,6 +1115,10 @@ h2 {
   .paste {
     flex-direction: column;
   }
+  /* (in a column, flex: 1 would squash the box to its text's height) */
+  .paste input[name='repo'] {
+    flex: none;
+  }
   .paste .btn {
     justify-content: center;
   }
@@ -1122,7 +1126,7 @@ h2 {
     gap: 6px;
   }
   .examples a {
-    height: 38px;
+    height: 44px;
     gap: 6px;
     padding: 0 11px 0 9px;
     font-size: 13.5px;

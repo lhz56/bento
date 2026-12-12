@@ -1,0 +1,32 @@
+/* A phone: what the picture-first screens (the 5-step walk, the answers with no AI, coming back, connecting an AI)
+   are pressed with is at least 44 points, even where what's drawn is smaller (the pressable area reaches past it). */
+.app.phone .dr-x,
+.app.phone .aq-dock-h .ib {
+  position: relative;
+}
+.app.phone .dr-x::after,
+.app.phone .aq-dock-h .ib::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.app.phone .aq-folded {
+  min-height: 44px;
+}
+/* the walk's map: each step's dot and name are one pressable area */
+.t5-hit {
+  fill: transparent;
+}
+/* the ask box: its whole height is the field, not just the line of text in it */
+.fu input {
+  align-self: stretch;
+  min-width: 0;
+}
+/* "starts here, real work there": the file it hands over to is a whole row to press */
+.app.phone .aq-then {
+  min-height: 44px;
+  align-items: center;
+}
+.app.phone .aq-pill {
+  min-height: 44px;
+}

@@ -139,7 +139,7 @@ button.stp-chip {
   background: var(--gcell);
 }
 .app.phone .drawer .dr-rel .rel {
-  min-height: 40px;
+  min-height: 44px;
   font-size: 15px;
 }
 .app.phone .drawer .ripple {

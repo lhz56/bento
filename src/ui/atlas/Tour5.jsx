@@ -75,6 +75,7 @@ export function TourMap({ steps, at = null, facts, onGo, big = false }) {
             role={onGo ? 'button' : undefined}
             aria-label={onGo ? `Step ${i + 1}: ${s.p}` : undefined}
           >
+            {onGo && <rect x={2 - gap / 2} y={-y} width={gap - 4} height={h} className="t5-hit" />}
             {state === 'now' && <circle r="21" className="t5-halo" />}
             <circle r="15" className="t5-dot" />
             <svg x="-9" y="-9" width="18" height="18" viewBox="0 0 24 24" className="t5-ic">

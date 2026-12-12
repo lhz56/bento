@@ -149,7 +149,8 @@
   min-height: 0;
 }
 
-/* where it starts, lit on the big picture */
+/* where it starts, lit on the big picture (over the quick map's own outline too) */
+.flow.is-fallback .fnode.lit,
 .fnode.lit,
 .vf-node.lit,
 .fx-n.lit {
