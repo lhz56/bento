@@ -38,39 +38,40 @@ export default function Coach({ screen, ready }) {
   const step = i >= 0 ? steps[i] : null;
   useLayoutEffect(() => {
     if (!step || !ready) return;
-    let raf;
-    let tries = 0;
+    // A section can stay mounted far above the viewport. Hide the shade along with its tip until
+    // the control is back in view, including after a file drawer closes.
     const find = () => {
       const el = document.querySelector('.drawer') ? null : document.querySelector(step[0]);
-      if (el) {
-        const r = el.getBoundingClientRect();
-        setBox({ x: r.left, y: r.top, w: r.width, h: r.height });
-      } else if (tries++ < 40) raf = setTimeout(find, 150);
+      const rect = el?.getBoundingClientRect();
+      if (
+        !rect?.width ||
+        !rect.height ||
+        rect.bottom <= 0 ||
+        rect.top >= innerHeight ||
+        rect.right <= 0 ||
+        rect.left >= innerWidth
+      ) {
+        setBox(null);
+        return;
+      }
+      setBox((prev) =>
+        prev &&
+        Math.abs(prev.x - rect.left) < 1 &&
+        Math.abs(prev.y - rect.top) < 1 &&
+        prev.w === rect.width &&
+        prev.h === rect.height
+          ? prev
+          : { x: rect.left, y: rect.top, w: rect.width, h: rect.height },
+      );
     };
     find();
-    const re = () => find();
-    addEventListener('resize', re);
-    // the thing it points at can go (another Atlas tab, a closed pane): the tip waits, and comes back with it
-    const watch = setInterval(() => {
-      // (and it waits while a file or a walk through the project is open over it)
-      const el = document.querySelector('.drawer') ? null : document.querySelector(step[0]);
-      const rect = el?.getBoundingClientRect();
-      setBox((prev) =>
-        !rect || !rect.width
-          ? null
-          : prev &&
-              Math.abs(prev.x - rect.left) < 1 &&
-              Math.abs(prev.y - rect.top) < 1 &&
-              prev.w === rect.width &&
-              prev.h === rect.height
-            ? prev
-            : { x: rect.left, y: rect.top, w: rect.width, h: rect.height },
-      );
-    }, 400);
+    addEventListener('resize', find);
+    addEventListener('scrollend', find, true);
+    const watch = setInterval(find, 400);
     return () => {
-      clearTimeout(raf);
       clearInterval(watch);
-      removeEventListener('resize', re);
+      removeEventListener('resize', find);
+      removeEventListener('scrollend', find, true);
     };
   }, [step, ready]);
   const done = useCallback(() => {

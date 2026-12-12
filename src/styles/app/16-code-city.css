@@ -154,6 +154,8 @@
   opacity: 1;
 }
 .beam {
+  /* A connection starts at the hovered roof. It must never steal that roof's pointer. */
+  pointer-events: none;
   fill: none;
   stroke-width: 1.8;
   stroke-linecap: round;

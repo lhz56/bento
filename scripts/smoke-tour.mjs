@@ -236,32 +236,37 @@ await step('atlas overview', async () => {
   await p.locator('.fnode').first().click();
   await p.waitForSelector('.dive.open', { timeout: 5000 });
 });
-await step('city hover', async () => {
-  await p.click('.ab-nav button:has-text("Anatomy")');
-  await p.waitForTimeout(600);
-  // a first-visit tip may be up, as for anyone: skip it, the way a person would
-  const skip = p.locator('.coach-tip button:has-text("Skip")');
-  // (it can leave by itself between the two; if it's still there, the check below says what covers the building)
-  if (await skip.count())
-    await skip
-      .first()
-      .click({ timeout: 3000 })
-      .catch(() => {});
-  // The painted roof moves up on hover. Aim at its stationary hit area, with Playwright checking
-  // the target is stable and actually receives the pointer (also in a hidden, packaged app).
-  const building = p.locator('.bld').nth(1);
-  const hit = building.locator('.bld-hit');
-  await hit.scrollIntoViewIfNeeded();
-  const position = await building.evaluate((el) => {
+// Aim at the middle of the roof in the stationary polygon. The painted building lifts on hover.
+const building = p.locator('.bld').nth(1);
+const hit = building.locator('.bld-hit');
+const roofPoint = () =>
+  building.evaluate((el) => {
     const roof = el.querySelector('.f-t').getBoundingClientRect();
     const target = el.querySelector('.bld-hit').getBoundingClientRect();
     return { x: target.width / 2, y: roof.height / 2 };
   });
+await step('city hover', async () => {
+  await p.click('.ab-nav button:has-text("Anatomy")');
+  // Overview and its first-visit hint should both leave the screen when we go to the city.
+  await p.waitForFunction(
+    () => document.querySelector('.bigpic')?.getBoundingClientRect().bottom <= 0,
+    null,
+    { timeout: 5000 },
+  );
+  await p.locator('.coach-ring, .coach-tip').first().waitFor({ state: 'hidden', timeout: 5000 });
+  await hit.scrollIntoViewIfNeeded();
+  const position = await roofPoint();
   const file = await building.getAttribute('data-p');
   const cityTop = () => p.locator('.city-svg').evaluate((el) => el.getBoundingClientRect().top);
   const before = await cityTop();
   await hit.hover({ position, timeout: 5000 });
-  await p.locator('.cap-f .cap-where', { hasText: file }).waitFor({ timeout: 5000 });
+  const caption = p.locator('.cap-f .cap-where', { hasText: file });
+  await caption.waitFor({ timeout: 5000 });
+  // A connection drawn over the pointer used to steal it one frame later. Check again after
+  // the line has finished drawing, with the mouse still at the same point.
+  await p.waitForTimeout(600);
+  if (!(await caption.isVisible()) || !(await hit.evaluate((el) => el.matches(':hover'))))
+    throw new Error(`the pointer lost ${file} while its connections were drawn`);
   // pointing at a building mustn't move the city (a caption that grew pushed the building out from under the
   // pointer, and it flickered: lost, found, lost, many times a second)
   if (Math.abs((await cityTop()) - before) > 0.5)
@@ -269,7 +274,7 @@ await step('city hover', async () => {
   await p.screenshot({ path: path.join(OUT, 'city-hover.png') });
 });
 await step('drawer', async () => {
-  await p.locator('.bld').nth(1).dispatchEvent('click');
+  await hit.click({ position: await roofPoint(), timeout: 5000 });
   await p.waitForSelector('.drawer .cm-content', { timeout: 10000 });
   await p.keyboard.press('Escape');
 });
