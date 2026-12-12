@@ -87,6 +87,8 @@ await step('Home is ready to ask', async () => {
 await step('asking starts a lesson and shows its plan as a picture', async () => {
   await p.click('.cx textarea');
   await p.keyboard.type('How does a hash map find things so fast?');
+  // The composer appears before startup has finished checking the test provider.
+  await p.waitForSelector('.cx .send:enabled');
   await p.keyboard.press('Enter');
   await p.waitForSelector('.wr .wr-node.now', { timeout: 10000 });
   return await p.locator('.wr-now').innerText();
