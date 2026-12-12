@@ -679,6 +679,19 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     if (counted.some((b) => /me\/tiny|tiny/.test(b))) throw new Error('the repo’s name was sent');
   });
 
+  await step('on a phone, the project page’s own buttons are 44 points to a finger', async () => {
+    if (!(await page.locator('.ph-get').count())) return 'not a phone';
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll('.ph-get, .ph-round, .ab-nav button, .ab-more')]
+        .map((el) => [el.className, el.getBoundingClientRect()])
+        .filter(([, r]) => r.width && (Math.round(r.width) < 44 || Math.round(r.height) < 44))
+        .map(([c, r]) => `${c} ${Math.round(r.width)}×${Math.round(r.height)}`),
+    );
+    if (small.length) throw new Error(`too small: ${small.join(', ')}`);
+    if (process.env.SHOTS)
+      await page.screenshot({ path: `${process.env.SHOTS}/tap-${Date.now()}.png` });
+  });
+
   await step('opened again, it comes from this browser', async () => {
     limited = true;
     await page.goto(`${base}/try/?repo=me/tiny`);

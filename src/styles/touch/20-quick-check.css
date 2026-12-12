@@ -144,3 +144,35 @@
   font-size: 15px;
   box-shadow: none;
 }
+
+/* 44pt to a finger, the same size to the eye: a clear border widens what a tap can land on, and a matching negative
+   margin keeps the bars and rows exactly where they were */
+.app.phone .ab-nav button,
+.app.phone .ab-more {
+  border: 5px solid transparent;
+  background-clip: padding-box;
+  height: 44px;
+  margin-block: -5px;
+}
+.app.phone .ab-more {
+  width: 50px;
+}
+.app.phone .ph-get,
+.app.phone .ph-round {
+  border: 7px solid transparent;
+  background-clip: padding-box;
+  height: 44px;
+  margin-block: -7px;
+}
+.app.phone .ph-get {
+  padding: 0 11px;
+  min-width: 92px;
+  border-radius: 22px; /* (the clear border counts: the pill inside stays round) */
+}
+.app.phone .ph-round {
+  width: 44px;
+  margin-right: -7px;
+}
+.app.phone .ph-get {
+  margin-left: -7px;
+}
