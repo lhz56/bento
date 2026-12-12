@@ -391,7 +391,7 @@ export default function App() {
     setRepoNews((m) => ({ ...m, [full]: n }));
     openRepo(full);
   };
-  const webNotice = useWebStart({
+  const { notice: webNotice, opening } = useWebStart({
     askLesson,
     openRepo,
     openRepoAt,
@@ -1088,7 +1088,7 @@ export default function App() {
             onAsk={(t) => askLesson(`Explain "${t}" with a tiny example`, {})}
           />
         )}
-        {view === 'explore' && (
+        {view === 'explore' && !opening && (
           <Explore
             top={trailBar()}
             daily={

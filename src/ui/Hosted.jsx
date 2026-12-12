@@ -209,6 +209,14 @@ function HomeScreenTip() {
 export default function Hosted({ children }) {
   const { state } = useRemote();
   if (state === 'unpaired') return <Pair />;
+  // A saved key can belong to a device the Mac forgot. Wait for the first handshake before
+  // mounting the library, which would otherwise start reading and syncing with that stale key.
+  if (state === 'connecting')
+    return (
+      <div className="host-connecting" role="status">
+        Connecting to your Mac…
+      </div>
+    );
   return (
     <>
       {state === 'offline' && <Offline />}

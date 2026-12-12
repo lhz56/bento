@@ -7,6 +7,8 @@ import { aiReady, failKind, needsMac, shareLink, used, usedOnce, WEB } from '../
 import { lessonFor, overview, startAt, walkthrough } from '../atlas/pullWalk.js';
 import GitHubToken from '../ui/atlas/GitHubToken.jsx';
 import Icon from '../ui/Icons.jsx';
+import FollowProject from '../ui/FollowProject.jsx';
+import { readChanges, useFollowing } from '../hooks/useFollowing.js';
 import { I } from '../ui/atlas/phone/kit.jsx';
 import { ChangeMap, Impact } from '../ui/atlas/PullMap.jsx';
 import PullDiff from '../ui/atlas/PullDiff.jsx';
@@ -17,6 +19,7 @@ export default function PullScreen({
   atlas,
   initial,
   onReady,
+  onUpdates,
   openRepo,
   askLesson,
   settings,
@@ -24,6 +27,8 @@ export default function PullScreen({
   onSetup,
 }) {
   const { full, number, key } = atlas.src;
+  const { list, temporary } = useFollowing();
+  const following = list.some((p) => p.full.toLowerCase() === full.toLowerCase());
   const [snapshot, setSnapshot] = useState(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -52,6 +57,7 @@ export default function PullScreen({
         setAt(start.index);
         setWarning(start.warning);
         setSnapshot({ pr, ...walk, startPath: walk.steps[start.index]?.file.p });
+        if (pr.state === 'Merged') readChanges([{ full, number }]);
         ready.current();
         usedOnce('pull-ok', key);
       } catch (e) {
@@ -128,6 +134,7 @@ export default function PullScreen({
   const canTeach = WEB ? aiReady() : !settings.noAI && !noAI(providers);
   const actions = (
     <div className="pull-actions">
+      {pr && <FollowProject full={full} number={pr.state === 'Merged' ? number : 0} />}
       {share && <Share key={share} link={share} title={atlas.name} />}
       <button onClick={() => open()} aria-label="Open pull request on GitHub">
         GitHub ↗
@@ -208,6 +215,12 @@ export default function PullScreen({
         ) : (
           <>
             <div className="pull-heading">
+              {following && (
+                <button className="updates-back" onClick={onUpdates}>
+                  <Icon name="merge" size={16} /> What’s changed
+                  {temporary ? ' · this session only' : ' in your projects'} →
+                </button>
+              )}
               <h1>{pr.title}</h1>
               <div className="pull-meta">
                 <span className={`pull-state is-${pr.state.toLowerCase()}`}>{pr.state}</span>

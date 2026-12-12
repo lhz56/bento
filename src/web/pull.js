@@ -1,6 +1,6 @@
 // Browser transport for the shared pull request reader. Credentials go through gh() to GitHub's API only.
 // A public tree can use the raw host for source files. Private files stay on GitHub's authenticated API.
-import { readImpact, readPull, problem } from '../../electron/pull.cjs';
+import { readImpact, readPull, readMerged, problem } from '../../electron/pull.cjs';
 import { API, gh } from './github.js';
 
 function github(signal) {
@@ -17,6 +17,7 @@ function github(signal) {
 }
 
 export const pull = (full, number, signal) => readPull(full, number, github(signal));
+export const merged = (full, signal) => readMerged(full, github(signal));
 export const impact = (full, head, paths, publicHead, signal) =>
   readImpact(
     full,

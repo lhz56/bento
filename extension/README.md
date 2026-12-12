@@ -9,7 +9,7 @@ This optional browser extension adds **Open in Bento** to GitHub projects and **
 3. Turn on **Developer mode**, choose **Load unpacked**, and select the folder containing `manifest.json`.
 4. Reload a [project](https://github.com/lhz56/bento) or [pull request](https://github.com/lhz56/bento/pull/3) on GitHub. Look for the Bento button near the top.
 
-The web button points to `https://takeitapart.app/try/`. PR walkthroughs need the updated web version there or a desktop build with PR support. For a local test before deployment, use the check below. Remove the extension from the same extensions page when you’re done.
+The web button opens [Bento in your browser](https://takeitapart.app/try/). Try it with [Bento’s crash fix](https://takeitapart.app/try/?repo=lhz56/bento/pull/3). Choose **Follow** in Bento to see this project’s recent merges in [What’s changed](https://takeitapart.app/try/?updates=1). The monitor button needs a desktop build with PR support. You can remove the extension from the same extensions page.
 
 ## What it reads
 

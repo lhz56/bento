@@ -59,6 +59,7 @@ export default function AtlasScreen({
           api={api}
           atlas={atlas}
           openRepo={openRepo}
+          onUpdates={() => setViewRaw('explore')}
           initial={pendingFile?.key === atlasKey ? pendingFile : null}
           onReady={() => {
             remember(atlas);

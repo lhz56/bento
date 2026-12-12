@@ -407,8 +407,32 @@ await step('removed in the Mac’s Settings, the device is asked to pair again',
 await step('a fresh QR code pairs it, even while it holds an old key', async () => {
   await p.evaluate(() => localStorage.setItem('bentoHost.key', 'an-old-key-the-mac-has-forgotten'));
   const fresh = await mac.evaluate(() => window.bento.host.pair());
-  await p.goto(fresh.pairUrl.replace('/#', '/?again=1#'));
+  // Hold the stale key check until the page has painted. On a quick runner it otherwise finishes
+  // before React mounts, hiding a race where the app opens and tries to sync under the old key.
+  let resume;
+  const pending = new Promise((resolve) => {
+    resume = resolve;
+  });
+  await p.route(
+    '**/api/hello',
+    async (route) => {
+      await pending;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  let openedEarly;
+  try {
+    await p.goto(fresh.pairUrl.replace('/#', '/?again=1#'));
+    await p.waitForSelector('.host-connecting, .app', { timeout: 15000 });
+    openedEarly = await p.locator('.app').count();
+  } finally {
+    resume();
+  }
+  await p.waitForFunction(() => window.bentoRemote?.state === 'online', null, { timeout: 30000 });
   await p.waitForSelector(IPAD ? '.side nav' : '.ptabs', { timeout: 30000 });
+  must(!openedEarly, 'opened the app before the Mac checked the old key');
+  must(!errors.length, errors.slice(0, 3).join(' | '));
   must(
     (await mac.evaluate(() => window.bento.host.get())).devices.length === 1,
     'the Mac doesn’t see it',
@@ -441,6 +465,15 @@ await step(
     await p.locator('.pull-quiz [role=status]:has-text("Try again")').waitFor({ timeout: 3000 });
     await p.locator('.pull-quiz button:text-is("30")').tap();
     await p.locator('.pull-quiz [role=status]:has-text("That’s right")').waitFor({ timeout: 3000 });
+    await p.locator('.pull-actions .follow-project').tap();
+    await p.locator('.updates-back').tap();
+    const opened = p.locator('.updates-item[data-number="4"]');
+    await opened.waitFor({ timeout: 10000 });
+    must((await p.locator('.updates-item').count()) === 2, 'wrong merge count on the phone');
+    must((await p.locator('.updates-item.unread').count()) === 1, 'lost read status');
+    await opened.tap();
+    await p.locator('.pull-row.is-line').waitFor({ timeout: 10000 });
+    must(!(await p.locator('.pull-share').count()), 'shared a private change from the feed');
     must(!errors.length, errors.slice(0, 3).join(' | '));
   },
 );

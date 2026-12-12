@@ -3,7 +3,7 @@
 const path = require('node:path');
 const fsp = require('node:fs').promises;
 const { app, ipcMain, net } = require('electron');
-const { readPull, readImpact, problem } = require('../pull.cjs');
+const { readPull, readImpact, readMerged, problem } = require('../pull.cjs');
 const { projectRootOk } = require('../roots.cjs');
 const { writeSafeAsync } = require('../safewrite.cjs');
 
@@ -77,6 +77,12 @@ module.exports = function registerAtlas(ctx) {
     if (publicHeads.size > 40) publicHeads.delete(publicHeads.values().next().value);
     return pr;
   });
+  ipcMain.handle('gh:merged', (_e, full) =>
+    readMerged(full, pullJSON).catch((error) => {
+      githubLogin = null;
+      throw error;
+    }),
+  );
   ipcMain.handle('gh:pull-impact', (_e, full, head, paths) =>
     readImpact(full, head, paths, pullJSON, publicHeads.has(`${full}@${head}`) ? pullRaw : null),
   );

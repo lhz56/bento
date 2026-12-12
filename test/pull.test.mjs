@@ -1,7 +1,14 @@
 // Offline PR checks. GitHub's responses are fixtures, including a moving branch, a fork and private files.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readPull, readImpact, problem } from '../electron/pull.cjs';
+import { readPull, readImpact, readMerged, problem } from '../electron/pull.cjs';
+import {
+  cleanFollowing,
+  feedItems,
+  markRead,
+  MAX_PROJECTS,
+  projectName,
+} from '../src/atlas/following.js';
 import { fragmentRepo, invalidPull, parsePull, parseRepo } from '../src/atlas/githubLinks.js';
 import {
   diffWindow,
@@ -19,6 +26,164 @@ import { buildPrompt } from '../src/lesson.js';
 const full = 'team/shop';
 const head = 'c'.repeat(40);
 const path = 'repos/team/shop/pulls/24';
+const landed = (number, date = '2026-11-20T14:00:00Z') => ({
+  number,
+  state: 'closed',
+  title: `A real change ${number}`,
+  merged_at: date,
+  user: { login: 'private' },
+  body: 'Private notes',
+  html_url: 'https://example.org',
+});
+test('the feed reads just one fixed endpoint and returns true merges in merge order', async () => {
+  const paths = [];
+  const { merges, limited } = await readMerged(full, async (url) => {
+    paths.push(url);
+    return [
+      landed(9, '2026-11-18T03:02:00Z'),
+      landed(3, null),
+      landed(1),
+      landed(2),
+      { ...landed(7), state: 'open' },
+      landed(9),
+      landed(5, 'no date'),
+      landed(-1),
+      landed('6'),
+      null,
+      { ...landed(12), title: null },
+    ];
+  });
+  assert.deepEqual(paths, [
+    'repos/team/shop/pulls?state=closed&sort=updated&direction=desc&per_page=30',
+  ]);
+  assert.equal(limited, false);
+  assert.deepEqual(
+    merges.map((m) => m.number),
+    [12, 2, 1, 9],
+  );
+  assert.equal(merges[0].title, 'Pull request #12');
+  assert.deepEqual(merges[1], {
+    number: 2,
+    title: 'A real change 2',
+    mergedAt: Date.parse('2026-11-20T14:00:00Z'),
+  });
+  assert.doesNotMatch(JSON.stringify(merges), /private|example.org/i);
+});
+test('a busy project has a bounded feed and a bad project never reaches GitHub', async () => {
+  const rows = await readMerged(full, async () =>
+    Array.from({ length: 100 }, (_, i) => ({
+      ...landed(i + 1),
+      title: 'x'.repeat(800),
+    })),
+  );
+  assert.equal(rows.limited, true);
+  assert.equal(rows.merges.length, 30);
+  assert.equal(rows.merges[0].title.length, 500);
+  let sent = false;
+  for (const name of [
+    '../shop',
+    'a/..',
+    'team/shop?x',
+    'owner/name#1',
+    'x/y/pull/12',
+    'x/' + 'b'.repeat(200),
+    {},
+    null,
+  ]) {
+    await assert.rejects(
+      readMerged(name, async () => {
+        sent = true;
+        return [];
+      }),
+      /owner\/name/,
+    );
+  }
+  assert.equal(sent, false);
+  await assert.rejects(
+    readMerged(full, async () => ({})),
+    /list of changes/,
+  );
+  await assert.rejects(
+    readMerged(full, async () => {
+      throw problem(429);
+    }),
+    /hourly limit/,
+  );
+});
+test('follow accepts a project or PR, rejects malformed links and recovers a damaged local list', () => {
+  for (const name of [
+    full,
+    ' team/shop.git ',
+    'github.com/team/shop',
+    'https://github.com/team/shop/tree/main',
+    'team/shop#9',
+    'https://github.com/team/shop/pull/9/files',
+  ]) {
+    assert.equal(projectName(name), full);
+  }
+  for (const name of [
+    '../shop',
+    'me/..',
+    'owner/name/pull/0',
+    'https://example.org/a/b',
+    'https://else.example/github.com/a/b',
+    'https://github.com/a/b/pull/oops',
+    'x/'.repeat(100),
+  ])
+    assert.equal(projectName(name), null);
+  assert.deepEqual(cleanFollowing(null), []);
+  assert.deepEqual(
+    cleanFollowing([
+      null,
+      {},
+      { full: 'a/..' },
+      { full, read: [1, 3, 3, -9, '4', null], title: 'not stored' },
+      { full: 'TEAM/Shop', read: [2] },
+    ]),
+    [{ full, read: [1, 3] }],
+  );
+  assert.equal(
+    cleanFollowing(Array.from({ length: 99 }, (_, i) => ({ full: 'owner/project' + i }))).length,
+    MAX_PROJECTS,
+  );
+});
+test('reading is scoped to project and PR and a merge landing during mark-all stays unread', async () => {
+  const other = 'elsewhere/shop';
+  const list = cleanFollowing([{ full }, { full: other }]);
+  const first = await readMerged(full, async () => [landed(2), landed(1)]);
+  const results = { [full]: first, [other]: first };
+  const old = feedItems(list, results);
+  assert.equal(old.filter((row) => row.unread).length, 4);
+  const partial = markRead(list, [{ full: 'Team/SHOP', number: 2 }]);
+  assert.equal(feedItems(partial, results).filter((row) => row.unread).length, 3);
+  assert.equal(markRead(partial, [{ full, number: 2 }]), partial);
+  assert.equal(markRead(partial, [{ full: 'other/example', number: 2 }]), partial);
+  assert.equal(
+    feedItems(
+      partial.filter((p) => p.full !== full),
+      results,
+    ).length,
+    2,
+  );
+  results[full] = await readMerged(full, async () => [
+    landed(3, '2026-11-22T00:00:00Z'),
+    landed(1),
+    landed(2),
+  ]);
+  const now = feedItems(markRead(partial, old), results);
+  assert.equal(now[0].number, 3);
+  assert.deepEqual(
+    now.map((r) => r.unread),
+    [true, false, false, false, false],
+  );
+  assert.equal(
+    markRead(
+      list,
+      Array.from({ length: 300 }, (_, i) => ({ full, number: i + 1 })),
+    )[0].read.length,
+    240,
+  );
+});
 const meta = {
   number: 24,
   title: 'Apply free shipping at $50',

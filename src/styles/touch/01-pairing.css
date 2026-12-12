@@ -1,4 +1,5 @@
 /* ---------------------------------------------------------------- pairing (a phone or iPad, first time) */
+.host-connecting,
 .pair {
   min-height: 100dvh;
   display: flex;

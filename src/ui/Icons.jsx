@@ -41,6 +41,17 @@ const PATHS = {
     </>
   ),
   plus: <path d="M12 5.5v13M5.5 12h13" />,
+  share: <path d="M12 15V3m-4 4 4-4 4 4M8 10H5v11h14V10h-3" />,
+  tick: <path d="m5 12 4.5 4.5L19 7" />,
+  refresh: <path d="M20 10a8 8 0 1 0-.7 6M20 4v6h-6" />,
+  merge: (
+    <>
+      <circle cx="6" cy="5" r="2.25" />
+      <circle cx="6" cy="19" r="2.25" />
+      <circle cx="18" cy="12" r="2.25" />
+      <path d="M6 7.25v9.5M6 7.25c0 4.75 5 4.75 9.75 4.75" />
+    </>
+  ),
   chevron: <path d="M9 6l6 6-6 6" />,
   down: <path d="M7 10l5 5 5-5" />,
   up: <path d="M7 14.5l5-5 5 5" />,

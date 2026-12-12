@@ -12,9 +12,26 @@ export function fakePrivatePull({ net }, refuseFirst = false) {
       refuseFirst = false;
       return Response.json({}, { status: 404 });
     }
+    if (url === base + 'pulls?state=closed&sort=updated&direction=desc&per_page=30')
+      return Response.json([
+        { number: 5, title: 'Closed with no merge', state: 'closed', merged_at: null },
+        {
+          number: 4,
+          title: 'New delivery cost',
+          state: 'closed',
+          merged_at: '2026-10-14T16:00:00Z',
+        },
+        {
+          number: 3,
+          title: 'A delivery estimate',
+          state: 'closed',
+          merged_at: '2026-10-12T13:30:00Z',
+        },
+      ]);
     if (url === base + 'pulls/4')
       return Response.json({
         number: 4,
+        merged: true,
         title: 'New delivery cost',
         changed_files: 1,
         additions: 1,

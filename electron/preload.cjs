@@ -169,6 +169,7 @@ contextBridge.exposeInMainWorld('bento', {
   atlasHistory: (full) => call('atlas:history', full),
   ghIssues: (full) => call('gh:issues', full),
   ghPull: (full, number) => call('gh:pull', full, number),
+  ghMerged: (full) => call('gh:merged', full),
   ghPullImpact: (full, head, paths) => call('gh:pull-impact', full, head, paths),
   atlasRefresh: (full) => call('atlas:refresh', full),
   atlasAnalyze: (root, name) => call('atlas:analyze', root, name),

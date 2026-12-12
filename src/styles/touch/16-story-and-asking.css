@@ -279,14 +279,16 @@ body.touch .ask-go:disabled {
 }
 /* the project's ⋯ menu: glass, beside the ⋯ you tapped; a row each, its picture on the right (as an iPhone's menus) */
 .app.phone .ab-act.open {
-  top: var(--at, calc(100px + env(safe-area-inset-top)));
-  right: var(--ar, 10px);
+  --menu-top: min(var(--at, calc(100px + env(safe-area-inset-top))), 40dvh);
+  top: var(--menu-top);
+  right: clamp(12px, var(--ar, 12px), 100vw - 282px);
   z-index: 46;
   width: min(270px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--menu-top) - env(safe-area-inset-bottom) - 12px);
   padding: 0;
   gap: 0;
   border-radius: 16px;
-  overflow: hidden;
+  overflow: hidden auto;
   background: color-mix(in srgb, var(--gcell) 94%, transparent);
   -webkit-backdrop-filter: blur(30px) saturate(1.8);
   backdrop-filter: blur(30px) saturate(1.8);
@@ -305,6 +307,8 @@ body.touch .ask-go:disabled {
 .app.phone .ab-act.open .chip,
 .app.phone .ab-act.open .chip.icon {
   flex-direction: row-reverse;
+  flex-shrink: 0;
+  align-items: center;
   justify-content: space-between;
   height: 46px;
   padding: 0 16px;

@@ -10,6 +10,8 @@ import {
   PULL_HELP,
 } from '../atlas/githubLinks.js';
 import Yours, { yoursOf } from './Yours.jsx';
+import Updates from './Updates.jsx';
+import { useFollowing } from '../hooks/useFollowing.js';
 import { TOUCH } from '../platform.js';
 import { t, tx } from '../i18n.js';
 import { WEB } from '../web.js';
@@ -82,6 +84,7 @@ export default function Explore({
   onConnectGitHub,
 }) {
   const [query, setQuery] = useState('');
+  const { list } = useFollowing();
   const [shelf, setShelf] = useState(1);
   const [res, setRes] = useState(null);
   const [err, setErr] = useState(null);
@@ -92,7 +95,7 @@ export default function Explore({
   useEffect(() => {
     loadRepos?.();
     const t = setInterval(() => setPh((p) => p + 1), 3000);
-    if (!TOUCH) inp.current?.focus();
+    if (!TOUCH && !list.length) inp.current?.focus();
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- loads your repos once, when Explore opens
   }, []);
@@ -148,6 +151,7 @@ export default function Explore({
             <p className="ex-sub">
               {t('See what every part does and how it all fits together, down to the code.')}
             </p>
+            <Updates projects={projects} onOpen={onOpenRepo} />
             {daily}
             <Yours projects={yoursOf(projects)} onOpen={onOpenYours || onOpenRepo} />
             {/* (on the web, where to start: three apps that open instantly, the first one lit) */}
@@ -180,6 +184,7 @@ export default function Explore({
               )}
             </p>
             <p className="ex-sub short">{t('Paste a project, a pull request, or a website.')}</p>
+            <Updates projects={projects} onOpen={onOpenRepo} onConnect={onConnectGitHub} />
           </>
         )}
 
@@ -218,7 +223,7 @@ export default function Explore({
         {!query && (
           <button className="wst-pull ex-pull" onClick={() => onOpenRepo(EXAMPLE_PULL)}>
             <Icon name="pull" size={17} />
-            <span>Walk through a real pull request</span>
+            <span>Walk through a crash fix in Bento</span>
             <Icon name="chevron" size={15} />
           </button>
         )}

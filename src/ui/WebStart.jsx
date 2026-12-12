@@ -9,6 +9,7 @@ import { parseBlob, parseRepo, parseSite } from './Explore.jsx';
 import Icon from './Icons.jsx';
 import { seenNow } from './Showcase.jsx';
 import Yours, { yoursOf } from './Yours.jsx';
+import Updates from './Updates.jsx';
 
 // projects you know, to open with one press
 const KNOWN = [
@@ -100,6 +101,7 @@ export default function WebStart({
             {PULL_HELP}
           </p>
         )}
+        <Updates projects={projects} onOpen={onOpenRepo} compact />
         <Yours projects={yours} onOpen={onOpenYours || onOpenRepo} />
         <div className="wst-known">
           {known.map(([full, name]) => (
@@ -124,7 +126,7 @@ export default function WebStart({
           }}
         >
           <Icon name="pull" size={17} />
-          <span>Walk through a real pull request</span>
+          <span>Walk through a crash fix in Bento</span>
           <Icon name="chevron" size={15} />
         </button>
         <button

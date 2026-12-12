@@ -155,6 +155,13 @@ const pass = async (theme) => {
   await p.click('.pull-learn-toggle');
   await p.waitForSelector('.pull-quiz');
   await audit('PR lesson', theme);
+  await p.click('.pull-actions .follow-project');
+  await p.click('.updates-back');
+  await p.waitForSelector('.updates-item', { timeout: 10000 });
+  await audit('followed changes', theme);
+  await p.click('.updates-manage');
+  await audit('follow projects', theme);
+  await p.click('.updates-followed button');
   await p.click('.side .recent .rl-main:has-text("hash map")');
   await p.waitForSelector('.story-head h1:not(.sr-only)');
   await audit('a lesson', theme);

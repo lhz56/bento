@@ -2,6 +2,7 @@
 // button that has an AI write the explanation.
 import { aiReady, needsMac, shareLink, used, WEB } from '../../web.js';
 import { useState } from 'react';
+import Icon from '../Icons.jsx';
 
 export function PlainCard({ atlas, onExplain }) {
   if (!WEB || atlas.status !== 'plain') return null;
@@ -27,9 +28,12 @@ export function PlainCard({ atlas, onExplain }) {
 export function ShareButton({ full }) {
   const [done, setDone] = useState(false);
   if (!WEB || !full) return null;
+  const label = done ? 'Link copied' : 'Share';
   return (
     <button
       className="chip"
+      aria-label={label}
+      title={label}
       onClick={async () => {
         used('share');
         const url = shareLink(full);
@@ -43,7 +47,8 @@ export function ShareButton({ full }) {
         } catch {}
       }}
     >
-      {done ? 'Link copied' : 'Share'}
+      <Icon name={done ? 'tick' : 'share'} size={16} />
+      <span className="lbl">{label}</span>
     </button>
   );
 }

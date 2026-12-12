@@ -61,6 +61,12 @@ Websites (`site:inspect`) work the same way, using headers, scripts and markup a
 
 `src/atlas/pullWalk.js` parses the diff into steps, each with its own original line numbers and review question when a text patch exists. `src/screens/PullScreen.jsx` renders the comparisons and map. Public step links name the file, original hunk and head revision. The reader warns when the revision has changed. The short lesson runs locally. Only an explicit request for a full lesson sends the chosen excerpt, path and teaching focus to the selected AI.
 
+### What’s changed
+
+`src/ui/Updates.jsx` opens the same walkthrough from Explore or Learn. `readMerged` in `electron/pull.cjs` requests the 30 most recently updated closed PRs per project, drops unmerged entries and sorts by merge time. An older discussion can reappear in GitHub’s results, so this is a recent sample. The feed returns only the title, number and merge time per row.
+
+`src/atlas/following.js` limits the local list to six project names and up to 240 read numbers per project. `src/hooks/useFollowing.js` stores this list in `bento.following` on each device. If storage is unavailable, changes last for that session. Titles stay in memory. Returning to the feed or bringing it back into focus reuses successful results for 15 minutes. Refresh discards them immediately, as does changing GitHub access in the browser or unpairing a device. At most two projects load together. Following creates no GitHub subscription and requires no AI.
+
 ## Shipped content
 
 The idea lessons (`src/ideas-prebuilt.json`), the path lessons (`src/path-prebuilt.json`) and three featured Atlases (`src/atlas-featured.json`), plus 12 daily bugs (`src/bugs-prebuilt.json`) are generated with the real app by `scripts/pregen-ideas.mjs`, `scripts/pregen-path.mjs` and `scripts/featured-atlas.mjs`, and checked to run without errors. The featured Atlases' facts (not their narrations) are read again with no AI by `scripts/featured-facts.mjs` whenever the engine changes (`test/atlas.test.mjs` fails until they are). They let new users learn before connecting an AI. The pre-written lessons are used only when the explanation language is English; otherwise Bento writes them fresh.

@@ -303,6 +303,7 @@ export const webBridge = {
       : (await repo()).readFile(root, filePath),
   ghPull: async (full, number, signal) =>
     (await import('./web/pull.js')).pull(full, number, signal),
+  ghMerged: async (full, signal) => (await import('./web/pull.js')).merged(full, signal),
   ghPullImpact: async (full, head, paths, publicHead, signal) =>
     (await import('./web/pull.js')).impact(full, head, paths, publicHead, signal),
   atlasMeta: async (full) => (await repo()).meta(full),

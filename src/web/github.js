@@ -18,6 +18,7 @@ export function setToken(token) {
     const t = String(token || '').trim();
     if (t) localStorage.setItem(KEY, t);
     else localStorage.removeItem(KEY);
+    window.dispatchEvent(new Event('bento:github-access'));
   } catch {}
 }
 /** what a token looks like: GitHub's own prefixes, so a pasted sentence isn't kept by mistake @param {string} t */

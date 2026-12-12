@@ -28,6 +28,7 @@ export const firstVisit = () => {
     return (
       !localStorage.getItem(SEEN) &&
       !fragmentRepo(location.hash) &&
+      ask.get('updates') !== '1' &&
       !['repo', 'code', 'error', 'daily', 'design', 'puzzle', 'idea'].some((k) => ask.has(k))
     );
   } catch {

@@ -33,6 +33,31 @@ function problem(status, limited = false) {
   return new Error('Couldn’t reach GitHub. Check your connection and try again.');
 }
 
+// One bounded read per followed project. Updated order admits old PRs merged today, but also old
+// discussions with new comments. Only an actual merge earns a place, ordered by the merge itself.
+/** @param {string} full @param {(path:string) => Promise<any>} get */
+async function readMerged(full, get) {
+  if (!validRepo(full)) throw new Error('Enter a GitHub project as owner/name.');
+  const path = `repos/${full}/pulls?state=closed&sort=updated&direction=desc&per_page=30`;
+  const rows = await get(path);
+  if (!Array.isArray(rows)) throw new Error('GitHub didn’t send a list of changes. Try again.');
+  const seen = new Set();
+  const merges = [];
+  for (const row of rows.slice(0, 30)) {
+    const number = count(row?.number);
+    if (!number || number > 9999999999 || seen.has(number)) continue;
+    if (typeof row.merged_at !== 'string' || row.state !== 'closed') continue;
+    const mergedAt = Date.parse(row.merged_at);
+    if (!Number.isFinite(mergedAt) || mergedAt <= 0) continue;
+    seen.add(number);
+    // Drop bodies, refs, users and URLs before data crosses the bridge. Links are built from full + number.
+    const title = typeof row.title === 'string' ? row.title.trim().slice(0, 500) : '';
+    merges.push({ number, title: title || `Pull request #${number}`, mergedAt });
+  }
+  merges.sort((a, b) => b.mergedAt - a.mergedAt || b.number - a.number);
+  return { merges, limited: rows.length >= 30 };
+}
+
 // Large patches are still listed. Limit how much code crosses the phone bridge and how much the browser keeps.
 const PATCH_LIMIT = 160_000;
 const TOTAL_LIMIT = 3_000_000;
@@ -265,4 +290,4 @@ async function readBlob(full, sha, get) {
   return new TextDecoder().decode(Uint8Array.from(atob(blob.content), (s) => s.charCodeAt(0)));
 }
 
-module.exports = { readPull, readImpact, problem };
+module.exports = { readPull, readImpact, readMerged, problem };

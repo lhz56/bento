@@ -16,6 +16,7 @@ import { t } from '../i18n.js';
 import { fmtStars, bestBuiltin, projectNames, namesALesson } from '../findProject.js';
 import { invalidPull, parsePull, parseRepo, PULL_HELP } from '../atlas/githubLinks.js';
 import Icon from './Icons.jsx';
+import Updates from './Updates.jsx';
 import IdeaFlow from './IdeaFlow.jsx';
 import { mod, TOUCH } from '../platform.js';
 import { REGIONS } from '../skills.js';
@@ -543,6 +544,7 @@ export default function Home({
           )}
           {choice && <ProjectChoice choice={choice} onChoose={onChoose} />}
 
+          <Updates onOpen={onOpenRepo} onConnect={onSetup} compact />
           <IdeaFlow
             samples={samples}
             onOpen={onOpen}

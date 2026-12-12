@@ -79,7 +79,11 @@ export function Hero({
             </button>
             <button
               className="ph-round"
-              aria-label="More: fork, GitHub, compare, notes"
+              aria-label={
+                atlas.src?.kind === 'github'
+                  ? 'More project actions including Follow'
+                  : 'More project actions'
+              }
               onClick={onMore}
             >
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

@@ -70,9 +70,15 @@ The whole app as one picture. Click any part for the real word. Watch a request 
 
 ### Walk through a pull request.
 
-Paste [Bento’s Tests tab fix](https://github.com/lhz56/bento/pull/3) into Learn or Explore. Pick a file on the map, switch between **Before** and **After**, then try **Teach me this change**. Can you tell which line keeps the Tests tab from opening when a lesson has no tests?
+[Walk through Bento’s Tests tab fix](https://takeitapart.app/try/?repo=lhz56/bento/pull/3&from=readme) or paste a GitHub pull request into Learn or Explore. Pick a file on the map, switch between **Before** and **After**, then try **Teach me this change**. Can you tell which line keeps the Tests tab from opening when a lesson has no tests?
 
-The walkthrough works without an AI. You can share a step from a public pull request or ask your connected AI for a full lesson. The [optional GitHub extension](extension/README.md) adds **Open in Bento** to projects and **Explain with Bento** to pull requests. Both features are available from source.
+The walkthrough works without an AI. You can share a step from a public pull request or ask your connected AI for a full lesson. The [optional GitHub extension](extension/README.md) adds **Open in Bento** to projects and **Explain with Bento** to pull requests.
+
+### Follow what changes.
+
+Choose **Follow** on a project or pull request, or [pick projects in What’s changed](https://takeitapart.app/try/?updates=1). When you return, open any merge to walk through the code. Filter by project or mark the list read.
+
+Bento checks the 30 most recently updated closed pull requests per project and shows the ones that merged, newest merge first. Follow up to six projects on this device. The list stores project names and read PR numbers locally. Following in Bento leaves your GitHub notification settings alone. The walkthrough and feed are available on the web and in builds from source.
 
 ## ▍In the box
 

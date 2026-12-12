@@ -159,6 +159,9 @@ function createRemote() {
     ));
   }
   function forgetKey() {
+    clearTimeout(retryTimer);
+    lastSent.clear();
+    hostInfo = null;
     key = null;
     client = null;
     try {
@@ -299,6 +302,7 @@ function createRemote() {
     storeGet: () => call('store:get'),
     storeSet: async (key, value) => {
       if (!SHARED.test(key)) return true;
+      if (state === 'unpaired') return false;
       let timer;
       try {
         timer = JSON.stringify(value);
@@ -307,9 +311,11 @@ function createRemote() {
       }
       if (lastSent.get(key) === timer) return true; // nothing new: don't send it again
       lastSent.set(key, timer);
-      return call('store:set', key, value).catch((e) => {
-        lastSent.delete(key);
-        throw e;
+      return call('store:set', key, value).catch(() => {
+        // A queued local save can finish after the Mac removes this device. The connection
+        // already reports offline/unpaired. Keep the local edit eligible for the next sync.
+        if (lastSent.get(key) === timer) lastSent.delete(key);
+        return false;
       });
     },
     usage: () => call('usage:get'),
@@ -372,6 +378,7 @@ function createRemote() {
     atlasHistory: (full) => call('atlas:history', full),
     ghIssues: (full) => call('gh:issues', full),
     ghPull: (full, number) => call('gh:pull', full, number),
+    ghMerged: (full) => call('gh:merged', full),
     ghPullImpact: (full, head, paths) => call('gh:pull-impact', full, head, paths),
     atlasRefresh: (full) => call('atlas:refresh', full),
     atlasAnalyze: (root, name) => call('atlas:analyze', root, name),

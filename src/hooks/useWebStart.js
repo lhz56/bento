@@ -21,6 +21,14 @@ export default function useWebStart({
   const reopen = ({ repo, file, part, rev }) =>
     file && openRepoAt ? openRepoAt(repo, file, { part, rev }) : openRepo(repo);
   const [notice, setNotice] = useState(null);
+  // A deep link goes straight to its destination. Don't briefly mount Explore and fetch every
+  // followed project (and a search) before opening the requested walkthrough or finishing sign-in.
+  const [opening, setOpening] = useState(
+    () =>
+      WEB &&
+      (!!fragmentRepo(location.hash) ||
+        /[?&](repo|code|daily|puzzle|design|idea)=/.test(location.search)),
+  );
   useEffect(() => {
     if (!WEB || ran.current) return;
     ran.current = true;
@@ -41,7 +49,7 @@ export default function useWebStart({
       used(`from-${kind}`);
       openers[kind](id);
     }
-    import('../web/ai.js').then(async ({ cameBack, finishSignIn }) => {
+    const open = async ({ cameBack, finishSignIn }) => {
       // went to sign in and came back without doing it: counted (never who), and you're put back where you were
       const left = cameBack();
       if (left) {
@@ -86,7 +94,8 @@ export default function useWebStart({
       } else setNotice(back.error);
       if (back.then?.repo) reopen(back.then);
       else if (back.ok && back.then?.q) askLesson(back.then.q, back.then.o || {});
-    });
+    };
+    import('../web/ai.js').then(open).finally(() => setOpening(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the page opens
   }, []);
   useEffect(() => {
@@ -94,5 +103,5 @@ export default function useWebStart({
     const timer = setTimeout(() => setNotice(null), 6000);
     return () => clearTimeout(timer);
   }, [notice]);
-  return notice;
+  return { notice, opening };
 }

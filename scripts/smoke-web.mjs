@@ -224,11 +224,34 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   const privatePull = { net: { fetch: () => Promise.reject(new Error('Unexpected request')) } };
   fakePrivatePull(privatePull);
   const privateReads = [];
+  let feedReads = 0;
+  let nextMerge = false;
+  let feedLimited = false;
   context.on('request', (r) => {
     if ((r.headers().authorization || '').includes(TOKEN)) sentToken.push(new URL(r.url()).host);
   });
   await context.route('https://api.github.com/**', (route) => {
     const url = route.request().url();
+    if (url.includes('/repos/lhz56/bento/pulls?')) {
+      feedReads++;
+      if (feedLimited) return route.fulfill(json({}, 429));
+      const row = (number, title, day) => ({
+        number,
+        title,
+        state: 'closed',
+        merged_at: day ? `2026-10-${day}T12:00:00Z` : null,
+      });
+      return route.fulfill(
+        json([
+          row(1, 'The first merge', 11),
+          row(10, 'Closed without merging', null),
+          row(3, 'A lesson without tests', 17),
+          row(2, 'The second merge', 12),
+          ...(nextMerge ? [row(7, 'A later fix', 20)] : []),
+        ]),
+      );
+    }
+    if (url.includes('/repos/quiet/project/pulls?')) return route.fulfill(json([]));
     if (url.includes('/repos/lhz56/bento/pulls/3')) {
       const fix = {
         filename: 'src/ui/Stage.jsx',
@@ -814,6 +837,29 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     if (small.length) throw new Error(`too small: ${small.join(', ')}`);
     if (process.env.SHOTS)
       await page.screenshot({ path: `${process.env.SHOTS}/tap-${Date.now()}.png` });
+  });
+
+  await step('a project can be followed and unfollowed from its actions', async () => {
+    const phone = /iPhone/.test(label);
+    const button = page.locator('.ab-act .follow-project');
+    for (const action of ['Follow', 'Unfollow']) {
+      if (phone) await page.locator('.ph-round').tap();
+      await button.waitFor();
+      // On a phone the accessible name becomes the entire visible menu row. A long project
+      // name here pushes the actual action out of view.
+      if ((await button.getAttribute('aria-label')) !== `${action} in Bento`)
+        throw new Error('unclear Follow action');
+      if (phone) {
+        if ((await button.evaluate((el) => el.clientHeight)) < 44)
+          throw new Error('Follow is too small to tap');
+        await button.tap();
+      } else await button.click();
+      await page.locator(`.follow-project[aria-pressed="${action === 'Follow'}"]`).waitFor({
+        state: 'attached',
+      });
+    }
+    if (await page.evaluate(() => localStorage.getItem('bento.following')))
+      throw new Error('the last unfollowed project was kept');
   });
 
   await step('opened again, it comes from this browser', async () => {
@@ -1696,10 +1742,13 @@ for (const { label, type, device, launch = {} } of browsers.filter(
           throw new Error('the map rendered too many rows at once');
         const search = page.locator('.pull-tree input');
         await search.fill('2999.js');
-        const match = page.locator('.pull-paths button').first();
+        const match = page.locator('.pull-paths button', { hasText: '2999.js' });
         if (phone) await match.tap();
         else await match.click();
         await page.locator('.pull-filehead', { hasText: '2999.js' }).waitFor({ timeout: 5000 });
+        // The map moves focus to the change on the next frame. Verify it landed there before
+        // typing into a different control, even on a phone that is still scrolling to the diff.
+        await page.locator('.pull-detail:focus').waitFor({ timeout: 5000 });
         const seek = page.locator('.pull-seek input');
         await seek.fill('3000');
         await seek.press('Enter');
@@ -1712,6 +1761,226 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         await page.waitForLoadState('networkidle');
       } finally {
         if (phone) await page.setViewportSize(size);
+      }
+    },
+  );
+
+  await step(
+    'follow a project, reopen, read a merge and catch a new one without an AI',
+    async () => {
+      const before = asked.length;
+      await page.goto(`${base}/try/?repo=lhz56/bento/pull/3`);
+      await page.locator('.pull-row.is-line').waitFor({ timeout: 15000 });
+      await press('.pull-actions .follow-project');
+      await page.locator('.updates-back').waitFor();
+      if (feedReads) throw new Error('fetched the feed inside the PR');
+      await page.waitForLoadState('networkidle');
+      await page.goto(`${base}/try/`);
+      const item = page.locator('.updates-item');
+      await item.first().waitFor({ timeout: 15000 });
+      const numbers = () =>
+        item.evaluateAll((els) => els.map((el) => Number(el.dataset.number)).join());
+      if (
+        (await numbers()) !== '3,2,1' ||
+        (await page.locator('.updates-item.unread').count()) !== 2
+      )
+        throw new Error('wrong merge order, duplicates or read state');
+      if (device.hasTouch) await item.first().tap();
+      else await item.first().click();
+      await page
+        .locator('.pull-row.is-line', { hasText: 'lesson?.tests' })
+        .waitFor({ timeout: 10000 });
+      await page.goBack();
+      await item.first().waitFor({ timeout: 10000 });
+      if (feedReads !== 1) throw new Error('Back spent another API request');
+      await press('.updates-read');
+      if (await page.locator('.updates-item.unread').count())
+        throw new Error('mark all read failed');
+      nextMerge = true;
+      await press('.updates-refresh');
+      await page.locator('.updates-item.unread[data-number="7"]').waitFor({ timeout: 10000 });
+      if ((await page.locator('.updates-item.unread').count()) !== 1)
+        throw new Error('old changes returned');
+      await press('.updates-bottom button');
+      if ((await numbers()) !== '7,3,2,1') throw new Error('show more missed a merge');
+      await page.waitForLoadState('networkidle');
+      await page.goto(`${base}/try/?repo=lhz56/bento/pull/3`);
+      await page.locator('.pull-row.is-line').waitFor({ timeout: 10000 });
+      if (feedReads !== 2) throw new Error('a deep link checked other projects');
+      await press('.updates-back');
+      await page.locator('.updates-item.unread[data-number="7"]').waitFor({ timeout: 10000 });
+      if ((await page.locator('.updates-item.unread').count()) !== 1)
+        throw new Error('reload lost read state');
+      if (asked.length !== before) throw new Error('following or opening a merge asked an AI');
+    },
+  );
+
+  await step(
+    'feed handles private access, filtering, rate limits and removing the last project',
+    async () => {
+      const size = page.viewportSize();
+      const sent = sentToken.length;
+      const item = page.locator('.updates-item');
+      const add = async (name) => {
+        await page.locator('.updates-projects form input').fill(name);
+        await page.locator('.updates-projects form').evaluate((el) => el.requestSubmit());
+      };
+      try {
+        if (device.hasTouch) await page.setViewportSize({ width: 320, height: 640 });
+        await press('.updates-manage');
+        const reads = feedReads;
+        for (const bad of ['https://example.com/owner/name', 'LHZ56/Bento#3']) {
+          await add(bad);
+          await page.locator('.updates-projects [role=alert]').waitFor({ timeout: 5000 });
+        }
+        if (feedReads !== reads) throw new Error('a bad project triggered a read');
+        await add('github.com/bento-test/shop/pull/4');
+        await page.locator('.updates-trouble').waitFor({ timeout: 10000 });
+        await press('.updates-trouble summary');
+        await page.locator('.updates-trouble input').fill(TOKEN);
+        await press('.updates-trouble .ght button');
+        await page.locator('.updates-item[data-number="4"]').waitFor({ timeout: 10000 });
+        if (!privateReads.some((url) => url.includes('pulls?state=closed')))
+          throw new Error('no private feed request');
+        if (sentToken.slice(sent).some((host) => host !== 'api.github.com'))
+          throw new Error('token left GitHub');
+        const select = page.locator('.updates-filters select');
+        await select.selectOption('bento-test/shop');
+        if ((await item.count()) !== 2) throw new Error('project filter is wrong');
+        await press('.updates-read');
+        await select.selectOption('');
+        if ((await page.locator('.updates-item.unread').count()) !== 1)
+          throw new Error('mark project read changed another project');
+        if (await page.locator('.updates').evaluate((e) => e.scrollWidth > e.clientWidth + 1))
+          throw new Error('feed overflows');
+        const saved = await page.evaluate(() => localStorage.getItem('bento.following'));
+        if (/delivery|lesson without|later fix|github_pat_/i.test(saved))
+          throw new Error('private title or token saved');
+        if (counted.some((b) => /bento-test|delivery cost|lhz56|later fix|github_pat_/i.test(b)))
+          throw new Error('private information in counts');
+        feedLimited = true;
+        await press('.updates-refresh');
+        await page
+          .locator('.updates-trouble', { hasText: 'hourly limit' })
+          .waitFor({ timeout: 10000 });
+        await page.locator('.updates-item[data-number="4"]').waitFor({ timeout: 10000 });
+        feedLimited = false;
+        await press('.updates-refresh');
+        await page.locator('.updates-item[data-number="7"]').waitFor({ timeout: 10000 });
+        await add('quiet/project');
+        await select.selectOption('quiet/project');
+        await page
+          .locator('.updates-note', { hasText: 'No recent merges' })
+          .waitFor({ timeout: 10000 });
+        await select.selectOption('');
+        // Forgetting a token in a different tab must also remove private titles from this one.
+        const otherTab = await context.newPage();
+        try {
+          await otherTab.goto(`${base}/robots.txt`);
+          await otherTab.evaluate(() => localStorage.removeItem('bento.web.gh'));
+        } finally {
+          await otherTab.close();
+        }
+        await page.bringToFront();
+        await page
+          .locator('.updates-trouble', { hasText: 'bento-test/shop' })
+          .waitFor({ timeout: 10000 });
+        if (await page.locator('.updates-item', { hasText: 'New delivery cost' }).count())
+          throw new Error('a private title survived a change of account');
+        for (let i = 0; i < 3; i++) await press('.updates-followed button');
+        if (
+          (await item.count()) ||
+          (await page.evaluate(() => !!localStorage.getItem('bento.following')))
+        )
+          throw new Error('unfollow left a subscription or a private title');
+        await page.waitForLoadState('networkidle');
+      } finally {
+        feedLimited = false;
+        await page.evaluate(() => {
+          localStorage.removeItem('bento.web.gh');
+          localStorage.removeItem('bento.following');
+        });
+        if (device.hasTouch) await page.setViewportSize(size);
+      }
+    },
+  );
+
+  await step(
+    'the homepage opens a fresh feed and explains when following lasts only for this tab',
+    async () => {
+      await page.goto(`${base}/`);
+      await page.evaluate(() => localStorage.removeItem('bento.web.seen'));
+      const reads = feedReads;
+      await press('.updates-link');
+      await page.locator('.updates-projects form').waitFor({ timeout: 15000 });
+      if (feedReads !== reads || (await page.locator('.guide-card').count()))
+        throw new Error('suggested projects were fetched before consent or covered by the tour');
+      await page.evaluate(() => {
+        const real = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          if (key === 'bento.following') throw new DOMException('Full', 'QuotaExceededError');
+          return real.call(this, key, value);
+        };
+      });
+      await press('.updates-suggestions button[aria-label="Follow lhz56/bento"]');
+      await page.locator('.updates-item').first().waitFor({ timeout: 10000 });
+      await page
+        .locator('.updates-note', { hasText: 'this session only' })
+        .waitFor({ timeout: 5000 });
+      if (!counted.some((b) => b.includes('try:updates-arrive')))
+        throw new Error('feed visit missing');
+      if (await page.evaluate(() => !!localStorage.getItem('bento.following')))
+        throw new Error('unexpected saved list');
+      await page.waitForLoadState('networkidle');
+    },
+  );
+
+  await step(
+    'adding six projects on a slow connection reads each once, two at a time',
+    async () => {
+      await page.goto(`${base}/try/?updates=1`);
+      const form = page.locator('.updates-projects form');
+      await form.waitFor({ timeout: 10000 });
+      const batch = /^https:\/\/api\.github\.com\/repos\/six\/project\d\/pulls\?/;
+      const calls = [];
+      let unblock;
+      const barrier = new Promise((resolve) => {
+        unblock = resolve;
+      });
+      await context.route(batch, async (route) => {
+        calls.push(new URL(route.request().url()).pathname);
+        await barrier;
+        await route.fulfill(
+          json([
+            {
+              number: 8,
+              title: 'A recent change',
+              state: 'closed',
+              merged_at: new Date().toISOString(),
+            },
+          ]),
+        );
+      });
+      try {
+        const pending = page.waitForRequest(/\/repos\/six\/project2\/pulls\?/, { timeout: 10000 });
+        for (let i = 1; i <= 6; i++) {
+          await form.locator('input').fill(`six/project${i}`);
+          await form.evaluate((el) => el.requestSubmit());
+          if (i === 2) await pending;
+        }
+        await page.locator('.updates-filters select').selectOption('');
+        if (calls.length !== 2) throw new Error(`${calls.length} simultaneous requests`);
+        unblock();
+        await page.locator('.updates-count', { hasText: '6 unread' }).waitFor({ timeout: 10000 });
+        if (calls.length !== 6 || new Set(calls).size !== 6)
+          throw new Error('an in-flight read restarted');
+        const count = await page.locator('.updates-count').innerText();
+        if (!count.includes('6 merged in the last 24h')) throw new Error('wrong daily count');
+        await page.waitForLoadState('networkidle');
+      } finally {
+        unblock();
+        await context.unroute(batch);
+        await page.evaluate(() => localStorage.removeItem('bento.following'));
       }
     },
   );

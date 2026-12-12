@@ -35,6 +35,7 @@ import { Donut, Language, Hotspots } from './atlas/Overview.jsx';
 import { Study } from './atlas/Study.jsx';
 import { Toolbelt } from './atlas/Toolbelt.jsx';
 import { PlainCard, ShareButton } from './atlas/PlainCard.jsx';
+import FollowProject from './FollowProject.jsx';
 import { mergeTools, findTool } from './atlas/toolModel.js';
 
 const SECTIONS = [
@@ -118,8 +119,10 @@ export default function Atlas({
   const [forkState, setForkState] = useState(null);
   const [copied, setCopied] = useState(false);
   const [acts, setActs] = useState(/** @type {false | true | DOMRect} */ (false)); // on a phone, the project's actions open from ⋯ (where that ⋯ is, to open beside it)
-  const openActs = (e) =>
-    setActs((o) => (o ? false : e?.currentTarget?.getBoundingClientRect?.() || true));
+  const openActs = (e) => {
+    const anchor = e?.currentTarget?.getBoundingClientRect?.();
+    setActs((o) => (o ? false : anchor || true));
+  };
   const phone = useNarrow(); // a phone (or a narrow window): the Atlas as a phone page (AtlasPhone.jsx)
 
   const stack = useMemo(() => {
@@ -527,6 +530,7 @@ export default function Atlas({
                 <ShareButton full={atlas.src?.full} />
                 {atlas.src?.kind === 'github' && (
                   <>
+                    <FollowProject full={atlas.src.full || meta.full} chip />
                     <button
                       className="chip"
                       aria-label="Fork into your GitHub"

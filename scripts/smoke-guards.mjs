@@ -334,6 +334,20 @@ await step(
       'the diff went into history',
     );
     must(!fs.existsSync(path.join(profile, 'repos', 'bento-test', 'shop')), 'cloned a project');
+    await view.locator('.follow-project').click();
+    await view.locator('.updates-back').click();
+    await view.locator('.updates-item[data-number="4"]').waitFor({ timeout: 10000 });
+    must((await view.locator('.updates-item.unread').count()) === 1, 'wrong unread count');
+    await view.locator('.updates-read').click();
+    must(!(await view.locator('.updates-item.unread').count()), 'didn’t mark the list read');
+    const saved = await view.evaluate(() => localStorage.getItem('bento.following'));
+    must(
+      saved.includes('bento-test/shop') && !/cost|delivery/i.test(saved),
+      'kept a private title',
+    );
+    await view.locator('.updates-manage').click();
+    await view.locator('.updates-followed button').click();
+    must(!(await view.locator('.updates-item').count()), 'stale private results after unfollowing');
   },
 );
 
