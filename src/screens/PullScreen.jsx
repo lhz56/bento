@@ -56,6 +56,7 @@ export default function PullScreen({
         const start = startAt(walk.steps, focus, pr.head);
         setAt(start.index);
         setWarning(start.warning);
+        setImpact(pr.savedImpact || null);
         setSnapshot({ pr, ...walk, startPath: walk.steps[start.index]?.file.p });
         if (pr.state === 'Merged') readChanges([{ full, number }]);
         ready.current();
@@ -71,7 +72,7 @@ export default function PullScreen({
   }, [api, key, full, number, focus, retry]);
 
   useEffect(() => {
-    if (!snapshot) return undefined;
+    if (!snapshot || snapshot.pr.savedImpact) return undefined;
     const { pr, files } = snapshot;
     const selected = trace?.path || snapshot.startPath;
     const paths = files.filter((f) => f.lang && f.status !== 'removed' && !f.asset).map((f) => f.p);
@@ -224,6 +225,7 @@ export default function PullScreen({
               <h1>{pr.title}</h1>
               <div className="pull-meta">
                 <span className={`pull-state is-${pr.state.toLowerCase()}`}>{pr.state}</span>
+                {pr.savedImpact && <span role="status">Saved example</span>}
                 {pr.author && <span>@{pr.author}</span>}
                 {pr.target && (
                   <span>

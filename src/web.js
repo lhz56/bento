@@ -301,8 +301,24 @@ export const webBridge = {
     root === DEMO_ROOT
       ? ((await demo()).DEMO_FILES[filePath] ?? '')
       : (await repo()).readFile(root, filePath),
-  ghPull: async (full, number, signal) =>
-    (await import('./web/pull.js')).pull(full, number, signal),
+  async ghPull(full, number, signal) {
+    const { pull, example } = await import('./web/pull.js');
+    try {
+      return await pull(full, number, signal);
+    } catch (err) {
+      // A whole classroom can share one anonymous GitHub allowance. Only the public
+      // walkthrough has a saved copy. A sign-in error or a missing PR must still surface.
+      if (
+        signal.aborted ||
+        full !== example.full ||
+        number !== example.number ||
+        !['rate', 'net'].includes(failKind(err))
+      )
+        throw err;
+      usedOnce('pull-saved');
+      return example;
+    }
+  },
   ghMerged: async (full, signal) => (await import('./web/pull.js')).merged(full, signal),
   ghPullImpact: async (full, head, paths, publicHead, signal) =>
     (await import('./web/pull.js')).impact(full, head, paths, publicHead, signal),

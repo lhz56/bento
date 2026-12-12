@@ -476,6 +476,10 @@ body.mac .app.side-closed .pull-top {
   min-width: 86px;
   justify-content: center;
 }
+/* The label can change from Next to Finish while the tap is still fading. */
+body.touch .pull-next.pressed {
+  opacity: 0.8;
+}
 .pull-track {
   height: 5px;
   background: var(--bg-3);

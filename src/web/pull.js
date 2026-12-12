@@ -2,6 +2,9 @@
 // A public tree can use the raw host for source files. Private files stay on GitHub's authenticated API.
 import { readImpact, readPull, readMerged, problem } from '../../electron/pull.cjs';
 import { API, gh } from './github.js';
+// Both patches from the merged Bento #3 and the direct imports of its three related files
+// at 0ec6d54. Keep them with the reader so the public example survives a GitHub outage.
+export { default as example } from './pull-example.json';
 
 function github(signal) {
   return async (path) => {

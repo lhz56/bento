@@ -227,11 +227,13 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   let feedReads = 0;
   let nextMerge = false;
   let feedLimited = false;
+  let pullError = 0;
   context.on('request', (r) => {
     if ((r.headers().authorization || '').includes(TOKEN)) sentToken.push(new URL(r.url()).host);
   });
   await context.route('https://api.github.com/**', (route) => {
     const url = route.request().url();
+    if (pullError && /\/pulls\/\d+/.test(url)) return route.fulfill(json({}, pullError));
     if (url.includes('/repos/lhz56/bento/pulls?')) {
       feedReads++;
       if (feedLimited) return route.fulfill(json({}, 429));
@@ -1062,13 +1064,15 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     'going to sign in and coming back without doing it puts you back in your project',
     async () => {
       await page.goto(`${base}/try/`);
+      // Let this visit finish checking for a pending sign-in before staging one for the next visit.
+      await page.locator('.ex-start-i').first().waitFor();
+      await page.waitForLoadState('networkidle');
       await page.evaluate(() =>
         sessionStorage.setItem(
           'bento.web.signin',
           JSON.stringify({ verifier: 'v', state: 's', then: { repo: 'me/tiny' } }),
         ),
       );
-      await page.waitForLoadState('networkidle');
       await page.goto(`${base}/try/`);
       await page.locator('.plain-card').waitFor({ timeout: 15000 });
       if (await page.evaluate(() => sessionStorage.getItem('bento.web.signin')))
@@ -1169,9 +1173,10 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       await page.locator('#atlas-ask').press('Enter');
       await page.locator('.aq-hit').first().waitFor({ timeout: 15000 });
       await press('.aq-hit');
-      await page
-        .getByRole('button', { name: 'Explain it line by line' })
-        .evaluate((el) => el.click());
+      // The drawer paints before its file arrives. A DOM click on the disabled button is lost.
+      const explain = page.getByRole('button', { name: 'Explain it line by line' });
+      if (device.hasTouch) await explain.tap();
+      else await explain.click();
       await page.locator('.dr-walk').waitFor({ timeout: 15000 });
       await page.locator('.note-pin').first().waitFor({ timeout: 15000 });
       await noSheet();
@@ -1515,6 +1520,40 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     await page.evaluate(() => localStorage.setItem('bento.web.seen', '1'));
     await page.waitForLoadState('networkidle');
   });
+
+  await step(
+    'when GitHub limits reads, only the public example has a saved walkthrough',
+    async () => {
+      const example = `${base}/try/?repo=lhz56/bento/pull/3&from=home`;
+      const saved = page.locator('.pull-meta [role=status]', { hasText: 'Saved example' });
+      try {
+        pullError = 429;
+        await page.goto(example);
+        await saved.waitFor({ timeout: 10000 });
+        await page.locator('.pull-row.is-line', { hasText: 'lesson?.tests' }).waitFor();
+        const map = await page.locator('.pull-impact').innerText();
+        if (!map.includes('Desk.jsx') || !map.includes('Tests.jsx'))
+          throw new Error('missing the files on either side of Stage.jsx');
+        await press('.pull-learn-toggle');
+        await press('.pull-quiz button:last-child');
+        await page.locator('.pull-quiz [role=status]', { hasText: 'right' }).waitFor();
+        pullError = 0;
+        await press('.pull-refresh');
+        await page.locator('.pull-heading h1', { hasText: /^A lesson without tests$/ }).waitFor();
+        if (await saved.count()) throw new Error('refresh kept the saved copy');
+        pullError = 429;
+        await page.goto(`${base}/try/?repo=me/shop/pull/3`);
+        await page.locator('.pull-wait [role=alert]', { hasText: 'hourly limit' }).waitFor();
+        await page.goto(`${base}/try/?repo=lhz56/bento/pull/4`);
+        await page.locator('.pull-wait [role=alert]', { hasText: 'hourly limit' }).waitFor();
+        pullError = 404;
+        await page.goto(example);
+        await page.locator('.pull-wait [role=alert]', { hasText: 'number' }).waitFor();
+      } finally {
+        pullError = 0;
+      }
+    },
+  );
 
   await step(
     'a PR link from the homepage opens its own diff, map, tests and lesson without AI',

@@ -1,0 +1,84 @@
+{
+  "full": "lhz56/bento",
+  "number": 3,
+  "head": "0ec6d543d9b2e10b48fc53ecec860d61f4f49057",
+  "base": "459a3385274ba9943a8c333208981bf1c6d8cab8",
+  "private": false,
+  "publicHead": true,
+  "title": "A lesson without tests opens after one on the Tests tab",
+  "author": "tuvtran",
+  "description": "",
+  "state": "Merged",
+  "target": "main",
+  "commits": 1,
+  "plus": 4,
+  "minus": 2,
+  "total": 2,
+  "files": [
+    {
+      "p": "src/ui/Stage.jsx",
+      "from": null,
+      "status": "modified",
+      "plus": 3,
+      "minus": 1,
+      "patch": "@@ -102,7 +102,9 @@ export default function Stage(props) {\n         {tab === 'output' && (!pred || pred.phase === 'done') && <Output {...props} />}\n         {tab === 'steps' && <Steps {...props} />}\n         {tab === 'growth' && <Growth {...props} />}\n-        {tab === 'tests' && <Tests {...props} />}\n+        {/* Desk keeps its tab across lessons until an effect resets it, so the first render of a\n+            lesson without tests can still ask for this tab */}\n+        {tab === 'tests' && lesson?.tests && <Tests {...props} />}\n       </div>\n     </div>\n   );",
+      "clipped": false,
+      "lang": "JavaScript",
+      "layer": "ui",
+      "sub": "",
+      "asset": false,
+      "lock": false
+    },
+    {
+      "p": "src/ui/stage/Tests.jsx",
+      "from": null,
+      "status": "modified",
+      "plus": 1,
+      "minus": 1,
+      "patch": "@@ -2,7 +2,7 @@\n import { t } from '../../i18n.js';\n \n export function Tests({ lesson, tests, onRunTests, testing }) {\n-  const cases = lesson.tests.cases || [];\n+  const cases = lesson.tests?.cases || [];\n   const allOk = tests && tests.length && tests.every((r) => r.ok);\n   const fmtArgs = (a) => a.map((x) => JSON.stringify(x)).join(', ');\n   return (",
+      "clipped": false,
+      "lang": "JavaScript",
+      "layer": "ui",
+      "sub": "",
+      "asset": false,
+      "lock": false
+    }
+  ],
+  "savedImpact": {
+    "links": [
+      {
+        "p": "src/ui/Stage.jsx",
+        "layer": "ui",
+        "sub": "",
+        "loaded": true,
+        "imports": [
+          "src/ui/stage/Tests.jsx"
+        ],
+        "packages": [
+          "react"
+        ]
+      },
+      {
+        "p": "src/ui/stage/Tests.jsx",
+        "layer": "ui",
+        "sub": "",
+        "loaded": true,
+        "imports": [],
+        "packages": []
+      },
+      {
+        "p": "src/ui/Desk.jsx",
+        "layer": "ui",
+        "sub": "",
+        "loaded": true,
+        "imports": [
+          "src/ui/Stage.jsx"
+        ],
+        "packages": []
+      }
+    ],
+    "read": 3,
+    "of": 3,
+    "truncated": true
+  }
+}
