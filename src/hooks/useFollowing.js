@@ -21,7 +21,7 @@ function read() {
     return [];
   }
 }
-let state = { list: read(), results: {}, temporary: false, revision: 0 };
+let state = { list: read(), results: {}, temporary: false, revision: 0, retry: 0 };
 function publish(patch) {
   state = { ...state, ...patch };
   for (const notify of listeners) notify();
@@ -75,6 +75,14 @@ export function readChanges(items) {
 export function refreshChanges() {
   publish({ results: {}, revision: state.revision + 1 });
 }
+// Retry the errors the reader can see. Leave successful lists and pending requests alone.
+export function retryChanges(failed) {
+  const results = { ...state.results };
+  for (const { full } of failed) {
+    if (results[full]?.error) delete results[full];
+  }
+  publish({ results, retry: state.retry + 1 });
+}
 if (WEB) window.addEventListener('bento:github-access', refreshChanges);
 window.bentoRemote?.on((connection) => {
   if (connection === 'unpaired') refreshChanges();
@@ -86,7 +94,7 @@ window.addEventListener('storage', (e) => {
 
 export function useChanges() {
   const value = useFollowing();
-  const { list, revision } = value;
+  const { list, revision, retry } = value;
   const names = list.map((p) => p.full).join(' ');
   const pending = useRef(new Map()).current;
   // Only a new access token, an explicit refresh or leaving the feed invalidates *all* reads.
@@ -139,6 +147,6 @@ export function useChanges() {
       document.removeEventListener('visibilitychange', check);
       window.removeEventListener('focus', check);
     };
-  }, [names, revision, pending]);
+  }, [names, revision, pending, retry]);
   return value;
 }

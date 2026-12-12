@@ -6,6 +6,7 @@ import {
   follow,
   readChanges,
   refreshChanges,
+  retryChanges,
   unfollow,
   useChanges,
 } from '../hooks/useFollowing.js';
@@ -29,7 +30,7 @@ const dateLabel = (ms) => {
   });
 };
 
-function Projects({ list, projects, onAdded }) {
+function Projects({ list, projects, onAdded, focusManage }) {
   const [input, setInput] = useState('');
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
@@ -60,6 +61,10 @@ function Projects({ list, projects, onAdded }) {
       setError('');
       setNote(`Following ${full}.`);
       onAdded(full);
+      // A chosen suggestion disappears. Keep Escape and Tab inside the picker, but leave a
+      // typist in the input when there is still room to paste another project.
+      if (document.activeElement !== picker.current || list.length + 1 === MAX_PROJECTS)
+        focusManage();
     }
   };
   return (
@@ -120,6 +125,7 @@ function Projects({ list, projects, onAdded }) {
               setError('');
               setNote(`Stopped following ${full}.`);
               unfollow(full);
+              focusManage();
             }}
           >
             Unfollow
@@ -131,7 +137,7 @@ function Projects({ list, projects, onAdded }) {
   );
 }
 
-function Trouble({ failed, onConnect }) {
+function Trouble({ failed, onConnect, focusManage }) {
   if (!failed.length) return null;
   const access = failed.some((p) => ['private', '404'].includes(p.error));
   const rate = failed.some((p) => p.error === 'rate');
@@ -153,7 +159,13 @@ function Trouble({ failed, onConnect }) {
       {(access || rate) && WEB && (
         <details>
           <summary>GitHub access</summary>
-          <GitHubToken pull onSaved={() => used('updates-access')} />
+          <GitHubToken
+            pull
+            onSaved={() => {
+              focusManage();
+              used('updates-access');
+            }}
+          />
         </details>
       )}
       {access &&
@@ -163,7 +175,14 @@ function Trouble({ failed, onConnect }) {
         ) : (
           <button onClick={onConnect}>Connect GitHub</button>
         ))}
-      <button onClick={refreshChanges}>Try again</button>
+      <button
+        onClick={() => {
+          focusManage();
+          retryChanges(failed);
+        }}
+      >
+        Try again
+      </button>
     </div>
   );
 }
@@ -183,6 +202,8 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
   const [limit, setLimit] = useState(() => back?.limit || 3);
   const panel = useRef(null);
   const toggle = useRef(null);
+  const focusManage = () =>
+    toggle.current?.focus({ preventScroll: !document.activeElement?.matches(':focus-visible') });
   const active = list.some((p) => p.full === filter) ? filter : '';
   const selected = list.filter((p) => !active || active === p.full);
   const busy = selected.some((p) => !results[p.full]);
@@ -195,6 +216,13 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
   const unread = rows.filter((p) => p.unread).length;
   const since = Date.now() - 86_400_000;
   const today = rows.filter((p) => p.mergedAt > since).length;
+  const summary = unread
+    ? `${unread} unread`
+    : busy
+      ? 'Checking…'
+      : rows.length && !failed.length
+        ? 'All read'
+        : '';
   const oneProject = selected.length === 1;
   const choose = (full) => {
     setFilter(full);
@@ -239,7 +267,7 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
         if (e.key === 'Escape' && manage) {
           e.stopPropagation();
           setManage(false);
-          toggle.current?.focus();
+          focusManage();
         }
       }}
     >
@@ -248,14 +276,13 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
         <h2>What’s changed</h2>
         {hasProjects && (
           <span className="updates-count" role="status">
-            {unread
-              ? `${unread} unread`
-              : busy
-                ? 'Checking…'
-                : rows.length && !failed.length
-                  ? 'All read'
-                  : ''}
-            {!!today && <span> · {today} merged in the last 24h</span>}
+            {summary}
+            {!!today && (
+              <span>
+                {summary && ' · '}
+                {today} merged in the last 24h
+              </span>
+            )}
           </span>
         )}
         <div className="updates-actions">
@@ -267,6 +294,7 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
               disabled={busy}
               onClick={() => {
                 used('updates-refresh');
+                focusManage();
                 refreshChanges();
               }}
             >
@@ -284,7 +312,9 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
           </button>
         </div>
       </div>
-      {manage && <Projects list={list} projects={projects} onAdded={choose} />}
+      {manage && (
+        <Projects list={list} projects={projects} onAdded={choose} focusManage={focusManage} />
+      )}
       {temporary && (
         <p className="updates-note" role="status">
           Storage is full or blocked. Changes will last for this session only.
@@ -319,6 +349,7 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
               <button
                 className="updates-read"
                 onClick={() => {
+                  panel.current?.querySelector('.updates-item')?.focus({ preventScroll: true });
                   readChanges(rows);
                   used('updates-read');
                 }}
@@ -331,7 +362,7 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
               </button>
             )}
           </div>
-          <Trouble failed={failed} onConnect={onConnect} />
+          <Trouble failed={failed} onConnect={onConnect} focusManage={focusManage} />
           {!!disabled.length && (
             <div className="updates-note">
               <div role="status">
@@ -346,7 +377,7 @@ export default function Updates({ projects = [], onOpen, compact = false, onConn
               {!manage && (
                 <button
                   onClick={() => {
-                    toggle.current?.focus();
+                    focusManage();
                     toggleProjects();
                   }}
                 >

@@ -1796,7 +1796,8 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       await page.goBack();
       await item.first().waitFor({ timeout: 10000 });
       if (feedReads !== 1) throw new Error('Back spent another API request');
-      await press('.updates-read');
+      await page.locator('.updates-read').press('Enter');
+      await page.locator('.updates-item:focus').waitFor({ timeout: 5000 });
       if (await page.locator('.updates-item.unread').count())
         throw new Error('mark all read failed');
       nextMerge = true;
@@ -1868,8 +1869,12 @@ for (const { label, type, device, launch = {} } of browsers.filter(
           .waitFor({ timeout: 10000 });
         await page.locator('.updates-item[data-number="4"]').waitFor({ timeout: 10000 });
         feedLimited = false;
-        await press('.updates-refresh');
+        const goodReads = privateReads.length;
+        await page.locator('.updates-trouble > button', { hasText: 'Try again' }).press('Enter');
         await page.locator('.updates-item[data-number="7"]').waitFor({ timeout: 10000 });
+        if (privateReads.length !== goodReads)
+          throw new Error('retrying a failed project fetched a successful one again');
+        await page.locator('.updates-manage:focus').waitFor({ timeout: 5000 });
         await add('quiet/project');
         await select.selectOption('quiet/project');
         await page
@@ -1913,6 +1918,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     const input = page.locator('.updates-projects input');
     await input.fill('no/pulls-here');
     await input.press('Enter');
+    await page.locator('.updates-projects input:focus').waitFor({ timeout: 5000 });
     await page
       .locator('.updates-note', { hasText: 'Pull requests are turned off' })
       .waitFor({ timeout: 10000 });
@@ -1921,7 +1927,8 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     await press('.updates-manage');
     await press('.updates-note button');
     await input.waitFor({ timeout: 5000 });
-    await press('.updates-followed button');
+    await page.locator('.updates-followed button').press('Enter');
+    await page.locator('.updates-manage:focus').waitFor({ timeout: 5000 });
     await page.waitForLoadState('networkidle');
   });
 
@@ -1942,8 +1949,13 @@ for (const { label, type, device, launch = {} } of browsers.filter(
           return real.call(this, key, value);
         };
       });
-      await press('.updates-suggestions button[aria-label="Follow lhz56/bento"]');
+      await page
+        .locator('.updates-suggestions button[aria-label="Follow lhz56/bento"]')
+        .press('Enter');
       await page.locator('.updates-item').first().waitFor({ timeout: 10000 });
+      await page.locator('.updates-manage:focus').waitFor({ timeout: 5000 });
+      await page.keyboard.press('Escape');
+      await page.locator('.updates-manage[aria-expanded="false"]:focus').waitFor({ timeout: 5000 });
       await page
         .locator('.updates-note', { hasText: 'this session only' })
         .waitFor({ timeout: 5000 });
