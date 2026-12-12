@@ -1,6 +1,7 @@
 // First-time hints: a small bubble pointing at one control at a time. Shown once per screen, ever.
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { keys, tap } from '../platform.js';
+import { readPreference } from '../store.js';
 
 const TIPS = {
   lesson: [
@@ -32,7 +33,7 @@ const TIPS = {
 };
 
 export default function Coach({ screen, ready }) {
-  const [i, setI] = useState(() => (localStorage.getItem(`bento.coach.${screen}`) ? -1 : 0));
+  const [i, setI] = useState(() => (readPreference(`bento.coach.${screen}`) ? -1 : 0));
   const [box, setBox] = useState(null);
   const steps = TIPS[screen] || [];
   const step = i >= 0 ? steps[i] : null;
@@ -75,7 +76,9 @@ export default function Coach({ screen, ready }) {
     };
   }, [step, ready]);
   const done = useCallback(() => {
-    localStorage.setItem(`bento.coach.${screen}`, '1');
+    try {
+      localStorage.setItem(`bento.coach.${screen}`, '1');
+    } catch {}
     setI(-1);
   }, [screen]);
   useEffect(() => {

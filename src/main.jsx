@@ -11,7 +11,7 @@ import { IS_MAC } from './platform.js';
 import { startStill } from './still.js';
 import Hosted from './ui/Hosted.jsx';
 import { winWords } from './winwords.js';
-import { WEB, count, dayOf, visit } from './web.js';
+import { WEB, count, dayOf, readmeVisit, visit } from './web.js';
 import WebBar from './ui/WebBar.jsx';
 import { keepFresh } from './web/fresh.js';
 // macOS draws its window buttons over the top-left corner: pages leave room for them when the sidebar is closed
@@ -27,6 +27,7 @@ if (WEB) {
   // (once a day: which day this is for this browser, counted from its first)
   const day = dayOf();
   if (day) count('day', day);
+  readmeVisit();
   // came from an "Explore in Bento" badge in someone's README (only this fixed word is counted, never the link's repo)
   try {
     const from = new URLSearchParams(location.search).get('from');

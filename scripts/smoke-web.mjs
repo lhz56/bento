@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fakePrivatePull } from '../test/fixtures/private-pull.mjs';
+import { checkQuizJourney } from './web-quiz-journey.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB_BUILD = path.join(root, 'dist-web');
@@ -2089,6 +2090,8 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       }
     },
   );
+
+  await checkQuizJourney({ page, device, step, root, base, counted, countedAction, asked });
 
   await step('/try opens again', async () => {
     await page.goto(`${base}/try/`);

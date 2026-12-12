@@ -3,8 +3,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cleanErr } from '../bridgeError.js';
 import { modelLabel, noAI } from '../ai.js';
-import { aiReady, failKind, needsMac, shareLink, used, usedOnce, WEB } from '../web.js';
+import {
+  aiReady,
+  failKind,
+  needsMac,
+  shareLink,
+  used,
+  usedFromReadme,
+  usedOnce,
+  WEB,
+} from '../web.js';
 import { lessonFor, overview, startAt, walkthrough } from '../atlas/pullWalk.js';
+import { EXAMPLE_PULL } from '../atlas/githubLinks.js';
 import GitHubToken from '../ui/atlas/GitHubToken.jsx';
 import Icon from '../ui/Icons.jsx';
 import FollowProject from '../ui/FollowProject.jsx';
@@ -12,9 +22,27 @@ import { readChanges, useFollowing } from '../hooks/useFollowing.js';
 import { I } from '../ui/atlas/phone/kit.jsx';
 import { ChangeMap, Impact } from '../ui/atlas/PullMap.jsx';
 import PullDiff from '../ui/atlas/PullDiff.jsx';
+import AfterAnswer from '../ui/atlas/AfterAnswer.jsx';
+import ReadmeChallenge from '../ui/atlas/ReadmeChallenge.jsx';
 import '../styles/app/70-pull-request.css';
+import '../styles/app/72-pull-quiz.css';
 
-export default function PullScreen({
+export default function PullScreen(props) {
+  const { atlas, openRepo, onUpdates } = props;
+  // The two original lines ship with the example. No GitHub requests until the reader wants the PR.
+  if (WEB && atlas.src.key === EXAMPLE_PULL && atlas.challenge) {
+    return (
+      <ReadmeChallenge
+        solved={atlas.challenge === 'solved'}
+        openRepo={openRepo}
+        onUpdates={onUpdates}
+      />
+    );
+  }
+  return <Walkthrough {...props} />;
+}
+
+function Walkthrough({
   api,
   atlas,
   initial,
@@ -61,6 +89,7 @@ export default function PullScreen({
         if (pr.state === 'Merged') readChanges([{ full, number }]);
         ready.current();
         usedOnce('pull-ok', key);
+        usedFromReadme('walk');
       } catch (e) {
         if (ctl.signal.aborted) return;
         usedOnce(`pull-fail-${failKind(e)}`, key);
@@ -370,6 +399,15 @@ export default function PullScreen({
                         onTeach={teach}
                         model={canTeach ? modelLabel(settings.model) : ''}
                         disabledAI={!WEB && (settings.noAI || (api.remote && !canTeach))}
+                        afterAnswer={
+                          <AfterAnswer
+                            full={full}
+                            current={key}
+                            number={pr.state === 'Merged' ? number : 0}
+                            openRepo={openRepo}
+                            onUpdates={onUpdates}
+                          />
+                        }
                       />
                       <Impact
                         file={file}

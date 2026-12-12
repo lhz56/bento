@@ -26,10 +26,10 @@ export const firstVisit = () => {
   try {
     const ask = new URLSearchParams(location.search);
     return (
-      !localStorage.getItem(SEEN) &&
       !fragmentRepo(location.hash) &&
       ask.get('updates') !== '1' &&
-      !['repo', 'code', 'error', 'daily', 'design', 'puzzle', 'idea'].some((k) => ask.has(k))
+      !['repo', 'code', 'error', 'daily', 'design', 'puzzle', 'idea'].some((k) => ask.has(k)) &&
+      !localStorage.getItem(SEEN)
     );
   } catch {
     return true;

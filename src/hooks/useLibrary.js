@@ -284,13 +284,14 @@ export default function useLibrary({
   };
   // Each pull request gets its own entry in history. Keep only the address there. Its patch is read afresh
   // and never goes into the project's code cache, starts a narration or changes the active working folder.
-  const openRepo = (full) => {
+  const openRepo = (full, { challenge = '' } = {}) => {
     const pull = parsePull(full);
     if (!pull) return openAtlas({ kind: 'github', full });
     const { key, number } = pull;
     const src = { ...pull, kind: 'pull' };
     const name = `${pull.full} #${number}`;
-    setAtlases((m) => ({ ...m, [key]: { key, name, src } }));
+    // Keep the challenge result on Back, without saving it to the project library.
+    setAtlases((m) => ({ ...m, [key]: { key, name, src, challenge } }));
     setAtlasKey(key);
     setViewRaw('atlas');
   };

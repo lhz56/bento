@@ -1,6 +1,16 @@
 // Small persistence helpers: localStorage for speed, mirrored to a JSON file on disk by the main process.
 import { mockBridge } from './mock.js';
 
+// A browser can deny access to localStorage altogether. Optional preferences must
+// never keep a reader from opening a link, even before the first screen mounts.
+export const readPreference = (key) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
 // a stored value of the wrong shape (a damaged file) falls back to the default instead of crashing the app
 export const load = (key, fallback) => {
   try {

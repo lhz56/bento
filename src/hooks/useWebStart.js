@@ -3,8 +3,8 @@
 // (?design=payments), or what a page on takeitapart.app explains: a puzzle (?puzzle=twosum) or a clever idea
 // (?idea=bloom).
 import { useEffect, useRef, useState } from 'react';
-import { needsMac, used, usedOnce, WEB } from '../web.js';
-import { fragmentRepo, parsePull, parseRepo } from '../atlas/githubLinks.js';
+import { needsMac, readmeVisit, used, usedOnce, WEB } from '../web.js';
+import { EXAMPLE_PULL, fragmentRepo, parsePull, parseRepo } from '../atlas/githubLinks.js';
 
 export default function useWebStart({
   askLesson,
@@ -64,7 +64,14 @@ export default function useWebStart({
       if (!back) {
         if (shared) {
           history.replaceState(history.state, '', location.pathname);
-          if (fromHash && asked.get('from') === 'github') used('github-extension');
+          // Only the public example has a README challenge. A shared file always opens at its line.
+          if (!fromHash && shared === EXAMPLE_PULL && asked.get('from') === 'readme') {
+            readmeVisit(true);
+            if (asked.get('challenge') === '1' && !asked.get('file')) {
+              openRepo(shared, { challenge: 'start' });
+              return;
+            }
+          } else if (fromHash && asked.get('from') === 'github') used('github-extension');
           else if (asked.get('from') !== 'home') used('shared');
           // (a link to a step of its 5-step walk, or to a file at a line: counted once, never which)
           const step = Math.max(0, Math.round(+asked.get('step') || 0));

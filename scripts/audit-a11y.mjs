@@ -155,6 +155,11 @@ const pass = async (theme) => {
   await p.click('.pull-learn-toggle');
   await p.waitForSelector('.pull-quiz');
   await audit('PR lesson', theme);
+  await p.click('.pull-quiz button:text-is("30")');
+  await p.click('.after-options button:first-child');
+  await p.waitForSelector('.after-input input:focus');
+  await audit('PR next steps', theme);
+  await p.keyboard.press('Escape');
   await p.click('.pull-actions .follow-project');
   await p.click('.updates-back');
   await p.waitForSelector('.updates-item', { timeout: 10000 });

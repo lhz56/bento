@@ -12,7 +12,7 @@ import { keys, TOUCH } from './platform.js';
 import { addWord } from './progress.js';
 import { PRE, loadPrebuilt } from './prebuilt.js'; // lessons that ship already written, loaded just after the first screen
 import { SKILLS } from './skills.js';
-import { load, save } from './store.js';
+import { load, readPreference, save } from './store.js';
 import { WEB, needsMac, setLessonFinder, used } from './web.js';
 import HOW from './how-index.json';
 import { nearestBuiltins } from './findProject.js';
@@ -484,7 +484,7 @@ export default function App() {
     siteKey,
     view,
   });
-  const [article, setArticle] = useState(() => !!localStorage.getItem('bento.article'));
+  const [article, setArticle] = useState(() => !!readPreference('bento.article'));
   const [runs, setRuns] = useState({});
   const { noteFlash, runWaits } = useAgentBridge({
     atlasKey,

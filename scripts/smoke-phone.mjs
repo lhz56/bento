@@ -463,9 +463,11 @@ await step(
     await p.locator('.pull-lesson h3:text-is("Changing a value")').waitFor({ timeout: 5000 });
     await p.locator('.pull-quiz button:text-is("20")').tap();
     await p.locator('.pull-quiz [role=status]:has-text("Try again")').waitFor({ timeout: 3000 });
+    must(!(await p.locator('.after-answer').count()), 'offered next steps before a correct answer');
     await p.locator('.pull-quiz button:text-is("30")').tap();
     await p.locator('.pull-quiz [role=status]:has-text("That’s right")').waitFor({ timeout: 3000 });
-    await p.locator('.pull-actions .follow-project').tap();
+    await p.locator('.after-options button:text-is("Follow this project")').tap();
+    await p.locator('.pull-actions .follow-project[aria-pressed=true]').waitFor({ timeout: 3000 });
     await p.locator('.updates-back').tap();
     const opened = p.locator('.updates-item[data-number="4"]');
     await opened.waitFor({ timeout: 10000 });

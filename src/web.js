@@ -142,6 +142,42 @@ export const used = (what) => count('click', `try:${what}`);
 // the same, at most once per tab for each key (the key stays in this tab: only `what` is sent)
 export const usedOnce = (what, key = '') => countOnce('click', `${what}\n${key}`, `try:${what}`);
 
+// Only attribute actions in the page opened by one of Bento's README links. Later visits
+// can count as returns, but their actions don't become part of the original session.
+let fromReadme = false;
+export const usedFromReadme = (action) => {
+  if (fromReadme) usedOnce(`readme-${action}`);
+};
+
+// One local calendar day and a returned flag for a week. No identifier, project or date is sent.
+// A second tab, a reload today or a repeat visit to the challenge cannot restart the clock.
+export function readmeVisit(start = false) {
+  if (!WEB) return;
+  if (start) {
+    fromReadme = true;
+    usedOnce('from-readme');
+  }
+  try {
+    const key = 'bento.web.readme';
+    const now = new Date();
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400_000;
+    const mark = JSON.parse(localStorage.getItem(key) || 'null');
+    const age = Number.isInteger(mark?.day) ? today - mark.day : Infinity;
+    if (age < 0 || age > 7) {
+      if (start) {
+        localStorage.setItem(key, JSON.stringify({ day: today }));
+        usedOnce('readme-first');
+      } else if (mark) localStorage.removeItem(key);
+    } else if (age > 0 && !mark.returned) {
+      localStorage.setItem(key, JSON.stringify({ day: mark.day, returned: true }));
+      usedOnce('readme-return');
+      if (age === 1) usedOnce('readme-day1');
+    }
+  } catch {
+    // The challenge still works in a browser that blocks storage.
+  }
+}
+
 // Why a repo of yours couldn't be taken apart, as one word from a short list (never its name or the message)
 /** @param {any} err @returns {'rate' | '404' | 'private' | 'empty' | 'big' | 'net' | 'other'} */
 export const failKind = (err) => {

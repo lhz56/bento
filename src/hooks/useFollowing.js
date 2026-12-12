@@ -2,7 +2,7 @@
 // reused in this tab on the way back from a walkthrough, never written to storage or sent to an AI.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { api } from '../bridge.js';
-import { failKind, used, WEB } from '../web.js';
+import { failKind, used, usedFromReadme, WEB } from '../web.js';
 import { cleanFollowing, markRead, MAX_PROJECTS } from '../atlas/following.js';
 
 const KEY = 'bento.following';
@@ -59,6 +59,7 @@ export function follow(full, number = 0) {
     } catch {}
   }
   used('updates-follow');
+  usedFromReadme('followed');
   return true;
 }
 export function unfollow(full) {

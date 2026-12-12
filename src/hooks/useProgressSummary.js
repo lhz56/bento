@@ -9,6 +9,7 @@ import { tracksWith, ALL_STOPS } from '../paths.js';
 import { PRE } from '../prebuilt.js';
 import { PUZZLES } from '../puzzles.js';
 import { dailyAt } from '../daily.js';
+import { readPreference } from '../store.js';
 import { masteryOf, SKILLS, isFading, REGIONS } from '../skills.js';
 import { RACE_LESSONS } from './useLessons.js';
 
@@ -52,7 +53,8 @@ export default function useProgressSummary({
     const out = [];
     // the next stop on the path you picked (or the first one you haven't finished)
     const paths = tracksWith([...(progress.tracks || []), ...packStuff.paths]);
-    const picked = paths.find((x) => x.k === localStorage.getItem('bento.track'));
+    const selected = readPreference('bento.track');
+    const picked = paths.find((x) => x.k === selected);
     const track = [picked, ...paths].find((x) => x && x.stops.some((s) => !progress.path?.[s.id]));
     const si = track ? track.stops.findIndex((s) => !progress.path?.[s.id]) : -1;
     const stop = track?.stops[si];

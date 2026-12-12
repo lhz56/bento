@@ -4,6 +4,10 @@
 
 <p align="center">A free, open-source app that teaches how real software is built, using the Claude, ChatGPT, Gemini or Copilot plan you already have, or a model running on your own computer. No API key, no account.</p>
 
+<p align="center">
+  <a href="https://takeitapart.app/try/?repo=lhz56/bento/pull/3&amp;from=readme&amp;challenge=1"><b>Can you spot the bug that crashed Bento? →</b></a><br>
+  <sub>Pick the line that broke a real lesson, then see the fix. No install or AI needed.</sub>
+</p>
 
 <p align="center">
   <a href="https://github.com/lhz56/bento-releases/releases/latest/download/Bento-arm64.dmg"><img src="https://img.shields.io/badge/Download-for%20Mac-121212?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac"></a>
@@ -120,7 +124,7 @@ Missing one? Bento installs it in Terminal, where you can watch every step.
 | **Your code** | Runs on your Mac. Python is real CPython in WebAssembly, in a sandbox. |
 | **Apps you take apart** | Only read, never run. |
 | **What leaves your Mac** | Your questions, to your own AI. The pages you ask for. Nothing else. |
-| **Telemetry** | None in the app: no analytics, no account. The website and `/try` count visits anonymously (one row per event, no cookies, no IP, no ID; [`src/web.js`](src/web.js)). A question asked in `/try` is counted only as one topic from a fixed list, like `python` or `git`, never the words ([`src/web/topics.js`](src/web/topics.js)). |
+| **Telemetry** | The desktop app has no analytics. The website and `/try` count visits and actions anonymously, including quiz attempts and follows. Counts use no cookies or personal IDs and store no IP addresses or code. Only built-in examples are counted by name. The browser remembers the day you opened a README link to count a [return within a week](docs/ARCHITECTURE.md#pull-requests). For questions in `/try`, only a [topic](src/web/topics.js) like `python` or `git` is counted. [See how the counts work](src/web.js). |
 
 **On your iPhone and iPad:** coming soon.
 

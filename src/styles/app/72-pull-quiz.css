@@ -1,0 +1,229 @@
+/* The two lines in Bento #3, before the fix. */
+.crash-challenge {
+  width: min(100%, 674px);
+  margin: 0 auto;
+  padding: clamp(54px, 10vh, 112px) 32px 80px;
+  font-family: var(--round);
+}
+.crash-byline,
+.crash-walk,
+.after-options button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 650 14px/1.35 var(--round);
+}
+.crash-byline {
+  color: var(--ink-3);
+}
+.crash-byline svg {
+  color: var(--violet-ink);
+}
+.crash-byline span {
+  border-left: 1px solid var(--line-2);
+  padding-left: 12px;
+  margin-left: 5px;
+}
+.crash-challenge h1 {
+  font: 760 clamp(28px, 6cqw, 40px)/1.1 var(--round);
+  letter-spacing: -0.035em;
+  margin: 15px 0 10px;
+  text-wrap: balance;
+}
+.crash-challenge p {
+  font: 16px/1.55 var(--sans);
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.crash-choices {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0 16px;
+}
+.crash-choices button {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 20px;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-1);
+  border-radius: 16px;
+}
+.crash-letter {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: var(--bg-2);
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 16px;
+}
+.crash-file {
+  display: block;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.crash-choices code,
+.crash-fix {
+  display: block;
+  font: 500 15px/1.5 var(--mono);
+}
+.crash-choices button:is(:focus-visible, :hover):not([aria-disabled='true']) {
+  border-color: var(--violet);
+}
+.crash-choices button[aria-disabled='true'] {
+  cursor: default;
+}
+.crash-choices .retry {
+  border-color: var(--accent-ink);
+}
+.crash-choices .retry .crash-letter {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.crash-choices .solved {
+  border-color: var(--mint-ink);
+}
+.crash-choices .solved .crash-letter,
+.crash-fix mark {
+  color: var(--on-ink);
+  background: var(--mint-ink);
+}
+.crash-answer {
+  color: var(--ink-2);
+  font: 15px/1.55 var(--sans);
+  overflow-wrap: anywhere;
+}
+.crash-answer strong {
+  color: var(--mint-ink);
+}
+.crash-answer code {
+  font-size: 0.92em;
+}
+.crash-answer code:not(.crash-fix) {
+  white-space: nowrap;
+}
+.crash-fix {
+  background: var(--mint-soft);
+  color: var(--ink);
+  padding: 12px 14px;
+  border-radius: 10px;
+  margin-top: 10px;
+}
+.crash-fix mark {
+  border-radius: 4px;
+  padding: 1px 3px;
+  font-weight: 700;
+}
+.crash-walk {
+  min-height: 44px;
+  color: var(--violet-ink);
+}
+.crash-walk:hover {
+  text-decoration: underline;
+}
+.crash-answer:not(:empty) + .crash-walk {
+  margin-top: 10px;
+}
+/* The same two next steps fit the full challenge and the narrower PR lesson. */
+.after-answer {
+  margin: 20px 0 10px;
+  scroll-margin: 18px;
+  container: after-answer / inline-size;
+}
+.pull-lesson .after-answer {
+  margin: 0 0 16px;
+}
+.after-options {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.after-options button,
+.after-input button {
+  justify-content: center;
+  padding: 10px 15px;
+  border-radius: 11px;
+  min-height: 44px;
+  background: var(--ink);
+  color: var(--bg);
+}
+.after-options button + button {
+  background: var(--violet-soft);
+  color: var(--violet-ink);
+}
+.after-options button:hover,
+.after-input button:enabled:hover {
+  box-shadow: inset 0 0 0 1.5px var(--violet);
+}
+.after-status,
+.after-answer [role='alert'] {
+  color: var(--ink-2);
+  font: 14px/1.5 var(--round);
+  overflow-wrap: anywhere;
+}
+.after-status:not(:empty),
+.after-answer [role='alert'] {
+  margin-top: 10px;
+}
+.after-answer form {
+  margin-top: 16px;
+  font: 600 14px/1.4 var(--round);
+}
+.after-input {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.after-input input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  border-radius: 11px;
+  font: 16px var(--sans);
+}
+.after-input input::placeholder {
+  color: var(--ink-3);
+}
+.after-answer [role='alert'] {
+  color: var(--rose-ink);
+}
+@container after-answer (max-width: 455px) {
+  .after-options button {
+    width: 100%;
+  }
+}
+@container pull (max-width: 595px) {
+  .crash-challenge {
+    padding: 26px 18px 64px;
+  }
+  .crash-challenge p {
+    font-size: 15px;
+  }
+  .crash-choices {
+    margin-top: 18px;
+  }
+  .crash-choices button {
+    gap: 12px;
+    padding: 14px;
+    align-items: flex-start;
+  }
+  .crash-letter {
+    width: 27px;
+    height: 27px;
+    font-size: 14px;
+  }
+  .crash-choices code,
+  .crash-answer code {
+    font-size: 13px;
+  }
+}

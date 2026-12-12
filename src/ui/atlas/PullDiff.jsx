@@ -2,10 +2,18 @@
 // number and never points at a similarly numbered line of today's default branch.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AREAS, diffWindow, highlights, STATUS } from '../../atlas/pullWalk.js';
-import { used, usedOnce } from '../../web.js';
+import { used, usedFromReadme, usedOnce } from '../../web.js';
 import { I } from './phone/kit.jsx';
 
-export default function PullDiff({ step, open, onSource, onTeach, model, disabledAI }) {
+export default function PullDiff({
+  step,
+  open,
+  onSource,
+  onTeach,
+  model,
+  disabledAI,
+  afterAnswer,
+}) {
   const { file, note, hunk } = step;
   const [mode, setMode] = useState('Changes');
   const [around, setAround] = useState(0);
@@ -183,7 +191,7 @@ export default function PullDiff({ step, open, onSource, onTeach, model, disable
               <div className="pull-lesson">
                 <h3>{note.concept}</h3>
                 <p>{note.lesson}</p>
-                {note.quiz && <QuickCheck quiz={note.quiz} />}
+                {note.quiz && <QuickCheck quiz={note.quiz} afterAnswer={afterAnswer} />}
                 {!disabledAI && (
                   <div>
                     <button className="btn ghost" onClick={onTeach}>
@@ -210,31 +218,39 @@ export default function PullDiff({ step, open, onSource, onTeach, model, disable
 }
 
 // Only ask about outcomes that follow directly from a matched edit. No code or test is executed.
-function QuickCheck({ quiz }) {
+function QuickCheck({ quiz, afterAnswer }) {
   const [choice, setChoice] = useState(null);
   const right = choice === quiz.correct;
   return (
-    <section className="pull-quiz" aria-label="Check your understanding">
-      <b>{quiz.ask}</b>
-      <div>
-        {quiz.choices.map((answer, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-pressed={choice === i}
-            onClick={() => {
-              usedOnce('pull-check');
-              setChoice(i);
-            }}
-          >
-            {answer}
-          </button>
-        ))}
-      </div>
-      <span role="status">
-        {choice != null &&
-          (right ? `That’s right. ${quiz.why}` : 'Try again. Look at the line marked +.')}
-      </span>
-    </section>
+    <>
+      <section className="pull-quiz" aria-label="Check your understanding">
+        <b>{quiz.ask}</b>
+        <div>
+          {quiz.choices.map((answer, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-pressed={choice === i}
+              onClick={() => {
+                usedOnce('pull-check');
+                usedFromReadme('walk-check');
+                if (i === quiz.correct) {
+                  usedOnce('pull-solved');
+                  usedFromReadme('walk-solved');
+                }
+                setChoice(i);
+              }}
+            >
+              {answer}
+            </button>
+          ))}
+        </div>
+        <span role="status">
+          {choice != null &&
+            (right ? `That’s right. ${quiz.why}` : 'Try again. Look at the line marked +.')}
+        </span>
+      </section>
+      {right && afterAnswer}
+    </>
   );
 }
