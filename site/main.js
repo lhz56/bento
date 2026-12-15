@@ -146,8 +146,8 @@ fetch('https://api.github.com/repos/lhz56/bento')
 
 // visit and click counts for Lin's dashboard: one anonymous row per event (no cookies, no IP, no ID), sent to a small
 // counter that only adds rows. Where a visit came from is just the other site's name (x.com, news.ycombinator.com).
-const COUNT = 'https://cykxdotlcscwrnwgdtwl.supabase.co/rest/v1/rpc/bento_hit';
-const KEY = 'sb_publishable_Q4Eu-Gj2XdubpQpz8YiQxg_s3LBYemA';
+const COUNT = 'https://qpuocdtzpmfomyjhvksl.supabase.co/rest/v1/rpc/bento_hit';
+const KEY = 'sb_publishable_BENPY0bPbL1wH-8qhGyGQA_36owUQGg';
 const from = (() => {
   try {
     const q =

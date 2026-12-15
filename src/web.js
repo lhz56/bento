@@ -17,8 +17,8 @@ export const DOWNLOAD = 'https://takeitapart.app/';
 
 // anonymous counts for Lin's dashboard, the same counter as the website's (site/main.js): one row per event, no cookies,
 // no IP, no ID. Only the web version counts; the Mac app never does.
-const COUNT = 'https://cykxdotlcscwrnwgdtwl.supabase.co/rest/v1/rpc/bento_hit';
-const KEY = 'sb_publishable_Q4Eu-Gj2XdubpQpz8YiQxg_s3LBYemA';
+const COUNT = 'https://qpuocdtzpmfomyjhvksl.supabase.co/rest/v1/rpc/bento_hit';
+const KEY = 'sb_publishable_BENPY0bPbL1wH-8qhGyGQA_36owUQGg';
 const from = (() => {
   try {
     const h = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : '';
