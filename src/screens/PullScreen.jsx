@@ -1,6 +1,6 @@
 // Take apart a GitHub pull request. Its snapshot is separate from the project's Atlas. Opening it never calls an AI
 // or checks out the contributor's branch. The graph follows once the diff is already usable.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cleanErr } from '../bridgeError.js';
 import { modelLabel, noAI } from '../ai.js';
 import {
@@ -14,18 +14,21 @@ import {
   usedOnce,
   WEB,
 } from '../web.js';
-import { mergedVisit } from '../web/changeReturns.js';
+import { pullVisit } from '../web/changeReturns.js';
 import { lessonFor, overview, startAt, walkthrough } from '../atlas/pullWalk.js';
+import { pullOpening } from '../atlas/pullOpening.js';
 import { challengePath, changeFor, withChallenge } from '../atlas/changeChallenges.js';
+import { markSolved } from '../hooks/useSolvedChanges.js';
 import GitHubToken from '../ui/atlas/GitHubToken.jsx';
 import Icon from '../ui/Icons.jsx';
 import FollowProject from '../ui/FollowProject.jsx';
 import { readChanges, useFollowing } from '../hooks/useFollowing.js';
 import { I } from '../ui/atlas/phone/kit.jsx';
 import { ChangeMap, Impact } from '../ui/atlas/PullMap.jsx';
-import PullDiff from '../ui/atlas/PullDiff.jsx';
+import PullDiff, { QuickCheck } from '../ui/atlas/PullDiff.jsx';
 import AfterAnswer from '../ui/atlas/AfterAnswer.jsx';
-import ChangeChallenge from '../ui/atlas/ChangeChallenge.jsx';
+import ChangeChallenge, { snippet } from '../ui/atlas/ChangeChallenge.jsx';
+import ChangePlay, { Trial } from '../ui/atlas/ChangePlay.jsx';
 import Share from '../ui/atlas/ShareChange.jsx';
 import '../styles/app/70-pull-request.css';
 import '../styles/app/72-pull-quiz.css';
@@ -45,6 +48,69 @@ export default function PullScreen(props) {
     );
   }
   return <Walkthrough {...props} />;
+}
+
+function Prediction({
+  opening,
+  step,
+  example,
+  reviewKey,
+  heading,
+  inspect,
+  afterAnswer,
+  playChallenge,
+}) {
+  const [solved, setSolved] = useState(false);
+  const { file, note } = step;
+  useLayoutEffect(() => {
+    // A new simulation can be taller than the phone. Keep the answer beside
+    // its question even if the follow buttons below it also try to come into view.
+    if (solved) heading.current?.scrollIntoView({ block: 'nearest' });
+  }, [solved, heading]);
+  return (
+    <section className="pull-opening" aria-label="Make a prediction">
+      <div className="prediction-prompt">
+        <div className="prediction-label">
+          <Icon name="practice" size={16} />
+          {opening.test ? 'Test expectation · Not run' : 'Predict the result'}
+        </div>
+        <QuickCheck
+          quiz={note.quiz}
+          heading={heading}
+          solved={solved}
+          onSolved={() => {
+            setSolved(true);
+            if (example) markSolved(example.id);
+            usedOnce('pull-predicted', reviewKey);
+          }}
+        />
+      </div>
+      <div className="prediction-evidence">
+        {opening.label && (
+          <p className="prediction-test">
+            “<bdi>{opening.label}</bdi>”
+          </p>
+        )}
+        <div className="change-snippet">
+          <span title={file.p}>
+            <bdi>{file.p.split('/').pop()}</bdi> · Line {note.line}
+          </span>
+          <code dir="ltr">{snippet(opening.lines.join('\n'))}</code>
+        </div>
+        <button className="prediction-jump" type="button" onClick={inspect}>
+          See change {opening.at + 1} in context <Icon name="chevron" size={15} />
+        </button>
+        {example && (
+          <button type="button" className="prediction-jump" onClick={() => playChallenge(solved)}>
+            Full challenge <Icon name="chevron" size={15} />
+          </button>
+        )}
+        {solved && !example && note.trial && <Trial trial={note.trial} />}
+        {solved && !example && note.play && <ChangePlay play={note.play} />}
+      </div>
+      {solved && afterAnswer}
+    </section>
+  );
 }
 
 function Walkthrough({
@@ -75,6 +141,8 @@ function Walkthrough({
   ready.current = onReady;
   const page = useRef(null);
   const detail = useRef(null);
+  const prediction = useRef(null);
+  const jump = useRef(null);
   const url = `https://github.com/${key}`;
   const open = (suffix = '') => api.openExternal(url + suffix);
 
@@ -86,6 +154,7 @@ function Walkthrough({
         const pr = await api.ghPull(full, number, WEB ? ctl.signal : undefined);
         if (ctl.signal.aborted) return;
         const walk = withChallenge(pr, walkthrough(pr.files));
+        const opening = pullOpening(pr, walk, focus);
         const start = startAt(walk.steps, focus, pr.head);
         setAt(start.index);
         const sharedQuiz =
@@ -105,16 +174,18 @@ function Walkthrough({
         setSnapshot({
           pr,
           ...walk,
+          opening,
           startPath: walk.steps[start.index]?.file.p,
           sharedQuiz: sharedQuiz ? start.index : -1,
         });
-        if (pr.state === 'Merged') {
-          readChanges([{ full, number }]);
-          if (WEB && walk.steps.some((s) => s.note))
-            mergedVisit(pr, sharedQuiz || focus?.fromChallenge, used);
+        if (pr.state === 'Merged') readChanges([{ full, number }]);
+        if (WEB && pr.private === false && walk.steps.some((s) => s.note)) {
+          if (focus?.fromCheckout && !pr.savedImpact) usedOnce('checkout-ready');
+          pullVisit(pr, sharedQuiz || focus?.fromChallenge, !!focus?.fromCheckout, used);
         }
         ready.current();
         usedOnce('pull-ok', key);
+        if (opening) usedOnce('pull-prediction', key);
         if (sharedQuiz) usedOnce('challenge-live-arrive');
         usedFromReadme('walk');
       } catch (e) {
@@ -158,7 +229,7 @@ function Walkthrough({
     setRetry((n) => n + 1);
     page.current?.scrollTo(0, 0);
   };
-  const { pr, files, groups, steps } = snapshot || {};
+  const { pr, files, groups, steps, opening } = snapshot || {};
   const step = steps?.[at];
   const file = step?.file;
   useEffect(() => {
@@ -180,7 +251,7 @@ function Walkthrough({
     example?.code && step?.file.p === example.path && step.part === example.part
       ? new URL(challengePath(example), DOWNLOAD).href
       : share + '&quiz=1';
-  const go = (i) => {
+  const go = (i, inspect = false) => {
     if (i < 0 || i >= steps.length) return;
     if (i !== at) usedOnce('pull-next', key);
     setDone(false);
@@ -188,6 +259,7 @@ function Walkthrough({
     requestAnimationFrame(() => {
       const box = detail.current;
       if (!box) return;
+      if (inspect && jump.current) return jump.current();
       const pos = box.getBoundingClientRect().top - page.current.getBoundingClientRect().top;
       if (pos < 0 || pos > page.current.clientHeight * 0.35) box.scrollIntoView({ block: 'start' });
       box.focus({ preventScroll: true });
@@ -204,6 +276,16 @@ function Walkthrough({
     askLesson(question, options);
   };
   const canTeach = WEB ? aiReady() : !settings.noAI && !noAI(providers);
+  const afterAnswer = pr && (
+    <AfterAnswer
+      full={full}
+      fromCheckout={!!initial?.fromCheckout}
+      current={key}
+      number={pr.state === 'Merged' ? number : 0}
+      openRepo={openRepo}
+      onUpdates={onUpdates}
+    />
+  );
   const actions = (
     <div className="pull-actions">
       {pr && <FollowProject full={full} number={pr.state === 'Merged' ? number : 0} />}
@@ -294,7 +376,7 @@ function Walkthrough({
                 </button>
               )}
               <h1>{pr.title}</h1>
-              {snapshot.example && (
+              {snapshot.example && !opening && (
                 <button
                   type="button"
                   className="change-in-reader"
@@ -344,6 +426,24 @@ function Walkthrough({
               <p className="pull-warning" role="status">
                 {warning}
               </p>
+            )}
+            {opening && (
+              <Prediction
+                opening={opening}
+                step={steps[opening.at]}
+                reviewKey={key}
+                example={example}
+                heading={prediction}
+                afterAnswer={afterAnswer}
+                playChallenge={(solved) => {
+                  usedOnce('challenge-reader', key);
+                  openRepo(key, { challenge: solved ? 'solved' : 'start' });
+                }}
+                inspect={() => {
+                  usedOnce('pull-prediction-source', key);
+                  go(opening.at, true);
+                }}
+              />
             )}
             {step && (
               <div className="pull-layout">
@@ -449,6 +549,15 @@ function Walkthrough({
                       <PullDiff
                         key={at}
                         step={step}
+                        jumpRef={jump}
+                        onPrediction={
+                          opening?.at === at
+                            ? () => {
+                                prediction.current?.scrollIntoView({ block: 'center' });
+                                prediction.current?.focus({ preventScroll: true });
+                              }
+                            : null
+                        }
                         showQuiz={snapshot.sharedQuiz === at}
                         shareQuiz={
                           share && step.note?.quiz ? (
@@ -460,15 +569,7 @@ function Walkthrough({
                         onTeach={teach}
                         model={canTeach ? modelLabel(settings.model) : ''}
                         disabledAI={!WEB && (settings.noAI || (api.remote && !canTeach))}
-                        afterAnswer={
-                          <AfterAnswer
-                            full={full}
-                            current={key}
-                            number={pr.state === 'Merged' ? number : 0}
-                            openRepo={openRepo}
-                            onUpdates={onUpdates}
-                          />
-                        }
+                        afterAnswer={afterAnswer}
                       />
                       <Impact
                         file={file}

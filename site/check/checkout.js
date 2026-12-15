@@ -1,5 +1,6 @@
-/* global count */
-// A fixed teaching example. No project access, submitted code, answer logs or saved progress.
+/* global count, pullOf */
+// A fixed teaching example. Only an explicit submit opens a PR in the web
+// reader. No pasted link, answer or code goes to the site's counter.
 (() => {
   const get = (selector) => document.querySelector(selector);
   const ticket = get('.case');
@@ -7,6 +8,9 @@
   const restart = get('#restart');
   const share = get('#share');
   const manual = get('#manual');
+  const link = get('#pull-link');
+  const error = get('#pull-error');
+  const mac = get('#mac');
   const sent = new Set();
   function note(action) {
     if (sent.has(action) || typeof count !== 'function') return;
@@ -23,6 +27,11 @@
     restart.hidden = first;
     proof.open = false;
     proof.hidden = first;
+    if (view !== 'finish' && link) {
+      mac.open = false;
+      link.value = '';
+      clearError();
+    }
     document.querySelectorAll('.track li').forEach((li, i) => {
       if (i === phase) li.setAttribute('aria-current', 'step');
       else li.removeAttribute('aria-current');
@@ -36,6 +45,18 @@
     if (first) window.scrollTo({ top: 0, behavior: 'instant' });
     else {
       const bounds = heading.parentElement.getBoundingClientRect();
+      if (view === 'finish' && matchMedia('(max-width: 700px)').matches) {
+        const top = get('.work').getBoundingClientRect().top;
+        const nav = get('.nav').getBoundingClientRect().bottom;
+        // Keep the three-step progress and the handoff together on a phone.
+        if (
+          bounds.bottom - top < innerHeight - nav - 10 &&
+          (bounds.bottom > innerHeight - 12 || get('.counter').getBoundingClientRect().top < nav)
+        ) {
+          window.scrollBy({ top: top - nav, behavior: 'instant' });
+          return;
+        }
+      }
       if (bounds.top < 68 || bounds.bottom > innerHeight - 12) {
         const dy = Math.min(bounds.top - 68, Math.max(0, bounds.bottom - innerHeight + 12));
         window.scrollBy({ top: dy, behavior: 'instant' });
@@ -59,7 +80,7 @@
     button.addEventListener('click', () => {
       get('#outcome').textContent =
         (button.dataset.done === 'no' ? 'Exactly. ' : 'There’s one more request. ') +
-        'These edits cover shipping. They don’t tell us whether the store sends an email.';
+        'This test only checks shipping. Run it, then place a test order and look for the receipt in your inbox.';
       note('finish');
       show('finish');
     }),
@@ -70,6 +91,31 @@
   });
   get('#restore').addEventListener('click', () => show('check'));
   get('#next').addEventListener('click', () => note('next'));
+  function clearError() {
+    error.hidden = true;
+    link.removeAttribute('aria-invalid');
+  }
+  link?.addEventListener('input', clearError);
+  get('#review-pull')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const pull = pullOf(link.value.trim());
+    if (!pull) {
+      link.setAttribute('aria-invalid', 'true');
+      error.hidden = false;
+      link.focus();
+      return;
+    }
+    note('pull');
+    link.value = '';
+    // As on the homepage, leave the project out of the HTTP request.
+    location.assign('/try/?from=checkout#repo=' + encodeURIComponent(pull));
+  });
+  mac?.addEventListener('toggle', () => {
+    if (mac.open) {
+      note('mac');
+      mac.scrollIntoView({ block: 'nearest' });
+    }
+  });
   restart.addEventListener('click', () => show('guess'));
 
   let reset;

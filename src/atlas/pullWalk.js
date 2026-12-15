@@ -1,5 +1,13 @@
 // Turn a GitHub patch into a reading order, exact before/after line numbers and a review question tied to the code.
 // All inferences here are local. The author's description stays separate from what Bento can verify in the diff.
+import { hiddenKind, hiddenRows } from './reviewSource.js';
+import { held } from './reviewPrivacy.js';
+import { boundaryTrial, questionFor } from './changeQuestions.js';
+import { eventQuestion } from './changeEvents.js';
+import { codeFinder, declaration, markupChange } from './changeText.js';
+import { inactive } from './changeTests.js';
+import { testPath } from './reviewEvidence.js';
+
 export const AREAS = {
   ui: ['Interface', 'screen', 'accent'],
   server: ['Server', 'door', 'sky'],
@@ -73,19 +81,222 @@ const source = (row) => {
   const text = row.text.trim();
   return text && !/^(?:\/\/|\/?\*|# |\{\/\*)/.test(text) && !text.endsWith('*/}');
 };
-const named = (s) =>
-  /(?:\b(?:function|def|class|func|fn)\s+|\b(?:const|let|var)\s+)([\w$]{2,60})\b/.exec(s)?.[1];
 const short = (s) => (s.length > 90 ? `${s.slice(0, 88)}…` : s);
 const excerpt = (s) => short(s.trim().replace(/\s+/g, ' '));
 
-// Each note cites a real edit. Prefer a condition or result over imports and comments. Questions aren't findings.
+// A question about a term that is identical on a removed line asks about
+// something the edit left alone, e.g. the !ready in “if (late || !ready)”
+// → “if (!ready)”. Describe the edited part instead.
+const flat = (s) => s.replace(/\s+/g, '').replace(/;+$/, '');
+function sameDetail(exact, removed) {
+  const parts = (exact.term || []).map(flat).filter(Boolean);
+  return (
+    !!exact.quiz &&
+    parts.length > 0 &&
+    removed.some((r) => {
+      const text = flat(r.text);
+      return parts.every((part) => text.includes(part));
+    })
+  );
+}
+const openers = { '(': ')', '[': ']', '{': '}' };
+const closers = { ')': '(', ']': '[', '}': '{' };
+const unbalanced = (chars) => {
+  const depth = { '(': 0, '[': 0, '{': 0 };
+  for (const c of chars) {
+    if (openers[c]) depth[c]++;
+    else if (closers[c]) depth[closers[c]]--;
+  }
+  return Object.values(depth).some((n) => n !== 0);
+};
+// Describe the edited part of a line in the reader's terms: whole brackets,
+// and an operator at the start, as in “!late ||” rather than “late || !”.
+function difference(row, removed) {
+  const now = [...row.text.trim()];
+  let best = null;
+  for (const r of removed) {
+    const old = [...r.text.trim()];
+    let a = 0;
+    while (a < Math.min(old.length, now.length) && old[a] === now[a]) a++;
+    let b = 0;
+    while (b < Math.min(old.length, now.length) - a && old.at(-1 - b) === now.at(-1 - b)) b++;
+    if (!best || a + b > best.a + best.b) best = { old, a, b };
+  }
+  if (!best || best.a + best.b < 4) return '';
+  let { old, a, b } = best;
+  const mid = (chars) => chars.slice(a, chars.length - b);
+  const word = (c) => /[\p{L}\p{N}_$]/u.test(c || '');
+  for (let n = 0; n < 40 && a > 0; n++) {
+    const tail = [mid(old).at(-1), mid(now).at(-1)].filter(Boolean);
+    const c = old[a - 1];
+    if (!/[!&|+\-*/%^~<>=?:,.]/.test(c) || !tail.length || tail.some((t) => t !== c)) break;
+    a--;
+    b++;
+  }
+  // Grow both sides until each edited part has whole brackets.
+  for (let n = 0; n < 40 && (unbalanced(mid(old)) || unbalanced(mid(now))); n++) {
+    const before = old[a - 1];
+    if (b > 0 && closers[old.at(-b)] && (unbalanced(mid(old)) || unbalanced(mid(now)))) b--;
+    else if (a > 0 && openers[before]) a--;
+    else return '';
+  }
+  while (a > 0 && word(old[a - 1]) && (word(old[a]) || word(now[a]))) a--;
+  while (b > 0 && word(old.at(-b)) && (word(old.at(-b - 1)) || word(now.at(-b - 1)))) b--;
+  const gone = mid(old).join('').trim();
+  const added = mid(now).join('').trim();
+  if ((!gone && !added) || gone.length > 44 || added.length > 44) return '';
+  return !added
+    ? `Removes “${gone}” from this line.`
+    : !gone
+      ? `Adds “${added}” to this line.`
+      : `Changes “${gone}” to “${added}” in this line.`;
+}
+export function tierOf(note) {
+  if (!note) return 7;
+  if (note.tier) return note.tier;
+  if (!note.quiz) return 6;
+  // Visible text counts when the patch shows both literals: a title and a
+  // heading, or the old and new words. A general fact about headings doesn't.
+  if (note.concept === 'Page structure')
+    return note.quiz.evidence || /^Changes the /.test(note.what) ? 3 : 5;
+  if (note.trial || (note.concept === 'Boundary conditions' && note.priority >= 9)) return 4;
+  if (note.concept === 'Storage keys' || note.concept === 'Changing a value') return 4;
+  return 5;
+}
+
+// Files whose comment markers (//, /*, #, <!--) are comments, so a line
+// that starts with one is not code.
+const COMMENTED =
+  /\.(?:[cm]?[jt]sx?|vue|svelte|astro|pyw?|rb|go|rs|java|kts?|swift|c|h|cc|cpp|hpp|cs|php|dart|scala|css|scss|sass|less|x?html?|xml|svg|sh|bash|zsh|ya?ml|toml)$/i;
+
+// Lines wholly inside an HTML comment, on either side of the patch.
+function markupComments(file, hunk) {
+  const out = new Set();
+  if (!/\.(?:x?html?|vue|svelte|astro|xml|svg)$/i.test(file.p)) return out;
+  for (const side of ['old', 'now']) {
+    let inside = false;
+    for (const row of hunk.rows.filter((r) => r[side] != null)) {
+      const s = row.text;
+      let code = false;
+      for (let i = 0; i < s.length;) {
+        if (inside) {
+          const end = s.indexOf('-->', i);
+          if (end < 0) break;
+          inside = false;
+          i = end + 3;
+          continue;
+        }
+        const start = s.indexOf('<!--', i);
+        if (s.slice(i, start < 0 ? s.length : start).trim()) code = true;
+        if (start < 0) break;
+        inside = true;
+        i = start + 4;
+      }
+      if (!code && s.trim()) out.add(row);
+    }
+  }
+  return out;
+}
+
+const QUIET = {
+  comment: ['comments', 'Do the comments still describe the lines around them?'],
+  string: ['text inside strings', 'Where is this text used?'],
+  both: ['comments and text inside strings', 'Where is this text used?'],
+  blank: ['blank lines', 'Did anything besides spacing change?'],
+};
+const QUIET_LESSON = {
+  comment:
+    'Comments are notes for people reading the code. Check that they still match the lines around them.',
+  string:
+    'This text is inside a string, so it is data, not instructions. Find the code that uses it to see where it ends up.',
+  blank: 'Blank lines only change how the code reads.',
+};
+QUIET_LESSON.both = QUIET_LESSON.string;
+
+// A description that quotes nothing from the patch, for a part whose lines
+// may hold a secret.
+function plainNote(file, hunk, row) {
+  const test = file.area === 'tests' || testPath(file.p);
+  const verb = !hunk.minus ? 'Adds' : !hunk.plus ? 'Removes' : 'Changes';
+  const lines = `${hunk.plus ? `Adds ${num(hunk.plus, 'line')}` : ''}${hunk.plus && hunk.minus ? ' and removes ' : hunk.minus ? 'Removes ' : ''}${hunk.minus ? num(hunk.minus, 'line') : ''} in ${base(file.p)}.`;
+  return {
+    line: row.now ?? row.old,
+    side: row.now == null ? 'before' : 'after',
+    what: test ? `${verb} a test in ${base(file.p)}.` : lines,
+    check: test
+      ? 'Would this test catch the old behavior?'
+      : row.sign === '-'
+        ? 'Does another file still depend on what was removed?'
+        : 'Which input would show the difference?',
+    concept: test ? 'Regression tests' : 'Reading a change',
+    lesson: test
+      ? 'A useful regression test fails on the old code and passes after the fix. Find the input and the expected result here.'
+      : 'Start at a changed line. Follow its input and its result, then compare those with the earlier version.',
+    priority: 1,
+    quiz: null,
+  };
+}
+
+const INACTIVE = {
+  skip: [
+    'a skipped test',
+    'Will this check run?',
+    'A skipped test doesn’t run, so it can’t catch a mistake until the skip is removed. Bento didn’t run it.',
+  ],
+  fail: [
+    'a test marked to fail',
+    'What does this test say is still broken?',
+    'A test marked to fail is expected to fail. Its checks describe a known problem, not behavior the code already has. Bento didn’t run it.',
+  ],
+  branch: [
+    'a check that runs only in some cases',
+    'When does this check run?',
+    'This check runs only when the condition or early exit above it lets it. Find that line to see when it applies. Bento didn’t run it.',
+  ],
+};
+
 export function reviewOf(file, hunk) {
   // Don't run language heuristics over a whole minified bundle. The diff still contains the original text.
-  const edits = hunk.rows
-    .filter(change)
-    .map((r) => (r.text.length > 512 ? { ...r, text: r.text.slice(0, 512) } : r));
-  const added = edits.filter((r) => r.sign === '+' && source(r));
-  const removed = edits.filter((r) => r.sign === '-' && source(r));
+  const hidden = hiddenRows(file, hunk);
+  const markup = markupComments(file, hunk);
+  const clip = (r) => (r.text.length > 512 ? { ...r, text: r.text.slice(0, 512) } : r);
+  const all = hunk.rows.filter(change);
+  // Code a person can read in the edit: not a comment, blank line or text
+  // inside a string.
+  const visible = (r) => !hidden.has(r) && !markup.has(r) && source(r);
+  const open = (r) => visible(r) && !held(r);
+  const edits = all.map(clip);
+  const added = all.filter((r) => r.sign === '+' && open(r)).map(clip);
+  const removed = all.filter((r) => r.sign === '-' && open(r)).map(clip);
+  if (!added.length && !removed.length && !file.lock && !file.asset && file.area !== 'docs') {
+    const secret = all.find((r) => visible(r) && held(r));
+    if (secret) return plainNote(file, hunk, secret);
+    // Only comments, blank lines or text inside strings changed. Nothing here
+    // says what the program or the screen does. Where the patch starts inside
+    // a template Bento can't tell text from code, so it only counts lines.
+    const words = all.filter((r) => r.text.trim());
+    const kinds = new Set(
+      words.map((r) => (hidden.has(r) ? hiddenKind(r) || 'unsure' : 'comment')),
+    );
+    if (words.length && !COMMENTED.test(file.p)) return plainNote(file, hunk, words[0]);
+    if (kinds.has('unsure')) return plainNote(file, hunk, words[0]);
+    const kind = !words.length ? 'blank' : kinds.size > 1 ? 'both' : [...kinds][0];
+    const anchor = words[0] || all[0];
+    const signs = new Set((words.length ? words : all).map((r) => r.sign));
+    const verb = signs.size > 1 ? 'Changes' : signs.has('+') ? 'Adds' : 'Removes';
+    const [what, check] = QUIET[kind];
+    return {
+      line: anchor.now ?? anchor.old,
+      side: anchor.now == null ? 'before' : 'after',
+      what: `${verb} only ${what} in ${base(file.p)}.`,
+      check,
+      concept: 'Reading a change',
+      lesson: QUIET_LESSON[kind],
+      priority: 1,
+      quiz: null,
+      kind: 'quiet',
+    };
+  }
   const rows = added.length ? added : removed.length ? removed : edits;
   const first = rows.find((r) => r.text.trim()) || rows[0];
   const find = (rx) => rows.find((r) => rx.test(r.text));
@@ -100,12 +311,109 @@ export function reviewOf(file, hunk) {
     quiz,
   });
   const verb = first.sign === '-' ? 'Removes' : !hunk.minus ? 'Adds' : 'Changes';
+  // A line with no removed counterpart is added, even inside an edited part.
+  const close = (a, b) => {
+    const x = a.trim();
+    const y = b.trim();
+    let n = 0;
+    while (n < Math.min(x.length, y.length) && x[n] === y[n]) n++;
+    let m = 0;
+    while (m < Math.min(x.length, y.length) - n && x.at(-1 - m) === y.at(-1 - m)) m++;
+    return n + m >= Math.min(x.length, y.length) * 0.5;
+  };
+  const verbOf = (row) =>
+    row.sign === '-'
+      ? 'Removes'
+      : !hunk.minus || !removed.some((r) => close(r.text, row.text))
+        ? 'Adds'
+        : 'Changes';
+  if (file.lang === 'HTML' || /\.x?html?$/i.test(file.p)) {
+    const part = markupChange(rows, removed, verb, base(file.p));
+    return note(part.row, part.what, part.check, 'Page structure', part.lesson);
+  }
+  const events =
+    !hidden.size &&
+    !hunk.rows.some(held) &&
+    ['JavaScript', 'TypeScript'].includes(file.lang) &&
+    file.area !== 'tests' &&
+    eventQuestion(hunk);
+  const tests = file.area === 'tests';
+  const current = tests ? hunk.rows.filter((r) => r.now != null) : [];
+  const runs = (r) => !tests || !inactive(current, r);
+  const graded = tests ? all.filter((r) => r.sign === '+' && open(r) && runs(r)).map(clip) : added;
+  const exact =
+    !file.lock && file.area !== 'docs' && (events || questionFor(file, graded, removed));
+  const same = exact && sameDetail(exact, removed);
+  const edit = same && difference(exact.row, removed);
+  if (edit) {
+    const shared = exact.term.join(' … ');
+    return {
+      ...note(
+        exact.row,
+        edit,
+        'What does the edited part change?',
+        'Reading a change',
+        `“${shared}” is the same before and after this edit. Compare the words that were added or removed around it.`,
+        2,
+      ),
+      unchanged: shared,
+      tier: 6,
+    };
+  }
+  if (exact && !same) {
+    const result = {
+      ...note(
+        exact.row,
+        exact.what,
+        exact.check,
+        exact.concept,
+        exact.lesson,
+        exact.priority,
+        exact.quiz,
+      ),
+      play: exact.play,
+    };
+    // Compare values only for a one-line replacement, never two unrelated
+    // tests in the same hunk or a partial expression.
+    if (exact.concept !== 'Boundary conditions' || hunk.plus !== 1 || hunk.minus !== 1)
+      return result;
+    const i = hunk.rows.findIndex((r) => r.now === exact.row.now);
+    if (hunk.rows[i - 1]?.sign !== '-') return result;
+    if (hunk.rows.slice(i - 1, i + 2).some(held)) return result;
+    const trial = boundaryTrial(file, hunk.rows[i - 1], hunk.rows[i], hunk.rows[i + 1]);
+    return trial
+      ? {
+          ...result,
+          trial,
+          play: null,
+          what: trial.what || result.what,
+          quiz: trial.quiz || result.quiz,
+        }
+      : result;
+  }
   if (file.area === 'tests') {
     const proof =
       find(/\b(?:it|test|check)\s*\(\s*['"`]/) ||
       find(/\b(?:assert\w*|expect|check|it|test)\s*[.(]/) ||
       first;
     const title = /\b(?:it|test|check)\s*\(\s*['"`]([^'"`]{3,90})/.exec(proof.text)?.[1];
+    // A skipped, conditional or expected-to-fail check is described as one.
+    // A loop runs its checks, so it keeps the usual description.
+    const side = proof.sign === '-' ? 'old' : 'now';
+    const original = hunk.rows.find((r) => r[side] === proof[side]);
+    const off =
+      original &&
+      inactive(
+        hunk.rows.filter((r) => r[side] != null),
+        original,
+      );
+    if (INACTIVE[off]) {
+      const [where, check, lesson] = INACTIVE[off];
+      return {
+        ...note(proof, `${verb} ${where} in ${base(file.p)}.`, check, 'Regression tests', lesson),
+        inactive: off,
+      };
+    }
     return note(
       proof,
       title
@@ -136,24 +444,6 @@ export function reviewOf(file, hunk) {
   const old = pair ? removed[0].text.trim() : '';
   const now = pair ? added[0].text.trim() : '';
   if (pair && old !== now) {
-    const limits = (s) => /(?:^|\s)([\w$.]+)\s*(<=|>=|<|>)\s*(-?\d+(?:\.\d+)?)(?![\w.])/.exec(s);
-    const a = limits(' ' + old.replace(/[([]/g, ' ')),
-      b = limits(' ' + now.replace(/[([]/g, ' '));
-    if (a && b && a[1] === b[1] && (a[2] !== b[2] || a[3] !== b[3]))
-      return note(
-        first,
-        `Changes the check on ${b[1]} from “${a[2]} ${a[3]}” to “${b[2]} ${b[3]}”.`,
-        `What happens when ${b[1]} is exactly ${b[3]}?`,
-        'Boundary conditions',
-        'A single equals sign can move a value from one side of a rule to the other. Try the value at the boundary, then one on either side.',
-        6,
-        {
-          ask: `When ${b[1]} is exactly ${b[3]}, does the new check pass?`,
-          choices: ['Yes', 'No'],
-          correct: b[2].includes('=') ? 0 : 1,
-          why: `${b[2]} ${b[3]} ${b[2].includes('=') ? 'includes' : 'excludes'} ${b[3]}.`,
-        },
-      );
     const value = (s) =>
       /^(?:export\s+)?(?:(?:const|let|var)\s+)?["']?([\w.$@/-]+)["']?\s*[:=]\s*(["'][^"']{0,40}["']|-?\d+(?:\.\d+)?|true|false|null)[;,]?$/.exec(
         s,
@@ -168,42 +458,25 @@ export function reviewOf(file, hunk) {
         'Changing a value',
         'Look for readers of this value. Follow one input through both versions to see whether it produces a different result.',
         3,
-        /(?:^|_)version$/i.test(right[1])
-          ? null
-          : {
-              ask: `Which value does ${right[1]} have after the edit?`,
+        /^(?:export\s+)?const\s+[\w$]+\s*=/.test(now) &&
+          !/version/i.test(right[1]) &&
+          [left[2], right[2]].every((n) => /^-?(?:0|[1-9]\d{0,8})$/.test(n)) &&
+          Number(left[2]) !== Number(right[2])
+          ? {
+              ask: `A test checks ${right[1]} just after this assignment. Which expected value would pass?`,
               choices: [left[2], right[2]],
               correct: 1,
-              why: `The line marked + sets ${right[1]} to ${right[2]}.`,
-            },
-      );
-  }
-  // A rendering guard is particularly useful to a beginner: identify both what is checked and what appears.
-  const guardExpr = /(?:^|[^\w$.?!])([\w$.]{1,64}(?:\?\.\w{1,60})?)\s*&&\s*<([A-Z]\w{0,60})\b/;
-  const guard = find(guardExpr);
-  if (guard && guard.sign === '+') {
-    const [, value, component] = guardExpr.exec(guard.text);
-    const field = value.replaceAll('?.', '.');
-    if (!removed.some((r) => r.text.includes(value + ' &&')))
-      return note(
-        guard,
-        `Checks ${field} before showing ${component}.`,
-        `What should appear if ${field} is missing?`,
-        'Conditional rendering',
-        `The && checks the left side first. If ${field} is missing or false, it stops before reaching ${component}.`,
-        6,
-        {
-          ask: `If ${field} is missing, will this line show ${component}?`,
-          choices: ['Yes', 'No'],
-          correct: 1,
-          why: `The check stops before it reaches ${component}.`,
-        },
+              hint: 'Follow the added line. The line marked − shows the previous value.',
+              why: `The new assignment sets ${right[1]} to ${right[2]}. A test still expecting ${left[2]} would fail.`,
+            }
+          : null,
       );
   }
   const javascript = ['JavaScript', 'TypeScript', 'Vue', 'Svelte', 'Astro'].includes(file.lang);
-  const pattern = javascript && find(/\bnew RegExp\(|\.replace(?:All)?\(\//);
+  const code = codeFinder(file.lang, rows);
+  const pattern = javascript && code(/\bnew RegExp\(|\.replace(?:All)?\(\//);
   if (pattern) {
-    const replacement = find(/\.replace(?:All)?\(/);
+    const replacement = code(/\.replace(?:All)?\(/);
     return note(
       replacement || pattern,
       replacement
@@ -216,14 +489,14 @@ export function reviewOf(file, hunk) {
     );
   }
   // C#, Swift and Kotlin also use ?. but don't share JavaScript's undefined semantics.
-  let row = javascript && find(/\?\.(?:\w|\[)|\?\?/);
+  let row = javascript && code(/\?\.(?:\w|\[)|\?\?/);
   if (row) {
     const opt = row.text.includes('?.');
-    const lookup = /(?:^|[^\w$.])([\w$.]{1,64})\?\.([\w$]{1,60})\b/.exec(row.text);
+    const lookup = /(?:^|[^\w$.])([\w$.]{1,64}(?:\(\))?)\?\.([\w$]{1,60})\b/.exec(row.text);
     const what =
       lookup && row.sign === '+'
         ? `Reads ${lookup[2]} only when ${lookup[1]} is present.`
-        : `${verb} a check for a missing value.`;
+        : `${verbOf(row)} a check for a missing value.`;
     return note(
       row,
       what,
@@ -237,43 +510,47 @@ export function reviewOf(file, hunk) {
       5,
     );
   }
-  row = find(/\b(?:if|elif|unless|case|switch)\b|&&|\|\|/);
+  row = code(/^\s*(?:}\s*else\s+)?(?:if|elif|unless|case|switch)\b|&&|\|\|/);
   if (row) {
-    const condition = /\b(?:if|elif|unless|switch)\s*\(?([^{}:;]{1,65}?)(?:\)\s*\{?|\s*[:{])\s*$/
-      .exec(row.text)?.[1]
-      ?.trim();
+    const condition = (
+      /\b(?:if|elif|unless|switch)\s*\(([^{}:;]{1,65})\)\s*[:{]?\s*$/.exec(row.text)?.[1] ||
+      // A closing parenthesis can belong to a call in an unwrapped condition.
+      /\b(?:if|elif|unless|switch)\s+([^{}:;]{1,65}?)\s*[:{]\s*$/.exec(row.text)?.[1] ||
+      // A one-line if with its own statement: if (round.starter) next();
+      (javascript ? /^\s*if\s*\(([^(){};]{1,65})\)\s*[\w$]/.exec(row.text)?.[1] : undefined)
+    )?.trim();
     return note(
       row,
       condition
-        ? `${verb} the check “${condition}”.`
-        : `${verb} a condition in ${named(hunk.label) || base(file.p)}.`,
+        ? `${verbOf(row)} the check “${condition}”.`
+        : `${verbOf(row)} a condition in ${base(file.p)}.`,
       'Which input takes a different path now?',
       'Branching',
       'A condition splits execution into paths. Pick one input that passes the check and one that fails it. Compare what each version does next.',
       5,
     );
   }
-  row = find(/\b(?:catch|throw|except|raise|finally)\b/);
+  row = code(/\b(?:catch|throw|except|raise|finally)\b/);
   if (row)
     return note(
       row,
-      `${verb} how a failure is handled.`,
+      `${verbOf(row)} how a failure is handled.`,
       'What will the caller see when this fails?',
       'Error handling',
       'Trace the path taken after something goes wrong. Find where the error is caught or passed back, and what cleanup still takes place.',
       5,
     );
-  row = find(/\b(?:await|Promise\.all|async)\b/);
+  row = code(/\b(?:await|Promise\.all|async)\b/);
   if (row)
     return note(
       row,
-      `${verb} work that can finish later.`,
+      `${verbOf(row)} work that can finish later.`,
       'What if two operations finish out of order?',
       'Asynchronous work',
       'An asynchronous operation can be unfinished while other code runs. Check what has to finish before this result is used.',
       4,
     );
-  row = find(/\breturn\b/);
+  row = code(/\breturn\b/);
   if (row) {
     const value = (r) => /^\s*return\s+([^;]{1,38});?\s*$/.exec(r.text)?.[1];
     const prior = pair && value(removed[0]);
@@ -281,7 +558,7 @@ export function reviewOf(file, hunk) {
     const what =
       prior && next && prior !== next
         ? `Returns “${next}” instead of “${prior}”.`
-        : `${verb} a return in ${named(hunk.label) || base(file.p)}.`;
+        : `${verbOf(row)} a return in ${base(file.p)}.`;
     return note(
       row,
       what,
@@ -291,17 +568,17 @@ export function reviewOf(file, hunk) {
       4,
     );
   }
-  row = find(/\b(?:function|def|class|func|fn)\s+[\w$]+/);
+  row = rows.find((r) => declaration(file.lang, r.text));
   if (row)
     return note(
       row,
-      `${row.sign === '-' ? 'Removes a declaration for' : 'Defines'} ${named(row.text) || 'a new name'}.`,
+      `${row.sign === '-' ? 'Removes a declaration for' : 'Defines'} ${declaration(file.lang, row.text)}.`,
       'Do existing uses still match this definition?',
       'Public interfaces',
       'A definition tells other code how to use it. Look for any change in the name, inputs or defaults that a caller relies on.',
       4,
     );
-  row = find(/\b(?:import|require\(|from\s+['"])/);
+  row = code(/^\s*(?:import\b|from\s+\S+\s+import\b)|\brequire\(/);
   if (row) {
     const spec = /(?:from\s+|import\s+|require\(\s*)['"]([^'"]{1,75})/.exec(row.text)?.[1];
     return note(
@@ -320,7 +597,9 @@ export function reviewOf(file, hunk) {
       'Interface states',
       'Try the same screen with a long label, with no content and with a small window. The layout must handle each state.',
     );
-  const name = named(hunk.label) || named(first.text);
+  const name =
+    javascript &&
+    /^\s*(?:export\s+)?(?:const|let|var)\s+([\w$]{1,60})\s*(?:=|:)/.exec(first.text)?.[1];
   const summary = name
     ? `${verb} code around ${name}.`
     : pair && old && now && old.length + now.length < 92 && old !== now

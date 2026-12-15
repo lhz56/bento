@@ -244,6 +244,8 @@ export function withChallenge(pr, walk) {
     check: 'Find the line behind this challenge.',
     concept: 'Predict the result',
     lesson: 'Read the highlighted change and choose what happens.',
+    trial: null,
+    play: null,
     quiz,
   };
   return {

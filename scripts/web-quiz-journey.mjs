@@ -4,6 +4,42 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { changeById, changes } from '../src/atlas/changeChallenges.js';
 
+// Read or age only the return windows. Leave reader caches and the
+// rest of this profile alone. Wait for commit before opening another tab.
+export const returnStateFor =
+  (page) =>
+  ({ reset = false, days = 0 } = {}) =>
+    page.evaluate(
+      ({ reset, days }) =>
+        new Promise((resolve, reject) => {
+          const open = indexedDB.open('bento-returns', 1);
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            const tx = db.transaction('windows', 'readwrite');
+            const store = tx.objectStore('windows');
+            const read = store.get('web');
+            read.onsuccess = () => {
+              if (reset) store.delete('web');
+              else if (days) {
+                const state = { ...read.result };
+                if (Number.isInteger(state.visit)) state.visit -= days;
+                for (const key of ['merge', 'checkout']) {
+                  const entry = state[key];
+                  if (Number.isInteger(entry?.day))
+                    state[key] = { ...entry, day: entry.day - days };
+                }
+                store.put(state, 'web');
+              }
+            };
+            tx.oncomplete = () => resolve(read.result);
+            tx.onabort = () => reject(tx.error);
+            db.close();
+          };
+        }),
+      { reset, days },
+    );
+
 export async function checkQuizJourney({
   page,
   device,
@@ -38,36 +74,7 @@ export async function checkQuizJourney({
         if (key === 'bento.changes.solved' || key.startsWith('bento.changes.solved.'))
           localStorage.removeItem(key);
     });
-  // Read or age just the two return windows. Leave reader caches and the
-  // rest of this profile alone. Wait for commit before opening another tab.
-  const returnState = ({ reset = false, days = 0 } = {}) =>
-    page.evaluate(
-      ({ reset, days }) =>
-        new Promise((resolve, reject) => {
-          const open = indexedDB.open('bento-returns', 1);
-          open.onerror = () => reject(open.error);
-          open.onsuccess = () => {
-            const db = open.result;
-            const tx = db.transaction('windows', 'readwrite');
-            const store = tx.objectStore('windows');
-            const read = store.get('web');
-            read.onsuccess = () => {
-              if (reset) store.delete('web');
-              else if (days) {
-                const { visit, merge } = read.result;
-                store.put(
-                  { visit: visit - days, merge: { ...merge, day: merge.day - days } },
-                  'web',
-                );
-              }
-            };
-            tx.oncomplete = () => resolve(read.result);
-            tx.onabort = () => reject(tx.error);
-            db.close();
-          };
-        }),
-      { reset, days },
-    );
+  const returnState = returnStateFor(page);
   const copyChallenge = async () => {
     await page.evaluate(() =>
       Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }),

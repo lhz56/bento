@@ -502,6 +502,42 @@ test('language-specific lessons only explain the operator in the language being 
   }
 });
 
+test('unrecognized conditions keep the entire GitHub walkthrough readable', () => {
+  const cases = [
+    ['Rust', 'flag.rs', 'let ready = paid && active;'],
+    ['Go', 'flag.go', 'ready := paid && active'],
+    ['Python', 'flag.py', 'if paid and active: return 1'],
+    ['Swift', 'flag.swift', 'let ready = paid && active'],
+    ['Java', 'Flag.java', 'boolean ready = paid && active;'],
+    [null, 'flag.txt', 'ready || waiting'],
+  ];
+  const files = cases.map(([lang, p, line]) => ({
+    p,
+    lang,
+    layer: 'logic',
+    plus: 1,
+    minus: 0,
+    patch: `@@ -8,0 +9 @@\n+${line}`,
+  }));
+  const { steps } = walkthrough(files);
+  assert.equal(steps.length, cases.length);
+  for (const { file, note } of steps) {
+    assert.equal(
+      note.what,
+      file.lang ? `Adds a condition in ${file.p}.` : 'Adds 1 line in flag.txt.',
+    );
+    assert.equal(note.line, 9);
+    assert.equal(note.quiz, null);
+  }
+
+  assert.match(noteFor('if ready:', '', 'flag.py', 'Python').what, /“ready”/);
+  assert.match(
+    noteFor('if let Some(x) = read() {', '', 'flag.rs', 'Rust').what,
+    /“let Some\(x\) = read\(\)”/,
+  );
+  assert.match(noteFor('if (round.starter) next();').what, /“round.starter”/);
+});
+
 test('clip a huge patch at a line boundary and retain the paths of files beyond the code budget', async () => {
   const patch = '@@ -0,0 +1,10000 @@\n' + '+this is a sample line\n'.repeat(10000);
   const pr = await readPull(full, 24, async (p) =>
@@ -680,4 +716,282 @@ test('long generated lines keep the real text but limit how much is used in a re
   assert.equal(steps[0].hunk.rows[0].text, line);
   assert.ok(steps[0].note.what.length < 128);
   assert.ok(lessonFor(pr, steps[0]).options.context.code.length < 512);
+});
+
+// Give the reader one real hunk, including an unrelated Git context label. A
+// question must point to an actual edit without guessing the enclosing function.
+function noteFor(after, before = '', p = 'src/entry.jsx', lang = 'JavaScript') {
+  const lines = after ? after.split('\n') : [];
+  const patch =
+    `@@ -35,${before ? 1 : 0} +36,${lines.length} @@ function unrelated() {\n` +
+    (before ? '-' + before + '\n' : '') +
+    lines.map((s) => '+' + s).join('\n');
+  return walkthrough([
+    {
+      p,
+      patch,
+      lang,
+      layer: 'logic',
+      sub: p.startsWith('test/') ? 'tests' : null,
+      plus: lines.length,
+      minus: before ? 1 : 0,
+    },
+  ]).steps[0].note;
+}
+function answer(note) {
+  const q = note.quiz;
+  assert.ok(q, note.what);
+  assert.ok(q.why && q.hint);
+  assert.equal(new Set(q.choices).size, q.choices.length);
+  assert.equal(note.side, 'after');
+  return q.choices[q.correct];
+}
+
+test('page headings and labels win over the code-like words in the six reported pages', () => {
+  const html = (s, prior = '') => noteFor(s, prior, 'site/how/index.html', 'HTML');
+  for (const [title, copy] of [
+    ['Websites and apps', 'You write a function for each address.'],
+    ['How Docker works', 'You write a function for each address.'],
+    ['How webpack works', 'A function that turns one kind of file into JavaScript.'],
+    ['How PostgreSQL works', 'You write a function for each address.'],
+    ['How Babel works', 'An ordinary function has its own this.'],
+    ['How Bitcoin Core works', 'You write a function for each address.'],
+  ]) {
+    const result = html(
+      `<title>Other</title>\n<h1 class="pg-h1">${title}</h1>\n<li><span>${copy}</span></li>`,
+    );
+    assert.equal(result.what, `Adds the heading “${title}”.`);
+    assert.equal(result.line, 37);
+    assert.equal(result.quiz, null);
+  }
+  assert.equal(
+    html('<button>Save &amp; exit</button>', '<button>Save</button>').what,
+    'Changes the button from “Save” to “Save & exit”.',
+  );
+  assert.equal(html('', '<dt>loader</dt>').side, 'before');
+  assert.match(
+    html('<div><dt>loader</dt><dd>A function that returns code.</dd></div>').what,
+    /term “loader”/,
+  );
+  assert.doesNotMatch(html('<!-- a function for each address -->').what, /Defines/);
+  assert.doesNotMatch(html('<!-- <h1>Old title</h1> -->').what, /Old title/);
+  assert.doesNotMatch(
+    html('<p>If this fails, throw an error and return.</p>').what,
+    /condition|failure|return in/,
+  );
+});
+
+test('definitions need a declaration in the right language', () => {
+  assert.doesNotMatch(
+    noteFor("const tip = 'Use account?.value if you have it.';").what,
+    /Reads value|condition/,
+  );
+  assert.doesNotMatch(noteFor('log("Use new RegExp()"); // if missing').what, /pattern|condition/);
+  for (const line of [
+    "const tip = 'A function for every class has a return value.';",
+    '<div>A function that changes a class for you</div>',
+    '// A function for each address.',
+    'function has no name',
+    'def other():',
+  ])
+    assert.doesNotMatch(noteFor(line).what, /Defines|return in/);
+  for (const [lang, line] of [
+    ['JavaScript', 'export function run(arg) {'],
+    ['TypeScript', 'export class run<T> {'],
+    ['Python', 'def run(value):'],
+    ['Go', 'func (s *State) run(n int) {'],
+    ['Rust', 'pub fn run() {'],
+    ['Swift', 'func run() {'],
+  ])
+    assert.equal(noteFor(line, '', 'source', lang).what, 'Defines run.');
+});
+
+test('JSX asks about the actual empty state, including the entire filter and query', () => {
+  const count = noteFor('{callers.length > 0 && <Links rows={callers} />}');
+  assert.match(count.quiz.ask, /callers is an empty list.*Links/);
+  assert.equal(answer(count), 'No');
+  assert.match(count.quiz.why, /0 > 0 is false/);
+  const filter = noteFor(
+    '{!query && !forProjects(list).length && <ChallengePick onOpen={open} />}',
+  );
+  assert.match(filter.quiz.ask, /query.*forProjects\(list\).*empty list.*ChallengePick/);
+  assert.equal(answer(filter), 'Yes');
+  assert.equal(answer(noteFor('{!busy && <Continue />}')), 'Yes');
+  assert.equal(answer(noteFor('{tab && <Tests />}')), 'No');
+  for (const first of ['tab', "tab === 'tests'"]) {
+    const nested = noteFor(`{${first} && lesson?.tests && <Tests {...props} />}`);
+    assert.equal(answer(nested), 'No');
+    assert.match(nested.quiz.ask, /tab is .*lesson\.tests is undefined.*show Tests/);
+  }
+  assert.equal(answer(noteFor('const cases = lesson.tests?.cases || [];')), 'An empty array');
+  for (const line of [
+    '{0 && <Cart />}',
+    '{.length && <Cart />}',
+    '{paid || items.length > 0 && <Cart />}',
+    '{loading && !query && !forProjects(list).length && <ChallengePick />}',
+    '{data[0] && <Cart />}',
+    "{'not a check' && <Example />}",
+    'const fake = "{tab && <Tests />}";',
+    'const tpl = `{tab && <Tests />}`;',
+    'if (total > 50 && paid) return true;',
+    'if (total > limit + 1) return;',
+    'if ((price + fee) >= 1) return;',
+    'const example = total > 50;',
+    'const VERSION = 2;',
+    'const placeholder = "new";',
+    'return a?.b ?? c?.d;',
+    'const price = n ?? 0;',
+    '{bar && <Cart ' + 'a'.repeat(550),
+  ]) {
+    const note = noteFor(line, 'const VERSION = 1;');
+    assert.equal(note.quiz, null, line);
+    assert.doesNotMatch(note.what, /unrelated/);
+  }
+  const removed = noteFor('', '{tab && <Tests />}');
+  assert.equal(removed.side, 'before');
+  assert.equal(removed.quiz, null);
+});
+
+test('questions cite the exact edit and distinguish zero, an empty list and a missing value', () => {
+  assert.equal(answer(noteFor('process.exitCode = code ?? 1;')), '0');
+  assert.equal(answer(noteFor('process.exitCode = code || 1;')), '1');
+  assert.equal(answer(noteFor("const name = account.name ?? 'guest';")), '""');
+  assert.equal(answer(noteFor('return user?.name;')), 'It gives undefined');
+  assert.equal(answer(noteFor('if (!items.length) return null;')), 'Stops, gives back null');
+  assert.equal(answer(noteFor("if (event.key !== 'Escape') return close();")), 'Keeps going');
+  assert.equal(answer(noteFor('if (!ok) return retry();')), 'Calls retry, then stops');
+  // The title says when the return runs, in the reader's words.
+  assert.equal(
+    noteFor('if (!ok) return retry();').what,
+    'Calls retry and stops early when ok counts as false.',
+  );
+  assert.equal(
+    noteFor("if (event.key !== 'Escape') return close();").what,
+    "Calls close and stops early when event.key isn’t 'Escape'.",
+  );
+  assert.equal(
+    noteFor('if (!items.length) return null;').what,
+    'Gives back null early when items.length is 0.',
+  );
+  assert.equal(answer(noteFor('const page = rows.slice(0, 10);')), '10');
+  assert.equal(answer(noteFor('if total >= 3:', 'if total > 3:', 'price.py', 'Python')), 'Yes');
+  assert.equal(answer(noteFor('if (total < -2.5) return 1;')), 'No');
+  assert.equal(answer(noteFor('if (total <= -2.5) return 1;')), 'Yes');
+  const keys = noteFor(
+    "// separate tabs\nif (!id) return;\nlocalStorage.setItem(PREFIX + id, '1');",
+    'localStorage.setItem(KEY, JSON.stringify(next));',
+  );
+  assert.equal(keys.line, 38);
+  assert.equal(answer(keys), 'Both entries');
+  assert.match(keys.quiz.why, /different key/);
+  assert.equal(noteFor("localStorage.setItem(KEY, '1');").quiz, null);
+  const expect = noteFor('assert.equal(shipping(50), 0);', '', 'test/price.test.js');
+  assert.match(expect.quiz.ask, /test expect.*shipping\(50\)/);
+  assert.equal(answer(expect), '0');
+  assert.equal(answer(noteFor('expect(isReady(0)).toBe(false);', '', 'test/util.js')), 'false');
+  assert.equal(noteFor('return user?.name;', '', 'main.swift', 'Swift').quiz, null);
+  assert.equal(noteFor('if (total > 50) return 0;', 'if (total > 50) return 0;').quiz, null);
+});
+
+test('test edits explain the exact assertion without running code or copying string contents', () => {
+  const check = (text, before = '') => noteFor(text, before, 'test/phase.test.js');
+  const empty = check('expect(pageErrors).toEqual([]);');
+  assert.equal(answer(empty), 'No');
+  assert.match(empty.quiz.ask, /pageErrors.*\["ok"\]/);
+  assert.equal(answer(check('expect(result.data).toStrictEqual([]);')), 'No');
+  const batch = check('expect(batches[0]).toHaveLength(5)');
+  assert.match(batch.quiz.ask, /batches\[0\].*6 items/);
+  assert.equal(answer(batch), 'No');
+  const exact = check("expect(render('sample')).toBe('Private fixture');");
+  assert.equal(answer(exact), 'Yes');
+  assert.doesNotMatch(JSON.stringify(exact), /Private fixture/);
+  assert.match(exact.quiz.why, /space/);
+  assert.equal(answer(check('expect(input.isRaw).toBe(true)')), 'No');
+  assert.equal(answer(check('expect(connected.error).toBeUndefined()')), 'No');
+  for (const bad of [
+    'expect(log).not.toEqual([])',
+    'expect(log).toEqual([undefined])',
+    'expect(a, b).toEqual([])',
+    'expect.deep(log).toEqual([])',
+    'expect(log).toBe([])',
+    'expect(log).toHaveLength(n + 1)',
+    'expect(log).toHaveLength(5, 4)',
+    'expect(log).toBeUndefined(3)',
+    'expect(read(item)).toEqual([])',
+    'expect(value).toMatch("fragment")',
+    'expect(value).toBe("yes"); run();',
+    'expect(log).toEqual([]) && doOtherWork()',
+  ])
+    assert.equal(check(bad).quiz, null, bad);
+  assert.equal(check('expect(x).toEqual([])', 'expect(x).toEqual([])').quiz, null);
+  assert.equal(noteFor('expect(log).toEqual([])').quiz, null);
+});
+
+test('page event cases require a matching, unshadowed flag and an actual edited guard', () => {
+  const source = [
+    'let open = true;',
+    "window.addEventListener('pagehide', () => { open = false; });",
+    "window.addEventListener('pageshow', () => { open = true; });",
+    "window.addEventListener('update', (ev) => {",
+    '  if (!open) return;',
+    '  redraw();',
+    '});',
+  ].join('\n');
+  const note = noteFor(source);
+  assert.equal(note.line, 40);
+  assert.equal(answer(note), 'No');
+  assert.doesNotMatch(JSON.stringify(note), /reload/);
+  assert.equal(note.quiz.alternatives[1].correct, 0);
+  for (const invalid of [
+    source.replace('!open', '!other'),
+    source.replace('open = false', 'open = true'),
+    source.replace('open = false', 'open = value()'),
+    source.replace('(ev)', '(open)'),
+    source.replace('if (!open)', 'open = ev.saved; if (!open)'),
+    source.replace('pagehide', 'hide'),
+    source.slice(0, -4),
+    source.replace('let open', '// let open'),
+  ])
+    assert.equal(noteFor(invalid).quiz?.alternatives, undefined, invalid);
+  assert.doesNotMatch(noteFor('if (leaving) return;').quiz.ask, /\bnull\b/);
+});
+
+test('CSS behavior is tied to entire declarations, never to substrings in arbitrary source', () => {
+  const css = (line) => noteFor(line, '', 'src/main.css', 'CSS');
+  assert.equal(answer(css('pointer-events: none;')), 'The button underneath');
+  assert.equal(answer(css('white-space: nowrap;')), 'No');
+  assert.equal(answer(css('@media (max-width: 760px) {')), 'Yes');
+  assert.equal(css('@media (max-width: 760px) and (orientation: landscape) {').quiz, null);
+  assert.equal(noteFor('pointer-events: none;').quiz, null);
+  assert.equal(noteFor('return ab?.test;', '', 'readme.md', 'Markdown').quiz, null);
+});
+
+test('a shifted threshold uses one input that demonstrates the change, in both versions', () => {
+  const shifted = noteFor('if (price >= 60) return 0;', 'if (price >= 50) return 0;');
+  assert.equal(answer(shifted), 'No');
+  assert.match(shifted.quiz.ask, /exactly 50/);
+  assert.match(shifted.quiz.why, /50 >= 50 was true.*50 >= 60 is false/);
+  const between = noteFor('if (price >= 60) return 0;', 'if (price > 50) return 0;');
+  assert.equal(answer(between), 'No');
+  assert.match(between.quiz.ask, /exactly 51/);
+  for (const lang of ['Swift', 'Rust', 'Go']) {
+    const change = noteFor('if total >= 2 {', 'if total > 2 {', 'source', lang);
+    assert.equal(answer(change), 'Yes');
+    assert.equal(noteFor('if total >= 2 && ready {', '', 'source', lang).quiz, null);
+  }
+  for (const lang of ['Java', 'C', 'C++', 'C#', 'PHP', 'Kotlin', 'Dart']) {
+    assert.equal(answer(noteFor('if (x < 0) {', '', 'source', lang)), 'No');
+  }
+  assert.equal(noteFor('if (list.length > -1) return;').quiz, null);
+  assert.equal(noteFor('if (true > 0) return;').quiz, null);
+});
+
+test('Python examples use complete dictionary lookups and ranges', () => {
+  const python = (s) => noteFor(s, '', 'src/first.py', 'Python');
+  assert.equal(answer(python("copies = settings.get('copies', 2)")), '0');
+  assert.equal(answer(python('for i in range(5):')), '4');
+  assert.equal(python('for i in range(0):').quiz, null);
+  assert.equal(python('for i in range(1, 9, 2):').quiz, null);
+  assert.equal(python("return settings.get('a', 1) or 2").quiz, null);
+  assert.equal(python('if n >= 10 and active:').quiz, null);
 });

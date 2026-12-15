@@ -20,9 +20,10 @@ export function reportingDay(date) {
   return Date.UTC(day.year, day.month - 1, day.day) / 86400_000;
 }
 
-// Return at most one action per transaction. Only send it after commit.
+// Each window counts once. Only send the events after the transaction commits.
 export function recordVisit(state, newBrowser, today) {
   if (state.merge && today - state.merge.day > 7) state.merge = DONE;
+  if (state.checkout && today - state.checkout.day > 7) state.checkout = DONE;
   if (state.visit == null && newBrowser) {
     state.visit = today;
     return 'visit-first';
@@ -35,11 +36,22 @@ export function recordVisit(state, newBrowser, today) {
 }
 
 export function recordMerge(state, fingerprint, viaQuiz, today) {
-  const first = state.merge;
+  return recordRead(state, 'merge', fingerprint, viaQuiz, today);
+}
+
+// Only a successful checkout handoff can start this window. A later public
+// review can come from anywhere and can be open, closed or merged.
+export function recordCheckout(state, fingerprint, fromCheckout, today) {
+  if (!fromCheckout && !state.checkout) return;
+  return recordRead(state, 'checkout', fingerprint, false, today);
+}
+
+function recordRead(state, slot, fingerprint, viaQuiz, today) {
+  const first = state[slot];
   if (first === DONE) return;
   if (!first) {
-    state.merge = { day: today, first: fingerprint, viaQuiz };
-    return viaQuiz ? 'play-first' : 'walk-first';
+    state[slot] = { day: today, first: fingerprint, viaQuiz };
+    return slot === 'checkout' ? 'checkout-first' : viaQuiz ? 'play-first' : 'walk-first';
   }
   if (
     !Number.isInteger(first.day) ||
@@ -48,10 +60,11 @@ export function recordMerge(state, fingerprint, viaQuiz, today) {
   )
     return;
   const age = today - first.day;
-  if (age > 7) state.merge = DONE;
+  if (age > 7) state[slot] = DONE;
   else if (age > 0 && first.first !== fingerprint) {
-    state.merge = DONE;
-    return `${first.viaQuiz ? 'play' : 'walk'}-another-${age}`;
+    state[slot] = DONE;
+    const origin = slot === 'checkout' ? 'checkout' : first.viaQuiz ? 'play' : 'walk';
+    return `${origin}-another-${age}`;
   }
 }
 
@@ -109,19 +122,25 @@ export function browserVisit(newBrowser, send) {
   update((state) => recordVisit(state, newBrowser, today), send);
 }
 
-export function mergedVisit(pr, viaQuiz, send) {
-  if (pr.private !== false || pr.state !== 'Merged') return;
-  return publicRead(pr, viaQuiz, send);
+export function pullVisit(pr, viaQuiz, fromCheckout, send) {
+  if (pr.private !== false) return;
+  return publicRead(pr, send, (state, fingerprint, today) => [
+    pr.state === 'Merged' && recordMerge(state, fingerprint, !!viaQuiz, today),
+    !pr.savedImpact && recordCheckout(state, fingerprint, fromCheckout, today),
+  ]);
 }
 
 // A real attempt is a read, even without opening the diff. A link preview
 // or a page load alone isn't. Use the same key for the question and its PR.
 export function challengeAttempt(id, send) {
   const item = changeById(id);
-  if (item) return publicRead(item, true, send);
+  if (item)
+    return publicRead(item, send, (state, fingerprint, today) => [
+      recordMerge(state, fingerprint, true, today),
+    ]);
 }
 
-async function publicRead(pr, viaQuiz, send) {
+async function publicRead(pr, send, record) {
   try {
     const today = reportingDay(new Date());
     const bytes = new TextEncoder().encode(`${pr.full.toLowerCase()}#${pr.number}`);
@@ -129,6 +148,9 @@ async function publicRead(pr, viaQuiz, send) {
     const fingerprint = Array.from(new Uint8Array(result).slice(0, 16), (n) =>
       n.toString(16).padStart(2, '0'),
     ).join('');
-    update((state) => recordMerge(state, fingerprint, !!viaQuiz, today), send);
+    update(
+      (state) => record(state, fingerprint, today),
+      (actions) => actions.filter(Boolean).forEach(send),
+    );
   } catch {}
 }

@@ -1,9 +1,10 @@
 // One step of a pull request. All three views use the same parsed patch. A deletion always keeps its old line
 // number and never points at a similarly numbered line of today's default branch.
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AREAS, diffWindow, highlights, STATUS } from '../../atlas/pullWalk.js';
 import { used, usedFromReadme, usedOnce } from '../../web.js';
 import { I } from './phone/kit.jsx';
+import ChangePlay, { Trial } from './ChangePlay.jsx';
 
 export default function PullDiff({
   step,
@@ -15,6 +16,8 @@ export default function PullDiff({
   afterAnswer,
   shareQuiz,
   showQuiz,
+  jumpRef = null,
+  onPrediction = null,
 }) {
   const { file, note, hunk } = step;
   const [mode, setMode] = useState('Changes');
@@ -66,6 +69,7 @@ export default function PullDiff({
       review.current?.focus({ preventScroll: true });
     });
   };
+  useImperativeHandle(jumpRef, () => jump);
   const noPatch = file.clipped
     ? 'This patch exceeds the reading limit. Open the full diff on GitHub.'
     : file.status === 'renamed' && !file.plus && !file.minus
@@ -209,7 +213,19 @@ export default function PullDiff({
                 {note.quiz && (
                   <>
                     {shareQuiz && <div className="change-quiz-share">{shareQuiz}</div>}
-                    <QuickCheck quiz={note.quiz} afterAnswer={afterAnswer} heading={quizHeading} />
+                    {onPrediction ? (
+                      <button className="pull-back-prediction" type="button" onClick={onPrediction}>
+                        <I n="up" s={15} /> Back to the prediction
+                      </button>
+                    ) : (
+                      <QuickCheck
+                        quiz={note.quiz}
+                        play={note.play}
+                        trial={note.trial}
+                        afterAnswer={afterAnswer}
+                        heading={quizHeading}
+                      />
+                    )}
                   </>
                 )}
                 {!disabledAI && (
@@ -238,8 +254,16 @@ export default function PullDiff({
 }
 
 // Only ask about outcomes that follow directly from a matched edit. No code or test is executed.
-function QuickCheck({ quiz, afterAnswer, heading }) {
-  const [choice, setChoice] = useState(null);
+export function QuickCheck({
+  quiz,
+  play = null,
+  trial = null,
+  afterAnswer = null,
+  heading = null,
+  onSolved = null,
+  solved = false,
+}) {
+  const [choice, setChoice] = useState(solved ? quiz.correct : null);
   const right = choice === quiz.correct;
   return (
     <>
@@ -253,10 +277,13 @@ function QuickCheck({ quiz, afterAnswer, heading }) {
               key={i}
               type="button"
               aria-pressed={choice === i}
+              aria-disabled={solved || undefined}
               onClick={() => {
+                if (solved) return;
                 usedOnce('pull-check');
                 usedFromReadme('walk-check');
                 if (i === quiz.correct) {
+                  onSolved?.();
                   usedOnce('pull-solved');
                   usedFromReadme('walk-solved');
                 }
@@ -267,13 +294,15 @@ function QuickCheck({ quiz, afterAnswer, heading }) {
             </button>
           ))}
         </div>
-        <span role="status">
+        <span role="status" className={right ? 'is-correct' : ''}>
           {choice != null &&
             (right
               ? `That’s right. ${quiz.why}`
               : `Try again. ${quiz.hint || 'Look at the line marked +.'}`)}
         </span>
       </section>
+      {right && trial && <Trial trial={trial} />}
+      {right && play && <ChangePlay play={play} />}
       {right && afterAnswer}
     </>
   );

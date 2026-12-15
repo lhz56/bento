@@ -14,6 +14,7 @@ export default function AfterAnswer({
   onUpdates,
   current,
   challenge = false,
+  fromCheckout = false,
 }) {
   const { list, temporary } = useFollowing();
   const following = list.some((p) => p.full.toLowerCase() === full.toLowerCase());
@@ -85,7 +86,8 @@ export default function AfterAnswer({
             setShow(!show);
           }}
         >
-          <Icon name="folder" size={17} /> Try your own repository
+          <Icon name="folder" size={17} />
+          {fromCheckout ? 'Open another project or PR' : 'Try your own repository'}
         </button>
         <button
           type="button"

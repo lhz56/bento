@@ -80,6 +80,15 @@ export default function useWebStart({
               openRepo(shared, { challenge: 'start' });
               return;
             }
+          } else if (
+            fromHash &&
+            asked.get('from') === 'checkout' &&
+            parsePull(shared) &&
+            !asked.has('file') &&
+            openRepoAt
+          ) {
+            openRepoAt(shared, null, { fromCheckout: true });
+            return;
           } else if (fromHash && asked.get('from') === 'github') used('github-extension');
           else if (asked.get('from') !== 'home') used('shared');
           // (a link to a step of its 5-step walk, or to a file at a line: counted once, never which)

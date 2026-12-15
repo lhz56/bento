@@ -13,9 +13,16 @@ import {
   pickChange,
   withChallenge,
 } from '../src/atlas/changeChallenges.js';
-import { walkthrough } from '../src/atlas/pullWalk.js';
+import { startAt, walkthrough } from '../src/atlas/pullWalk.js';
+import { pullOpening } from '../src/atlas/pullOpening.js';
 import { parsePull } from '../src/atlas/githubLinks.js';
-import { reportingDay, recordMerge, recordVisit } from '../src/web/changeReturns.js';
+import {
+  reportingDay,
+  recordCheckout,
+  recordMerge,
+  recordVisit,
+  pullVisit,
+} from '../src/web/changeReturns.js';
 
 const named = changeById('react-exit');
 const pr = { ...named, state: 'Merged', private: false };
@@ -55,6 +62,8 @@ test('a reviewed question is attached only to the matching public merge, revisio
   const shown = withChallenge(pr, walk);
   assert.equal(shown.steps[0].note.line, 413);
   assert.equal(shown.steps[0].note.quiz.ask, named.prompt);
+  assert.deepEqual(pullOpening(pr, shown), { at: 0, lines: named.code.split('\n'), test: false });
+  assert.equal(pullOpening(pr, shown, { fromChallenge: true }), null);
   assert.notEqual(walk.steps[0].note.quiz?.ask, named.prompt);
   for (const patch of [
     { private: true },
@@ -85,6 +94,130 @@ test('a reviewed question is attached only to the matching public merge, revisio
     fs.readFileSync(new URL('../src/web/pull-example.json', import.meta.url)),
   );
   assert.equal(evidence(saved, walkthrough(saved.files).steps).item.id, 'bento-tests');
+  assert.equal(pullOpening(saved, withChallenge(saved, walkthrough(saved.files))), null);
+});
+
+const addition = (p, lines, extra = {}) => ({
+  p,
+  plus: lines.length,
+  minus: 0,
+  layer: 'logic',
+  lang: 'JavaScript',
+  patch: '@@ -0,0 +1,' + lines.length + ' @@\n' + lines.map((s) => '+' + s).join('\n'),
+  ...extra,
+});
+const receipt = { title: 'Send a receipt after checkout', private: false };
+const guard = ['if (enableReceipts && settings != null) {', '  sendReceipt(order);', '}'];
+const delivery = addition('src/delivery.js', guard);
+const setup = addition(
+  'src/init.js',
+  Array.from({ length: 8 }, (_, i) => 'register(item' + i + ');'),
+);
+const check = (start, p = 'test/receipt.test.js') =>
+  addition(p, [start + '() => {', '  expect(notices).toHaveLength(2);', '});'], {
+    layer: 'support',
+    sub: 'tests',
+  });
+
+test('a cited prediction can lead from a later file without moving shared links or the start of the walk', () => {
+  const review = walkthrough([setup, delivery, check('afterEach(')]);
+  const before = JSON.stringify(review);
+  const opening = pullOpening(receipt, review);
+  assert.equal(opening.at, 1);
+  assert.equal(opening.test, false);
+  assert.deepEqual(opening.lines, guard);
+  const { note } = review.steps[opening.at];
+  assert.equal(note.line, 1);
+  assert.equal(note.quiz.evidence, 2);
+  assert.match(note.quiz.ask, /enableReceipts.*sendReceipt/);
+  assert.equal(note.quiz.choices[note.quiz.correct], 'No');
+  assert.equal(startAt(review.steps, null, 'head').index, 0);
+  const target = { path: delivery.p, part: 1, rev: 'head' };
+  assert.equal(startAt(review.steps, target, 'head').index, opening.at);
+  for (const focus of [target, { ...target, rev: 'old' }, { quiz: true }, { fromChallenge: true }])
+    assert.equal(pullOpening(receipt, review, focus), null);
+  for (const visibility of [true, undefined])
+    assert.equal(pullOpening({ ...receipt, private: visibility }, review), null);
+  assert.deepEqual(pullOpening(receipt, review, { fromCheckout: true }), opening);
+  assert.equal(JSON.stringify(review), before);
+});
+
+test('only a complete, newly added block can ask about the call inside it', () => {
+  for (const lines of [
+    [guard[0]],
+    guard.slice(0, 2),
+    [guard[0].replace('&&', '||'), guard[1], '}'],
+    [guard[0], '  sendReceipt?.(order);', '}'],
+    [guard[0], '  log();', guard[1], '}'],
+    [guard[0], guard[1], '} else {'],
+    ['/*', ...guard, '*/'],
+    ['const text = `', ...guard, '`;'],
+  ]) {
+    const review = walkthrough([addition(delivery.p, lines)]);
+    assert.equal(pullOpening(receipt, review), null, lines.join('\n'));
+  }
+  const gap = {
+    ...delivery,
+    patch: '@@ -1 +1,4 @@\n+' + guard[0] + '\n   other();\n+' + guard[1] + '\n+}',
+  };
+  assert.equal(pullOpening(receipt, walkthrough([gap])), null);
+  const changed = {
+    ...delivery,
+    patch: '@@ -1 +1 @@\n-if (late || !ready) return;\n+if (!ready) return;',
+    plus: 1,
+    minus: 1,
+  };
+  assert.equal(pullOpening(receipt, walkthrough([changed])), null);
+});
+
+test('checkout thresholds use the actual return on both sides of the new boundary', () => {
+  const adjusted = {
+    ...delivery,
+    plus: 1,
+    minus: 1,
+    patch:
+      '@@ -6,4 +6,4 @@\n function shipping(total) {\n-  if (total >= 70) return 0;\n+  if (total >= 80) return 0;\n   return 5;\n }',
+  };
+  const review = walkthrough([setup, adjusted]);
+  const top = pullOpening({ title: 'Raise the free shipping minimum', private: false }, review);
+  assert.deepEqual(top.lines, ['if (total >= 80) return 0;', 'return 5;']);
+  const { note } = review.steps[top.at];
+  assert.equal(note.line, 7);
+  assert.match(note.quiz.ask, /75/);
+  assert.equal(note.quiz.choices[note.quiz.correct], '5');
+  assert.deepEqual(note.trial.results(75), ['0', '5']);
+});
+
+test('setup, cleanup, unrelated or skipped assertions never introduce a public review', () => {
+  for (const start of [
+    'afterEach(',
+    'beforeEach(',
+    'afterAll(',
+    'beforeAll(',
+    "test.skip('receipts', ",
+  ])
+    assert.equal(pullOpening(receipt, walkthrough([check(start)])), null, start);
+  const test = check("test('sends a receipt', ", 'test/delivery.test.js');
+  const related = walkthrough([setup, test]);
+  const top = pullOpening(receipt, related);
+  assert.equal(top.test, true);
+  assert.equal(top.label, 'sends a receipt');
+  assert.deepEqual(top.lines, ['expect(notices).toHaveLength(2);']);
+  const covered = walkthrough([test, addition(delivery.p, ["const password = 'receipt';"])]);
+  assert.equal(pullOpening(receipt, covered).label, '');
+  const unrelated = walkthrough([setup, check("test('other behavior', ")]);
+  assert.equal(pullOpening(receipt, unrelated), null);
+});
+
+test('no automatic preview of partial, generated or credential-bearing rows, even across files', () => {
+  for (const files of [
+    [{ ...delivery, clipped: true }],
+    [{ ...delivery, plus: 4 }],
+    [{ ...delivery, p: 'src/fixtures/sample.js' }],
+    [delivery, addition('src/config.js', ["const password = 'sendReceipt';"])],
+    [addition(delivery.p, [guard[0], "  sendReceipt('ghp_FakeValue123456789');", '}'])],
+  ])
+    assert.equal(pullOpening(receipt, walkthrough(files)), null);
 });
 
 test('followed picks ignore casing and private names, prefer unsolved changes and never repeat the current one', () => {
@@ -161,6 +294,38 @@ test('only a different merge on days 1 to 7 qualifies, once, under the original 
       assert.deepEqual(out, [entry + '-first', ...(n <= 7 ? [entry + '-another-' + n] : [])]);
       assert.deepEqual(state, { merge: 'done' });
     }
+});
+
+test('checkout counts a successful handoff and one distinct later PR, independently of merged visits', () => {
+  for (const age of [1, 2, 7, 8]) {
+    const state = {};
+    assert.equal(recordCheckout(state, 'other', false, 80), undefined);
+    assert.deepEqual(state, {});
+    assert.equal(recordMerge(state, 'first', false, 89), 'walk-first');
+    assert.equal(recordCheckout(state, 'first', true, 90), 'checkout-first');
+    assert.equal(recordCheckout(state, 'other', true, 90), undefined);
+    assert.equal(recordCheckout(state, 'first', true, 91), undefined);
+    assert.equal(recordMerge(state, 'other', false, 91), 'walk-another-2');
+    assert.equal(
+      recordCheckout(state, 'other', false, 90 + age),
+      age <= 7 ? 'checkout-another-' + age : undefined,
+    );
+    assert.equal(recordCheckout(state, 'third', true, 92 + age), undefined);
+    assert.deepEqual(state, { merge: 'done', checkout: 'done' });
+  }
+  const state = {};
+  recordCheckout(state, 'first', true, 90);
+  recordVisit(state, false, 98);
+  assert.deepEqual(state, { checkout: 'done' });
+  for (const visibility of [true, undefined]) {
+    const secret = {
+      private: visibility,
+      get full() {
+        return assert.fail('read a private name');
+      },
+    };
+    assert.equal(pullVisit(secret, false, true, assert.fail), undefined);
+  }
 });
 
 test('opening the app alone expires an old comparison and keeps the next-day counter independent', () => {

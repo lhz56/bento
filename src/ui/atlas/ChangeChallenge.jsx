@@ -31,7 +31,7 @@ const lines = example.files.map((file) => {
 const [left, change, right] = lines.find((option) => option.fix).fix;
 
 // Just the tokens in the excerpts. No editor, language runtime or HTML injection.
-function snippet(code) {
+export function snippet(code) {
   return code
     .split(
       /('[^'\n]*'|"[^"\n]*"|\b(?:const|if|in|let|else|func|typeof|return|from|import|true|undefined)\b|\?\?=?|&&|Tests|\.\w+|\b\d+\b)/g,

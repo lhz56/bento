@@ -53,6 +53,7 @@ h2:focus {
 .nav {
   justify-content: space-between;
   gap: 10px;
+  background: var(--bg);
 }
 .tools,
 .tools button {
@@ -636,5 +637,125 @@ mark {
   .ticket dl .due {
     margin-top: 6px;
     padding-top: 6px;
+  }
+}
+
+/* Move from the sample receipt to a real change without losing the result. */
+#review-pull {
+  margin-top: 22px;
+  padding-top: 21px;
+  border-top: 1px solid var(--line);
+}
+#review-pull label {
+  font-size: 18px;
+  letter-spacing: -0.025em;
+  font-weight: 640;
+}
+.pull-input {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pull-input input,
+.pull-input .primary {
+  min-height: 48px;
+  border-radius: 12px;
+  padding: 0 13px;
+}
+.pull-input input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px var(--sans);
+  letter-spacing: -0.015em;
+}
+.pull-input input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.pull-input input[aria-invalid] {
+  border-color: var(--alert);
+}
+.pull-input .primary {
+  margin: 0;
+  width: auto;
+  font-size: 15px;
+}
+#pull-help,
+#pull-error {
+  font-size: 13px;
+  margin-top: 8px;
+  color: var(--muted);
+}
+#pull-error {
+  color: var(--alert);
+}
+#mac {
+  margin-top: 10px;
+  border: 0;
+}
+#mac summary {
+  color: var(--fg);
+  padding: 12px 0;
+}
+#mac p {
+  font-size: 14px;
+  margin-top: 0;
+}
+#mac kbd {
+  font: 550 13px var(--mono);
+  white-space: nowrap;
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+}
+.mac-links {
+  display: flex;
+  gap: 2px 17px;
+  flex-wrap: wrap;
+}
+.mac-links :is(a, button),
+#finish .secondary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-block: 7px;
+}
+.mac-links :is(a, button) {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 560;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mac-links [data-send]:not([hidden]) ~ a {
+  display: none;
+}
+#detour {
+  color: var(--muted);
+}
+.case[data-state='finish'] #proof {
+  margin-top: 6px;
+}
+@media (max-width: 700px) {
+  #review-pull {
+    margin-top: 16px;
+    padding-top: 16px;
+  }
+  #mac summary,
+  #finish .secondary {
+    line-height: 1.35;
+  }
+}
+@media (max-width: 435px), (min-width: 701px) and (max-width: 805px) {
+  .pull-input {
+    flex-direction: column;
+  }
+  .pull-input input {
+    width: 100%;
+    flex: auto;
   }
 }

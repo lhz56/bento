@@ -203,13 +203,19 @@ document.addEventListener(
 // Without this script the form still goes there: /try reads ?repo= either way.
 const paste = $('[data-paste]');
 const bad = $('[data-paste-bad]');
-const repoOf = (text) => {
-  const input = String(text).trim();
+// Both the homepage and the checkout challenge accept PR links. Return only
+// the canonical address, never a pasted query, fragment or subpage.
+const pullOf = (input) => {
   const pull =
     /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?([\w-]+\/(?!\.+(?:\/|#))[\w.-]+)(?:\/pull\/|#)([1-9]\d{0,9})(?:[/?#][^\s]*)?$/i.exec(
       input,
     );
-  if (pull && pull[1].length <= 200) return `${pull[1]}/pull/${pull[2]}`;
+  return pull && pull[1].length <= 200 ? `${pull[1]}/pull/${pull[2]}` : null;
+};
+const repoOf = (text) => {
+  const input = String(text).trim();
+  const pull = pullOf(input);
+  if (pull) return pull;
   if (/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?[\w-]+\/[\w.-]+\/pull(?:[/?#]|$)/i.test(input))
     return null;
   const m =
@@ -296,13 +302,17 @@ if (handheld) {
   if (send) send.hidden = false;
   send?.addEventListener('click', async () => {
     count('click', 'send-to-mac');
-    const url = 'https://takeitapart.app/';
+    const url =
+      'https://takeitapart.app/' + (send.dataset.send === 'downloads' ? '#downloads' : '');
     try {
       if (navigator.share) await navigator.share({ title: 'Bento for Mac', url });
       else {
         await navigator.clipboard.writeText(url);
         send.textContent = 'Link copied';
       }
-    } catch {}
+    } catch (error) {
+      const address = $('#mac-address');
+      if (address && error.name !== 'AbortError') address.hidden = false;
+    }
   });
 }

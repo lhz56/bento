@@ -1,0 +1,127 @@
+/* Keep the modeled input beside its outcome, including on small screens. */
+.change-sim {
+  display: grid;
+  gap: 11px;
+  margin: 16px 0;
+  padding: 16px;
+  color: var(--ink);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  font: 550 14px/1.42 var(--round);
+  overflow-wrap: anywhere;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.change-sim-title,
+.change-sim-field,
+.change-sim-options,
+.change-sim > output {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.pull-detail .change-sim {
+  margin: 14px 22px;
+}
+.pull-lesson .change-sim {
+  margin-inline: 0;
+}
+.change-sim-title {
+  font-weight: 700;
+  font-size: 16px;
+}
+.change-sim-title > span {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--ink-3);
+  margin-left: auto;
+}
+.change-sim-field {
+  margin-bottom: 7px;
+  color: var(--ink-2);
+}
+.change-sim-field b {
+  margin-left: auto;
+  font: 680 16px var(--mono);
+  color: var(--violet-ink);
+}
+.change-sim-options button {
+  color: var(--ink-2);
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  font: 600 13px var(--round);
+  border-radius: 10px;
+  min-height: 38px;
+  padding: 7px 12px;
+}
+.change-sim-options button:hover {
+  border-color: var(--violet-ink);
+}
+.change-sim-options button[aria-pressed='true'] {
+  color: var(--on-ink);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.change-sim > output {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--mint-ink);
+  background: var(--mint-soft);
+  padding: 10px 12px;
+  border-radius: 10px;
+  min-height: 42px;
+}
+.change-sim input[type='range'] {
+  width: 100%;
+  margin: 0;
+  min-height: 32px;
+  cursor: pointer;
+  accent-color: var(--violet-ink);
+}
+@media (pointer: coarse) {
+  .change-sim-options button,
+  .change-sim input[type='range'] {
+    min-height: 44px;
+  }
+}
+
+/* Compare one input across the two sides of a verified change. */
+.quick-trial label span,
+.quick-trial output {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.quick-trial {
+  margin-top: 18px;
+  font: 560 14px/1.4 var(--round);
+}
+.quick-trial label b {
+  margin-left: auto;
+  font: 660 17px var(--mono);
+  color: var(--violet-ink);
+}
+.quick-trial input {
+  width: 100%;
+  margin-inline: 0;
+  accent-color: var(--violet);
+  min-height: 32px;
+  cursor: pointer;
+}
+.quick-trial output span {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-3);
+  background: var(--bg-2);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.quick-trial output b {
+  display: block;
+  margin-top: 3px;
+  font: 670 16px var(--round);
+  color: var(--ink);
+}

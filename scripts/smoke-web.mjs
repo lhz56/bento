@@ -299,6 +299,39 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     if (url.includes('/me/shop/pulls/17'))
       return route.fulfill(json(url.includes('/files?') ? prFiles : prMeta));
     if (url.includes('/me/shop/pulls/18')) return route.fulfill(json({}, 404));
+    if (url.includes('/me/shop/pulls/20')) {
+      const checkout = [
+        {
+          filename: 'src/init.js',
+          status: 'added',
+          additions: 3,
+          deletions: 0,
+          patch: '@@ -0,0 +1,3 @@\n+register(cart);\n+register(shop);\n+register(account);',
+        },
+        {
+          filename: 'src/shipping.js',
+          status: 'modified',
+          additions: 1,
+          deletions: 1,
+          patch:
+            '@@ -6,4 +6,4 @@\n function shipping(total) {\n-  if (total >= 70) return 0;\n+  if (total >= 80) return 0;\n   return 5;\n }',
+        },
+      ];
+      return route.fulfill(
+        json(
+          url.includes('/files?')
+            ? checkout
+            : {
+                ...prMeta,
+                title: 'Raise the free shipping minimum',
+                number: 20,
+                changed_files: 2,
+                additions: 4,
+                deletions: 1,
+              },
+        ),
+      );
+    }
     if (url.includes('/me/shop/pulls/19')) {
       if (!url.includes('/files?'))
         return route.fulfill(json({ ...prMeta, number: 19, changed_files: 3000, merged: true }));
@@ -1755,6 +1788,8 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       if (phone) await form.locator('button').tap();
       else await form.locator('button').click();
       await page.locator('.pull-impact small').waitFor({ timeout: 10000 });
+      if (await page.locator('.pull-opening').count())
+        throw new Error('a private review automatically previewed a question');
       await press('.pull-learn-toggle');
       await page.locator('.pull-lesson').waitFor({ timeout: 5000 });
       if (
@@ -2097,7 +2132,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   );
 
   await checkQuizJourney({ page, device, step, root, base, counted, countedAction, asked });
-  await checkCheckout({ page, device, step, base, counted });
+  await checkCheckout({ page, device, step, base, counted, countedAction, asked });
 
   await step('/try opens again', async () => {
     await page.goto(`${base}/try/`);

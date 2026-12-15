@@ -29,9 +29,9 @@
     <link rel="icon" href="/img/logo.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
     <link rel="stylesheet" href="/style.css" />
-    <link rel="stylesheet" href="./checkout.css" />
-    <script defer src="/main.js"></script>
-    <script defer src="./checkout.js"></script>
+    <link rel="stylesheet" href="./checkout.css?v=814831cf04" />
+    <script defer src="/main.js?v=bd622bcd8e"></script>
+    <script defer src="./checkout.js?v=29209ed001"></script>
   </head>
   <body data-page="/check/">
     <header class="nav">
@@ -144,10 +144,51 @@
           <section hidden id="finish">
             <h2 tabindex="-1">The receipt still needs a check.</h2>
             <p id="outcome"></p>
-            <p>
-              Run the shipping test, then place a test order and look for the receipt in your inbox.
-            </p>
-            <a class="primary" id="next" href="/try/challenge/react-exit/?from=checkout"
+            <form id="review-pull" autocomplete="off">
+              <label for="pull-link">Review my pull request</label>
+              <div class="pull-input">
+                <input
+                  id="pull-link"
+                  type="text"
+                  placeholder="Paste a GitHub link"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  enterkeyhint="go"
+                  aria-describedby="pull-help pull-error"
+                />
+                <button class="primary" type="submit">
+                  Review <span aria-hidden="true">→</span>
+                </button>
+              </div>
+              <p id="pull-help">Use a public PR · No install or AI needed</p>
+              <p role="alert" id="pull-error" hidden>
+                Include the pull request number, like owner/repo#42.
+              </p>
+            </form>
+            <details id="mac">
+              <summary>Check my AI’s work on Mac</summary>
+              <p>
+                In Bento, press <kbd>⌘ K</kbd> and choose
+                <strong>Open a folder on this Mac</strong>. Pick your project and open the file your
+                AI edited.
+              </p>
+              <div class="mac-links">
+                <button type="button" data-send="downloads" hidden>
+                  Send the download page to my Mac
+                </button>
+                <a
+                  href="https://github.com/lhz56/bento-releases/releases/latest/download/Bento-arm64.dmg"
+                  >Download for Apple silicon</a
+                >
+                <a
+                  href="https://github.com/lhz56/bento-releases/releases/latest/download/Bento-x64.dmg"
+                  >Intel Mac</a
+                >
+              </div>
+              <p id="mac-address" hidden>On your Mac, visit takeitapart.app/#downloads.</p>
+            </details>
+            <a class="secondary" id="next" href="/try/challenge/react-exit/?from=checkout"
               >Try a real React change <span aria-hidden="true">→</span></a
             >
             <button type="button" class="secondary" id="detour">

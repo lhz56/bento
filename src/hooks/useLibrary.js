@@ -374,7 +374,7 @@ export default function useLibrary({
     }
   };
   const [pendingFile, setPendingFile] = useState(null);
-  /** @param {string} full @param {string | null} path @param {{ line?: number, step?: number, part?: number, rev?: string, quiz?: boolean, fromChallenge?: boolean }} [at] */
+  /** @param {string} full @param {string | null} path @param {{ line?: number, step?: number, part?: number, rev?: string, quiz?: boolean, fromChallenge?: boolean, fromCheckout?: boolean }} [at] */
   const openRepoAt = (full, path, at = {}) => {
     setPendingFile({ key: full, path, ...at });
     openRepo(full);
