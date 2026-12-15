@@ -202,6 +202,43 @@ main > section {
   width: min(var(--w), calc(100% - 40px));
   margin: 0 auto;
 }
+.checkout-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 7px 15px 7px 10px;
+  margin: 0 auto 20px;
+  border-radius: 999px;
+  background: var(--win);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 5px #00000008;
+  font-size: clamp(12px, 3.5vw, 14px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.checkout-link span:first-of-type {
+  color: var(--fg-2);
+  border-left: 1px solid var(--line);
+  padding-left: 9px;
+  font-size: 0.9em;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.checkout-link:hover,
+.checkout-link:focus-visible {
+  border-color: #a78bfa;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .checkout-link span:last-child {
+    transition: transform 0.18s var(--ease);
+  }
+  .checkout-link:hover span:last-child,
+  .checkout-link:focus-visible span:last-child {
+    transform: translateX(3px);
+  }
+}
 .hero {
   text-align: center;
   padding: clamp(64px, 11vh, 120px) 0 0;

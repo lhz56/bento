@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Did your AI actually fix it? · Bento</title>
+    <meta
+      name="description"
+      content="Catch a checkout mistake in 30 seconds. Predict the shipping fee, fix the test and see what your AI missed. No install or account needed."
+    />
+    <link rel="canonical" href="https://takeitapart.app/check/" />
+    <meta property="og:site_name" content="Bento" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://takeitapart.app/check/" />
+    <meta property="og:title" content="Did your AI actually fix it?" />
+    <meta
+      property="og:description"
+      content="One order, a new shipping rule and 30 seconds to catch a mistake. Try this tiny code review in your browser."
+    />
+    <meta property="og:image" content="https://takeitapart.app/check/checkout.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Bento’s checkout challenge. A $75 order and a mystery shipping fee."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/img/logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="./checkout.css" />
+    <script defer src="/main.js"></script>
+    <script defer src="./checkout.js"></script>
+  </head>
+  <body data-page="/check/">
+    <header class="nav">
+      <a class="brand" href="/" aria-label="Bento home"
+        ><img alt="" width="24" height="24" src="/img/logo.svg" />Bento</a
+      >
+      <div class="tools">
+        <button type="button" id="restart" hidden>
+          <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 3v5h5M3 8a7 7 0 1 1 1 6" />
+          </svg>
+          Restart
+        </button>
+        <button type="button" id="share">
+          <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              d="m8 11 4-4m-2-2 2-2a3.55 3.55 0 0 1 5 5l-2 2m-5 5-2 2a3.55 3.55 0 0 1-5-5l2-2"
+            />
+          </svg>
+          <span role="status">Copy link</span>
+        </button>
+        <div id="manual" hidden>
+          <label>Copy this link<input readonly value="https://takeitapart.app/check/" /></label
+          ><button type="button">Close</button>
+        </div>
+      </div>
+    </header>
+    <main class="checkout">
+      <div class="intro">
+        <p class="kicker">30-second challenge</p>
+        <h1>Did your AI actually fix it?</h1>
+        <p class="ask">
+          You asked your AI to raise the free shipping minimum from <strong>$70 to $80</strong> and
+          <strong>email a receipt</strong>.
+        </p>
+      </div>
+      <div class="case" data-state="guess">
+        <div class="counter">
+          <div class="ticket">
+            <div class="store">
+              <svg width="38" height="38" viewBox="0 0 44 44" aria-hidden="true">
+                <g stroke="#261737" stroke-linejoin="round" stroke-width="1.7">
+                  <path fill="#ffd9aa" d="M3 12 22 2l19 10-19 10z" />
+                  <path fill="#ff9769" d="M3 12v20l19 10V22z" />
+                  <path fill="#ffb487" d="M22 22v20l19-10V12z" />
+                  <path fill="#fff7ec" d="m12 7.3 19 10v7.4l4-2v-7.5l-19-10z" />
+                  <path stroke-linecap="round" d="m8 25 6 3m-6 1 4 2" />
+                </g>
+              </svg>
+              <span>Order <b>#0075</b></span>
+            </div>
+            <dl>
+              <div class="total">
+                <dt>Subtotal</dt>
+                <dd>$75</dd>
+              </div>
+              <div>
+                <dt>Free shipping from</dt>
+                <dd><s>$70</s> $80</dd>
+              </div>
+              <div>
+                <dt>Standard shipping</dt>
+                <dd>$5</dd>
+              </div>
+              <div class="due">
+                <dt>Shipping due</dt>
+                <dd id="due">?</dd>
+              </div>
+            </dl>
+            <div class="barcode" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="work">
+          <ol class="track" aria-label="Challenge progress">
+            <li aria-current="step">Predict</li>
+            <li>Fix</li>
+            <li>Recheck</li>
+          </ol>
+          <section id="guess">
+            <h2 tabindex="-1">What should shipping cost?</h2>
+            <p>Use the new rule for this $75 order.</p>
+            <div class="choices">
+              <button type="button" data-fee="0">$0</button>
+              <button type="button" data-fee="5">$5</button>
+            </div>
+          </section>
+          <section hidden id="fix">
+            <h2 tabindex="-1">The test still expects $0.</h2>
+            <p id="feedback"></p>
+            <div class="money">
+              <span>Code returns <b>$5</b></span
+              ><strong>≠</strong><span>Test expects <b>$0</b></span>
+            </div>
+            <button type="button" class="primary" id="repair">
+              Expect $5 in the test &amp; recheck <span aria-hidden="true">→</span>
+            </button>
+          </section>
+          <section hidden id="check">
+            <h2 tabindex="-1">The two amounts agree.</h2>
+            <div class="money">
+              <span>Code returns <b>$5</b></span
+              ><strong>=</strong><span>Test expects <b>$5</b></span>
+            </div>
+            <p>Does this cover everything you asked for?</p>
+            <div class="choices judgment">
+              <button type="button" data-done="yes">Yes, ship it</button>
+              <button type="button" data-done="no">Check the receipt</button>
+            </div>
+          </section>
+          <section hidden id="finish">
+            <h2 tabindex="-1">The receipt still needs a check.</h2>
+            <p id="outcome"></p>
+            <p>
+              Run the shipping test, then place a test order and look for the receipt in your inbox.
+            </p>
+            <a class="primary" id="next" href="/try/challenge/react-exit/?from=checkout"
+              >Try a real React change <span aria-hidden="true">→</span></a
+            >
+            <button type="button" class="secondary" id="detour">
+              What if the test checks the wrong file?
+            </button>
+          </section>
+          <section hidden id="legacy">
+            <h2 tabindex="-1">Right amount, wrong file.</h2>
+            <p>
+              The test now imports <code>legacy.js</code>. Even if it passes, it won’t tell us
+              whether <code>shipping.js</code> works.
+            </p>
+            <pre><code>import { shipping }
+  from <mark>'./legacy.js'</mark>;</code></pre>
+            <button type="button" class="primary" id="restore">
+              Use shipping.js &amp; recheck <span aria-hidden="true">→</span>
+            </button>
+          </section>
+          <details hidden id="proof">
+            <summary>See the sample code</summary>
+            <b>shipping.js</b>
+            <pre><code>export function shipping(total) {
+  if (total &gt;= 80) return 0;
+  return 5;
+}</code></pre>
+            <b>shipping.test.js</b>
+            <pre><code>import { shipping } from './<span id="source">shipping</span>.js';
+import assert from 'node:assert/strict';
+assert.equal(shipping(75), <mark id="expected">0</mark>);</code></pre>
+          </details>
+          <noscript
+            ><p>
+              Enable JavaScript to try the challenge. With the new rule, shipping costs $5. The old
+              test still expects $0, and the email receipt needs a separate check.
+            </p></noscript
+          >
+        </div>
+      </div>
+      <div class="fine">
+        <p>Sample checkout · Bento reads the edits without running the tests.</p>
+        <a href="/">Explore Bento <span aria-hidden="true">↗</span></a>
+      </div>
+    </main>
+  </body>
+</html>

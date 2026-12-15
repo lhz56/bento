@@ -124,25 +124,27 @@ if (navigator.userAgentData?.platform === 'macOS') {
     .catch(() => {});
 }
 
-fetch('https://api.github.com/repos/lhz56/bento-releases/releases/latest')
-  .then((r) => (r.ok ? r.json() : null))
-  .then((j) => {
-    if (j?.tag_name)
-      $$('[data-version]').forEach((s) => {
-        s.textContent = `· ${j.tag_name}`;
+if ($('[data-version]'))
+  fetch('https://api.github.com/repos/lhz56/bento-releases/releases/latest')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      if (j?.tag_name)
+        $$('[data-version]').forEach((s) => {
+          s.textContent = `· ${j.tag_name}`;
+        });
+    })
+    .catch(() => {});
+if ($('[data-stars]'))
+  fetch('https://api.github.com/repos/lhz56/bento')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      const n = j?.stargazers_count;
+      if (n == null) return;
+      $$('[data-stars]').forEach((s) => {
+        s.textContent = n < 10 ? 'Star' : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
       });
-  })
-  .catch(() => {});
-fetch('https://api.github.com/repos/lhz56/bento')
-  .then((r) => (r.ok ? r.json() : null))
-  .then((j) => {
-    const n = j?.stargazers_count;
-    if (n == null) return;
-    $$('[data-stars]').forEach((s) => {
-      s.textContent = n < 10 ? 'Star' : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
-    });
-  })
-  .catch(() => {});
+    })
+    .catch(() => {});
 
 // visit and click counts for Lin's dashboard: one anonymous row per event (no cookies, no IP, no ID), sent to a small
 // counter that only adds rows. Where a visit came from is just the other site's name (x.com, news.ycombinator.com).
@@ -153,7 +155,7 @@ const from = (() => {
     const q =
       new URLSearchParams(location.search).get('ref') ||
       new URLSearchParams(location.search).get('utm_source');
-    if (q) return q.slice(0, 40);
+    if (q && document.body.dataset.page !== '/check/') return q.slice(0, 40);
     const h = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : '';
     return h && h !== location.hostname ? h : null;
   } catch {
@@ -186,6 +188,7 @@ document.addEventListener(
     // (one of the hero's examples: counted as an example, never which)
     if (a.hasAttribute('data-ex')) count('click', 'home-example');
     else if (a.hasAttribute('data-pull-example')) count('click', 'home-pull');
+    else if (a.hasAttribute('data-checkout')) count('click', 'home-checkout');
     else if (a.hasAttribute('data-challenge')) count('click', 'home-challenge');
     else if (/\.dmg$/.test(h)) count('click', 'download');
     else if (/\.exe$/.test(h)) count('click', 'download-win');
@@ -240,7 +243,7 @@ const linux = otherComputer && /Linux|X11/.test(navigator.userAgent);
 const LINUX_BUILD =
   'https://github.com/lhz56/bento-releases/releases/download/v0.3.14/Bento-0.3.14-x86_64.AppImage';
 const WINDOWS_BUILD =
-  'https://github.com/lhz56/bento-releases/releases/download/v0.3.14/Bento-0.3.14-x64.exe';
+  'https://github.com/lhz56/bento-releases/releases/download/v0.3.15/Bento-0.3.15-x64.exe';
 if (handheld || otherComputer) {
   // (only the home page has these two; the other pages have just the download links)
   const tryIt = $('[data-try]');

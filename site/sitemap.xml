@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://takeitapart.app/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://takeitapart.app/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://takeitapart.app/try/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://takeitapart.app/try/challenge/react-exit/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://takeitapart.app/try/challenge/next-shutdown/</loc><lastmod>2026-12-12</lastmod></url>
@@ -12,6 +12,7 @@
   <url><loc>https://takeitapart.app/try/challenge/next-default/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://takeitapart.app/try/challenge/python-roots/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://takeitapart.app/try/challenge/bento-tests/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://takeitapart.app/check/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://takeitapart.app/compare/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://takeitapart.app/badge/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://takeitapart.app/algorithms/</loc><lastmod>2026-12-11</lastmod></url>
