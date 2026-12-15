@@ -1,3 +1,4 @@
+// Recognize test files and match words in a pull request to names and labels in its patch.
 export const testPath = (p) =>
   /(?:^|\/)(?:__tests__|tests?|specs?|e2e|cypress|integration-tests)\/|(?:^|\/)(?:test_|spec_)|(?:[._-](?:test|spec|e2e)s?)\.[a-z]+$|(?:^|\/)scripts\/(?:check|smoke|test)[-.]/i.test(
     p,
