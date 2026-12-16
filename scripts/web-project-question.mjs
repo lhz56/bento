@@ -2,6 +2,16 @@
 // return by keyboard or touch. GitHub and counters are mocked by smoke-web.
 import assert from 'node:assert/strict';
 
+// Long enough to wrap at phone widths. A fresh copy lets each browser change
+// the threshold without affecting the other one.
+const ruleFile = 'src/checkout/standard-shipping-rules-and-minimums.js';
+export function basketFiles() {
+  return {
+    'src/index.js': `import { shipping } from './${ruleFile.slice(4)}';\nshipping(75);`,
+    [ruleFile]: 'export function shipping(total) {\n  if (total >= 80) return 0;\n  return 5;\n}',
+  };
+}
+
 export async function checkProjectQuestion({
   page,
   device,
@@ -15,7 +25,7 @@ export async function checkProjectQuestion({
   const choose = async (el) => (device.hasTouch ? el.tap() : el.press('Enter'));
   const url = base + '/try/?from=home#repo=me%2Fbasket';
   const open = () => page.goto(url);
-  const source = page.getByRole('button', { name: 'Open line 2 in src/shipping.js' });
+  const source = page.getByRole('button', { name: `Open line 2 in ${ruleFile}` });
   const close = async () => {
     if (device.hasTouch) await page.locator('.drawer .dr-x').tap();
     else await page.keyboard.press('Escape');
@@ -41,6 +51,15 @@ export async function checkProjectQuestion({
       assert.equal(await box.locator('#pq-result strong').innerText(), 'Yes');
       assert.match(await box.locator('#pq-why').innerText(), /includes 80/);
       assert(await page.evaluate(() => document.activeElement.matches('.pq-feedback')));
+      const icon = box.locator('.pq-file span').first();
+      assert(
+        await icon.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getClientRects().length === 1;
+        }),
+        'the code symbol stays on one line beside a long filename',
+      );
       const adjust = box.locator('.pq-try');
       await choose(adjust);
       const total = box.getByRole('slider');
@@ -54,6 +73,12 @@ export async function checkProjectQuestion({
       const mark = page.locator('.drawer .cm-hl-step');
       await mark.waitFor({ timeout: 15000 });
       assert.equal((await mark.innerText()).trim(), 'if (total >= 80) return 0;');
+      const path = page.locator('.drawer .dr-path');
+      assert.equal(await path.innerText(), ruleFile);
+      assert(
+        await path.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1),
+        'the original path fits without truncating the filename',
+      );
       await close();
       await choose(source);
       await mark.waitFor();
@@ -85,10 +110,10 @@ export async function checkProjectQuestion({
   await step(
     'a new visit forgets the answer and a changed file never highlights stale evidence',
     async () => {
-      const old = basket['src/shipping.js'];
+      const old = basket[ruleFile];
       try {
         // This map is cached. Reopening a file may read newer code.
-        basket['src/shipping.js'] = old.replace('>= 80', '>= 90');
+        basket[ruleFile] = old.replace('>= 80', '>= 90');
         await open();
         const box = page.locator('.project-question');
         await box.waitFor({ timeout: 15000 });
@@ -100,7 +125,7 @@ export async function checkProjectQuestion({
         assert.equal(await page.locator('.drawer .cm-hl-step').count(), 0);
         await close();
       } finally {
-        basket['src/shipping.js'] = old;
+        basket[ruleFile] = old;
       }
     },
   );

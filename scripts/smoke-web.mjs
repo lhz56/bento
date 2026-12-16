@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fakePrivatePull } from '../test/fixtures/private-pull.mjs';
 import { checkCheckout } from './web-checkout.mjs';
-import { checkProjectQuestion } from './web-project-question.mjs';
+import { basketFiles, checkProjectQuestion } from './web-project-question.mjs';
 import { checkQuizJourney } from './web-quiz-journey.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -171,12 +171,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     'src/db.js':
       'const rows = new Map();\nexport const save = (key, value) => rows.set(key, value);\nexport const load = (key) => rows.get(key);',
   };
-  // The basket has one rule and a real file to open from its question.
-  const basket = {
-    'src/index.js': "import { shipping } from './shipping.js';\nshipping(75);",
-    'src/shipping.js':
-      'export function shipping(total) {\n  if (total >= 80) return 0;\n  return 5;\n}',
-  };
+  const basket = basketFiles();
   const filesOf = (url) =>
     /\bme\/shop\b/.test(url) ? SHOP : /\bme\/basket\b/.test(url) ? basket : FILES;
   const asked = [];
