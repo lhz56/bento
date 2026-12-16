@@ -188,7 +188,7 @@ document.addEventListener(
     // (one of the hero's examples: counted as an example, never which)
     if (a.hasAttribute('data-ex')) count('click', 'home-example');
     else if (a.hasAttribute('data-pull-example')) count('click', 'home-pull');
-    else if (a.hasAttribute('data-checkout')) count('click', 'home-checkout');
+    else if (a.matches('[data-checkout], [data-home-fee]')) count('click', 'home-checkout');
     else if (a.hasAttribute('data-challenge')) count('click', 'home-challenge');
     else if (/\.dmg$/.test(h)) count('click', 'download');
     else if (/\.exe$/.test(h)) count('click', 'download-win');

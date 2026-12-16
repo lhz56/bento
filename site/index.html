@@ -36,7 +36,7 @@
     <link rel="icon" href="/img/icon-96.png" type="image/png" sizes="96x96" />
     <link rel="icon" href="img/logo.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=a61db296e1" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -171,27 +171,6 @@
 
     <main id="top">
       <section class="hero">
-        <a class="checkout-link" href="/check/" data-checkout>
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-            <rect width="24" height="24" rx="7" fill="#dacbff" />
-            <path
-              d="M6.5 19V5h11v14l-2.75-1.7L12 19l-2.75-1.7Z"
-              fill="white"
-              stroke="#392267"
-              stroke-width="1.5"
-              stroke-linejoin="round"
-            />
-            <path
-              d="m9.5 11 1.7 1.7 3.5-3.5"
-              fill="none"
-              stroke="#392267"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-          Did your AI actually fix it? <span>30 sec</span><span aria-hidden="true">→</span>
-        </a>
         <p class="eyebrow">Free and open source · Mac, Windows and Linux</p>
         <h1>Take software apart.</h1>
         <p class="sub">Paste a GitHub project or pull request to see how it works.</p>
@@ -214,6 +193,49 @@
         <p class="paste-bad" data-paste-bad hidden>
           Try owner/name or a GitHub pull request link with its number.
         </p>
+        <section class="home-check" aria-labelledby="fee-question">
+          <div class="mini-till">
+            <div class="mini-ticket">
+              <div class="mini-total">
+                <svg width="38" height="38" viewBox="0 0 44 44" aria-hidden="true">
+                  <g stroke="#261737" stroke-linejoin="round" stroke-width="1.7">
+                    <path fill="#ffd9aa" d="M3 12 22 2l19 10-19 10z" />
+                    <path fill="#ff9769" d="M3 12v20l19 10V22z" />
+                    <path fill="#ffb487" d="M22 22v20l19-10V12z" />
+                    <path fill="#fff7ec" d="m12 7.3 19 10v7.4l4-2v-7.5l-19-10z" />
+                    <path stroke-linecap="round" d="m8 25 6 3m-6 1 4 2" />
+                  </g>
+                </svg>
+                <span>Subtotal</span>
+                <b>$75</b>
+              </div>
+              <dl>
+                <div>
+                  <dt>Free shipping from</dt>
+                  <dd><s>$70</s> $80</dd>
+                </div>
+                <div>
+                  <dt>Standard shipping</dt>
+                  <dd>$5</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+          <div class="mini-predict">
+            <a href="/check/" data-checkout
+              >30-second challenge <span aria-hidden="true">↗</span></a
+            >
+            <h2 id="fee-question">How much is shipping on a $75 order?</h2>
+            <p>
+              You asked AI to raise the free shipping minimum to <strong>$80</strong> and email a
+              receipt.
+            </p>
+            <div class="mini-fees" role="group" aria-labelledby="fee-question">
+              <a href="/check/?from=home#fee-0" data-home-fee>$0</a>
+              <a href="/check/?from=home#fee-5" data-home-fee>$5</a>
+            </div>
+          </div>
+        </section>
         <div class="examples" aria-label="Or open one of these">
           <a href="try/?repo=shadcn-ui/taxonomy&amp;from=home" data-ex
             ><svg viewBox="0 0 24 24" aria-hidden="true">
@@ -605,6 +627,6 @@
       </p>
     </footer>
 
-    <script src="main.js" defer></script>
+    <script src="main.js?v=b3f8adf2fc" defer></script>
   </body>
 </html>

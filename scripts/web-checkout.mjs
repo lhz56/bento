@@ -16,6 +16,46 @@ export async function checkCheckout({ page, device, step, base, counted, counted
     if (id !== 'guess')
       assert.equal(await page.evaluate(() => document.activeElement.parentElement.id), id);
   };
+  await step(
+    'the homepage answer goes straight to Fix without sending the choice or repeating it on reload',
+    async () => {
+      const since = counted.length;
+      await page.goto(base + '/');
+      const links = page.locator('[data-home-fee]');
+      assert.deepEqual(await links.allTextContents(), ['$0', '$5']);
+      const guess = links.nth(device.isMobile ? 0 : 1);
+      const [request] = await Promise.all([
+        page.waitForRequest((r) => r.isNavigationRequest() && r.url().startsWith(base + '/check/')),
+        countedAction('checkout-predict', () =>
+          device.isMobile ? guess.tap() : guess.press('Enter'),
+        ),
+      ]);
+      assert.equal(request.url(), base + '/check/?from=home');
+      await visible('fix');
+      assert.equal(page.url(), base + '/check/');
+      assert.match(
+        await page.locator('#feedback').innerText(),
+        device.isMobile ? /old price/ : /You got it/,
+      );
+      assert.equal(await page.locator('#due').innerText(), '$5');
+      await page.waitForLoadState('networkidle');
+      const events = counted
+        .slice(since)
+        .filter(Boolean)
+        .map((b) => JSON.parse(b));
+      assert.deepEqual(
+        events
+          .map((e) => e.detail)
+          .filter((d) => d?.includes('checkout'))
+          .sort(),
+        ['checkout-home', 'checkout-predict', 'home-checkout'],
+      );
+      assert.doesNotMatch(JSON.stringify(events), /fee-|[$][05]/);
+      await page.reload();
+      await visible('guess');
+      assert.equal(await page.locator('#due').innerText(), '?');
+    },
+  );
   const start = counted.length;
   await step(
     'the checkout opens from home and reveals the stale expectation after a prediction',

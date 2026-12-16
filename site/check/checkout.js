@@ -63,15 +63,24 @@
       }
     }
   }
-  ticket.querySelectorAll('[data-fee]').forEach((button) =>
-    button.addEventListener('click', () => {
-      get('#feedback').textContent =
-        (button.dataset.fee === '5' ? 'You got it. ' : 'That was the old price. ') +
-        'At $75, this order falls short of $80, so shipping costs $5.';
-      note('predict');
-      show('fix');
-    }),
-  );
+  function predict(fee) {
+    get('#feedback').textContent =
+      (fee === '5' ? 'You got it. ' : 'That was the old price. ') +
+      'At $75, this order falls short of $80, so shipping costs $5.';
+    note('predict');
+    show('fix');
+  }
+  ticket
+    .querySelectorAll('[data-fee]')
+    .forEach((button) => button.addEventListener('click', () => predict(button.dataset.fee)));
+  // A homepage choice travels in the fragment only. Consume it once, before
+  // showing the next step. Reload, copy and restart all give a fresh question.
+  const picked = /^#fee-([05])$/.exec(location.hash);
+  if (picked && location.search === '?from=home') {
+    history.replaceState(null, '', location.pathname);
+    note('home');
+    predict(picked[1]);
+  }
   get('#repair').addEventListener('click', () => {
     note('fix');
     show('check');
