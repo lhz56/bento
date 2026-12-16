@@ -161,6 +161,12 @@ export default function PhoneAtlas(props) {
       />
     );
 
+  // With a first question, both ways into the code stay ahead of the stats.
+  const walk = five && (
+    <div className="ph-five">
+      <TourPreview steps={five} facts={facts} onStart={onFive} phone lit />
+    </div>
+  );
   return (
     <>
       <Hero
@@ -174,12 +180,12 @@ export default function PhoneAtlas(props) {
         narrating={narrating}
         ago={ago}
         onMore={onMore}
-      />
-      {five && (
-        <div className="ph-five">
-          <TourPreview steps={five} facts={facts} onStart={onFive} phone lit />
-        </div>
-      )}
+      >
+        {slots.question}
+        {slots.question && walk}
+      </Hero>
+      {!slots.question && walk}
+      {slots.afterHero}
       <section className="asec" id="sec-how">
         <Head
           title="How it works"

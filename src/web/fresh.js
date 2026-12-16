@@ -29,6 +29,23 @@ async function check() {
   } catch {}
 }
 
+// Vite emits preloadError just before the import promise rejects. A nonessential
+// part can fail without taking down a working project. Match the actual error,
+// so an unrelated failure in the same turn still gets the normal retry.
+let optionalLoads = 0;
+const handled = new WeakSet();
+export async function optionalPart(load) {
+  optionalLoads++;
+  try {
+    return await load();
+  } catch (error) {
+    if (error instanceof Error) handled.add(error);
+    return null;
+  } finally {
+    optionalLoads--;
+  }
+}
+
 export function keepFresh() {
   // (leaving the page cancels whatever it was still loading, like the editor it fetches while idle: that's not an
   // old version, and reloading then would pull you back from where you were going)
@@ -37,7 +54,7 @@ export function keepFresh() {
   addEventListener('pagehide', () => (leaving = true));
   addEventListener('pageshow', () => (leaving = false));
   // a part of the old version that's gone: start again on the new one (once a minute at most, so it can't loop)
-  addEventListener('vite:preloadError', (e) => {
+  const retry = (e = null) => {
     if (leaving) return;
     try {
       const last = +sessionStorage.getItem(AGAIN) || 0;
@@ -46,8 +63,15 @@ export function keepFresh() {
     } catch {
       return;
     }
-    e.preventDefault();
+    e?.preventDefault();
     location.reload();
+  };
+  addEventListener('vite:preloadError', (e) => {
+    if (!optionalLoads) return retry(e);
+    // Let the import reject so optionalPart can identify its own error.
+    setTimeout(() => {
+      if (!handled.has(e.payload)) retry();
+    }, 0);
   });
   checked = Date.now();
   document.addEventListener('visibilitychange', () => {

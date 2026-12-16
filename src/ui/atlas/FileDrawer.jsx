@@ -5,6 +5,7 @@ import { defLine } from '../../atlas/structure.js';
 import { walkFile } from '../../atlas/walk.js';
 import { used } from '../../web.js';
 import Brand from '../Brand.jsx';
+import { useDialog } from '../a11y.js';
 import Editor from '../EditorLazy.jsx';
 import Md from '../Md.jsx';
 import { TourCard } from './Tour5.jsx';
@@ -181,6 +182,7 @@ export function Drawer({
   tour,
   p,
   line: asked,
+  proof = null,
   find,
   full,
   facts,
@@ -197,10 +199,26 @@ export function Drawer({
   phone,
 }) {
   const [text, setText] = useState(null);
+  // A reopened project can have a saved map and newer file contents. Never
+  // light up an unrelated line as evidence for the saved question.
+  const fromQuestion = proof && proof.p === p && proof.line === asked;
+  const dialog = useDialog(onClose);
+  const splitTabs = phone || fromQuestion;
+  const stale = useMemo(() => {
+    if (!fromQuestion || text == null) return false;
+    const end = asked - 1 + proof.code.split('\n').length;
+    return (
+      text
+        .split(/\r?\n/, end)
+        .slice(asked - 1)
+        .join('\n')
+        .trim() !== proof.code
+    );
+  }, [fromQuestion, asked, text, proof]);
   // the line to open at: the one asked for, or (a step of the 5-step walk) the one its code says matters
   const line = useMemo(
-    () => asked || (find && text ? defLine(text, p, find) : null),
-    [asked, find, text, p],
+    () => (stale ? null : asked || (find && text ? defLine(text, p, find) : null)),
+    [stale, asked, find, text, p],
   );
   const five = !!tour?.five;
   // with no AI (the web version before one is connected), "Explain it line by line" pins notes read from the code
@@ -306,6 +324,11 @@ export function Drawer({
       <div className="drawer-veil" onClick={onClose} />
       <aside
         className={`drawer ${phone ? `tab-${tab}` : ''} ${five ? 'five' : ''}`}
+        data-question={fromQuestion || undefined}
+        ref={fromQuestion ? dialog : null}
+        role={fromQuestion ? 'dialog' : undefined}
+        aria-modal={fromQuestion ? true : undefined}
+        aria-description={fromQuestion && line ? `${p}, line ${line}` : undefined}
         aria-label="File"
         {...swipeProps}
       >
@@ -343,6 +366,11 @@ export function Drawer({
           </div>
         )}
         <div className="dr-path">{p}</div>
+        {stale && (
+          <p role="status" className="pq-stale">
+            This line no longer matches the question. Refresh the project to check the latest code.
+          </p>
+        )}
         {role(p) && <h3 className="dr-role">{role(p)}</h3>}
         <div className="dr-meta">
           {file.lang && (
@@ -390,7 +418,7 @@ export function Drawer({
           )}
         </div>
         {others && others !== 'busy' && <div className="dr-note">{others}</div>}
-        {phone && !five && (
+        {splitTabs && !five && (
           <div className="dr-tabs" role="tablist">
             <button
               role="tab"
@@ -411,7 +439,7 @@ export function Drawer({
           </div>
         )}
         {!five &&
-          (!phone || tab === 'about') &&
+          (!splitTabs || tab === 'about') &&
           (uses.length > 0 || usedBy.length > 0 || tools.length > 0) && (
             <div className="dr-rel">
               {uses.length > 0 && (
@@ -454,10 +482,10 @@ export function Drawer({
               )}
             </div>
           )}
-        {!five && (!phone || tab === 'about') && idx != null && (
+        {!five && (!splitTabs || tab === 'about') && idx != null && (
           <Ripple facts={facts} idx={idx} onOpen={onOpen} />
         )}
-        {walking && (!phone || tab === 'code') && (
+        {walking && (!splitTabs || tab === 'code') && (
           <div className="dr-walk">
             {reading ? (
               <span className="dr-walk-note">
@@ -480,7 +508,7 @@ export function Drawer({
             )}
           </div>
         )}
-        {(!phone || tab === 'code') && (
+        {(!splitTabs || tab === 'code') && (
           <div className="dr-code">
             {text == null ? (
               <div className="pad">

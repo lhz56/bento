@@ -195,6 +195,12 @@ if (process.platform !== 'win32')
       await p.click('.gtabs button:has-text("Code")');
       await p.click('button:has-text("Open a folder on this Mac")');
       await p.waitForSelector('.ab-nav', { timeout: 30000 }); // read and taken apart (in the worker)
+      await p.locator('.project-question').waitFor({ timeout: 10000 });
+      if (
+        !(await p.locator('#pq-prompt').innerText()).includes('greet') ||
+        (await p.locator('.atlas-bar .ab-live, .atlas-bar .warnchip').count())
+      )
+        throw new Error('a local question with no AI should open without a narration error');
       fs.chmodSync(path.join(proj, 'util.py'), 0o000);
       fs.rmSync(path.join(proj, 'gone.py'));
       const answers = await p.evaluate(

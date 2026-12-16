@@ -30,6 +30,7 @@ import { AskedBanner, AskBar } from './atlas/AskBar.jsx';
 import { AtlasLoading } from './atlas/AtlasLoading.jsx';
 import { Detective } from './atlas/Detective.jsx';
 import { Drawer } from './atlas/FileDrawer.jsx';
+import { useProjectQuestion } from './atlas/ProjectQuestion.jsx';
 import { FileList } from './atlas/FileExplorer.jsx';
 import { Donut, Language, Hotspots } from './atlas/Overview.jsx';
 import { Study } from './atlas/Study.jsx';
@@ -148,6 +149,7 @@ export default function Atlas({
     (facts && pathIdx.has(p) ? guessRole(facts.files[pathIdx.get(p)]) : '');
   // any file in the project can open, even ones the big-project sampling didn't analyse (answers can point at them)
   // (at a line, when an answer names one: the drawer opens there with it lit)
+  const [drawerProof, setDrawerProof] = useState(null);
   const [drawerLine, setDrawerLine] = useState(/** @type {number | null} */ (null));
   const [drawerFind, setDrawerFind] = useState(/** @type {string | null} */ (null));
   /** @param {string} p @param {number} [line] @param {string} [find] what line to look for, once it's read */
@@ -157,12 +159,17 @@ export default function Atlas({
       (atlas.src?.root && typeof p === 'string' && /^[\w@.\-+/ ]+$/.test(p) && !p.includes('..'))
     ) {
       setDrawer(p);
+      setDrawerProof(null);
       setDrawerLine(typeof line === 'number' && line > 0 ? line : null);
       setDrawerFind(find || null);
       // (any other file opened ends the 5-step walk)
       if (!find) setFiveAt(null);
     }
   };
+  const { question, pending: choosingQuestion } = useProjectQuestion(atlas, (item) => {
+    openFile(item.p, item.line);
+    setDrawerProof(item);
+  });
   // the project's picture: the AI's, else one drawn from its structure (the phone draws the same one)
   const flow = useMemo(
     () => (facts ? narration?.flow || fallbackFlow(facts, tools) : null),
@@ -395,6 +402,7 @@ export default function Atlas({
     return () => document.body.classList.remove('atlas-named');
   }, [phone, holding, top.named]);
 
+  const plainCard = <PlainCard atlas={atlas} onExplain={onRetry} />;
   // a file, opened from anywhere in the Atlas (on a phone, a sheet over the whole app)
   const fileSheet = drawer && (
     <Drawer
@@ -422,6 +430,7 @@ export default function Atlas({
       }
       p={drawer}
       line={drawerLine}
+      proof={drawerProof}
       find={drawerFind}
       full={atlas.src?.kind === 'github' ? atlas.src.full || meta.full : undefined}
       facts={facts}
@@ -620,7 +629,7 @@ export default function Atlas({
         />
       )}
 
-      <PlainCard atlas={atlas} onExplain={onRetry} />
+      {(!phone || !question) && plainCard}
       {news?.n > 0 && atlas.src?.full && (
         <Changed
           news={news}
@@ -667,6 +676,8 @@ export default function Atlas({
           changed={changed?.byBox || null}
           since={since}
           slots={{
+            question,
+            afterHero: question ? plainCard : null,
             grow: atlas.src?.kind === 'github' ? <Grow full={atlas.src.full || meta.full} /> : null,
             detective:
               !narrating && readFile ? (
@@ -697,6 +708,8 @@ export default function Atlas({
               <div className="over-text">
                 <div className="kicker">
                   {gist?.kind || (atlas.src?.kind === 'local' ? 'your project' : 'open source')}
+                  {/* Keep the tour from briefly obscuring a slower first question. */}
+                  {(question || choosingQuestion) && <span data-map-invite="" />}
                 </div>
                 <h1 className={gist ? '' : 'pending'}>
                   {gist?.one ||
@@ -750,6 +763,7 @@ export default function Atlas({
                 )}
               </div>
             </div>
+            {question}
             <BigPicture
               appName={(meta.full || atlas.name).split('/').pop()}
               onMakePath={onMakePath}

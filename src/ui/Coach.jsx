@@ -1,5 +1,6 @@
 // First-time hints: a small bubble pointing at one control at a time. Shown once per screen, ever.
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { keys, tap } from '../platform.js';
 import { readPreference } from '../store.js';
 
@@ -35,6 +36,8 @@ const TIPS = {
 export default function Coach({ screen, ready }) {
   const [i, setI] = useState(() => (readPreference(`bento.coach.${screen}`) ? -1 : 0));
   const [box, setBox] = useState(null);
+  const [invite, setInvite] = useState(null);
+  const [started, setStarted] = useState(false);
   const steps = TIPS[screen] || [];
   const step = i >= 0 ? steps[i] : null;
   useLayoutEffect(() => {
@@ -42,7 +45,12 @@ export default function Coach({ screen, ready }) {
     // A section can stay mounted far above the viewport. Hide the shade along with its tip until
     // the control is back in view, including after a file drawer closes.
     const find = () => {
-      const el = document.querySelector('.drawer') ? null : document.querySelector(step[0]);
+      // A first question is already an introduction. Leave it uncovered,
+      // and offer the same map tour next to the project heading instead.
+      const slot =
+        screen === 'atlas' && !started ? document.querySelector('[data-map-invite]') : null;
+      setInvite(slot);
+      const el = slot || document.querySelector('.drawer') ? null : document.querySelector(step[0]);
       const rect = el?.getBoundingClientRect();
       if (
         !rect?.width ||
@@ -74,7 +82,7 @@ export default function Coach({ screen, ready }) {
       removeEventListener('resize', find);
       removeEventListener('scrollend', find, true);
     };
-  }, [step, ready]);
+  }, [step, ready, screen, started]);
   const done = useCallback(() => {
     try {
       localStorage.setItem(`bento.coach.${screen}`, '1');
@@ -82,11 +90,35 @@ export default function Coach({ screen, ready }) {
     setI(-1);
   }, [screen]);
   useEffect(() => {
-    if (!step) return;
+    if (!step || invite) return;
     const h = (e) => e.key === 'Escape' && done();
     addEventListener('keydown', h);
     return () => removeEventListener('keydown', h);
-  }, [step, done]);
+  }, [step, done, invite]);
+  // Once someone explicitly starts the tour, keep keyboard navigation in reach.
+  const visible = !!(ready && step && box);
+  useLayoutEffect(() => {
+    if (started && visible)
+      /** @type {HTMLButtonElement | null} */ (document.querySelector('.coach-tip .btn'))?.focus({
+        preventScroll: true,
+      });
+  }, [started, visible]);
+  if (ready && step && invite)
+    return createPortal(
+      <button
+        type="button"
+        className="map-tips"
+        onClick={() => {
+          document
+            .querySelector('.bigpic')
+            ?.scrollIntoView({ block: 'center', behavior: 'instant' });
+          setStarted(true);
+        }}
+      >
+        Show map tips
+      </button>,
+      invite,
+    );
   if (!step || !box || !ready) return null;
   const below = box.y + box.h + 150 < innerHeight;
   const left = Math.max(12, Math.min(innerWidth - 332, box.x + box.w / 2 - 160));

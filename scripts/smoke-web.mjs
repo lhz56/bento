@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fakePrivatePull } from '../test/fixtures/private-pull.mjs';
 import { checkCheckout } from './web-checkout.mjs';
+import { checkProjectQuestion } from './web-project-question.mjs';
 import { checkQuizJourney } from './web-quiz-journey.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -170,8 +171,14 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     'src/db.js':
       'const rows = new Map();\nexport const save = (key, value) => rows.set(key, value);\nexport const load = (key) => rows.get(key);',
   };
-  // which repo a GitHub address asks for: the shop, or the tiny app
-  const filesOf = (url) => (/\bme\/shop\b/.test(url) ? SHOP : FILES);
+  // The basket has one rule and a real file to open from its question.
+  const basket = {
+    'src/index.js': "import { shipping } from './shipping.js';\nshipping(75);",
+    'src/shipping.js':
+      'export function shipping(total) {\n  if (total >= 80) return 0;\n  return 5;\n}',
+  };
+  const filesOf = (url) =>
+    /\bme\/shop\b/.test(url) ? SHOP : /\bme\/basket\b/.test(url) ? basket : FILES;
   const asked = [];
   let limited = false; // GitHub's hourly limit reached
   // a private repo of yours: GitHub answers only with your token, and only through its API
@@ -423,6 +430,10 @@ for (const { label, type, device, launch = {} } of browsers.filter(
             { filename: 'src/old.js', status: 'removed', additions: 0, deletions: 9 },
           ],
         }),
+      );
+    if (/\/repos\/me\/basket\b/.test(url))
+      return route.fulfill(
+        json({ full_name: 'me/basket', description: 'A small basket', private: false, owner: {} }),
       );
     if (/\/repos\/me\/shop\b/.test(url))
       return route.fulfill(
@@ -2132,6 +2143,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   );
 
   await checkQuizJourney({ page, device, step, root, base, counted, countedAction, asked });
+  await checkProjectQuestion({ page, device, step, base, counted, countedAction, asked, basket });
   await checkCheckout({ page, device, step, base, counted, countedAction, asked });
 
   await step('/try opens again', async () => {

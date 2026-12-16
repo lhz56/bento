@@ -14,7 +14,7 @@ import { addWord } from '../progress.js';
 import { detectSite, buildSitePrompt } from '../atlas/site.js';
 import { load, save, cleanErr } from '../store.js';
 import FEATURED from '../atlas-featured.json';
-import { altOf } from '../ai.js';
+import { altOf, noAI } from '../ai.js';
 import { failKind, reopened, usedOnce } from '../web.js';
 export { FEATURED };
 
@@ -73,8 +73,12 @@ export default function useLibrary({
   const narrate = (key, model = settings.model, firstErr = null) => {
     const atlas = atlasRef.current[key];
     if (!atlas?.facts) return;
-    // the web version with no AI connected: everything Bento works out by itself, without the written explanation
-    if (api.aiReady && !api.aiReady()) {
+    // A local question and map work without an AI. Skip the optional
+    // narration when nobody is connected, instead of reporting a failure.
+    if (
+      (api.aiReady && !api.aiReady()) ||
+      (atlas.src.kind === 'local' && (settings.noAI || noAI(getProviders())))
+    ) {
       patchAtlas(key, { status: 'plain', error: null });
       return;
     }

@@ -14,6 +14,7 @@ export function Hero({
   narrating,
   ago,
   onMore,
+  children,
 }) {
   const gist = narration?.gist;
   const full = meta.full || atlas.name;
@@ -95,6 +96,7 @@ export function Hero({
           </div>
         </div>
       </div>
+      {children}
       <div className="ph-stats" role="list" tabIndex={0} aria-label="Its numbers">
         {stats.map(([k, v, s]) => (
           <div key={k} className="ph-stat" role="listitem">

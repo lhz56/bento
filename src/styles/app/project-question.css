@@ -1,0 +1,324 @@
+/* A short reading on the map. The sample and the question stay side by side
+   where they fit, then stack in the same reading order on a small screen. */
+.project-question {
+  container: pq / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  border: 1px solid color-mix(in srgb, var(--violet) 18%, var(--line));
+  border-radius: 19px;
+  margin: 0 0 26px;
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: var(--shadow-1);
+  font: 500 14px/1.45 var(--round);
+  overflow-wrap: anywhere;
+}
+.pq-sample {
+  background:
+    radial-gradient(color-mix(in srgb, var(--violet) 13%, transparent) 0.8px, transparent 1px) 0
+      0/14px 14px,
+    color-mix(in srgb, var(--violet-soft) 65%, var(--panel));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 22px 24px;
+  border-radius: 18px 0 0 18px;
+  gap: 10px;
+  min-width: 0;
+}
+.pq-file,
+.pq-kicker,
+#pq-result {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+}
+.pq-file {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.pq-file span:first-child {
+  font: 700 13px var(--mono);
+  color: var(--violet-ink);
+}
+.pq-file span + span {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 550;
+  margin-left: auto;
+  flex: none;
+}
+.pq-sample code {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--violet) 16%, transparent);
+  border-radius: 11px;
+  background: var(--panel);
+  color: var(--ink);
+  white-space: pre-wrap;
+  font: 550 13px/1.55 var(--mono);
+  tab-size: 2;
+}
+.pq-body {
+  min-width: 0;
+  padding: 20px 24px;
+}
+.pq-kicker {
+  color: var(--violet-ink);
+  font-size: 13px;
+  gap: 5px;
+}
+.project-question h2 {
+  margin: 6px 0 14px;
+  font: 700 18px/1.25 var(--round);
+  letter-spacing: -0.3px;
+  text-wrap: balance;
+  color: var(--ink);
+}
+.pq-options,
+.pq-actions {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.pq-options button,
+.pq-source,
+.pq-try {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 11px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow:
+    inset 0 0 0 1px var(--line-2),
+    0 2px 2px #18121a05;
+  font: 650 14px/1.3 var(--round);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+.pq-options button {
+  min-width: min(92px, 100%);
+}
+.pq-options button:focus-visible,
+.pq-source:focus-visible,
+.pq-try:focus-visible,
+.map-tips:focus-visible {
+  outline: 2px solid var(--violet-ink);
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .pq-options button:hover,
+  .pq-try:hover {
+    background: var(--violet-soft);
+    box-shadow: inset 0 0 0 1px var(--violet);
+  }
+  .pq-source:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-1);
+  }
+}
+.pq-options button:active,
+.pq-source:active {
+  transform: scale(0.98);
+}
+.pq-feedback {
+  scroll-margin-block: 80px 108px;
+}
+.pq-feedback:focus-visible {
+  outline: 2px solid var(--violet-ink);
+  outline-offset: 5px;
+  border-radius: 7px;
+}
+.pq-feedback p {
+  margin: 0 0 5px;
+}
+#pq-result {
+  color: var(--mint-ink);
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#pq-why {
+  color: var(--ink-2);
+}
+.pq-actions {
+  margin-top: 13px;
+}
+.pq-source {
+  background: var(--ink);
+  color: var(--bg);
+  gap: 8px;
+}
+.pq-feedback .change-sim {
+  margin: 10px 0 0;
+}
+.pq-stale {
+  color: var(--ink-2);
+  background: var(--butter-soft);
+  border-radius: 10px;
+  padding: 12px;
+  font: 550 14px/1.45 var(--round);
+}
+.map-tips {
+  padding: 6px 9px;
+  margin: -6px 0 -6px 6px;
+  border-radius: 6px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--violet-ink);
+  font: 600 13px/1.3 var(--round);
+}
+.map-tips:hover {
+  background: var(--violet-soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pq-feedback {
+    animation: pq-in 0.18s ease-out;
+  }
+  @keyframes pq-in {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-question button {
+    transition: none;
+    transform: none;
+  }
+}
+@container pq (max-width:610px) {
+  .pq-sample,
+  .pq-body {
+    grid-column: 1 / -1;
+    padding: 16px;
+  }
+  .pq-sample {
+    border-radius: 18px 18px 0 0;
+    gap: 8px;
+  }
+  .pq-sample code {
+    font-size: 12.5px;
+    padding: 9px 10px;
+  }
+  .project-question h2 {
+    font-size: 17px;
+    margin: 5px 0 12px;
+  }
+  .pq-options button {
+    flex: 1 1 auto;
+    padding-inline: 13px;
+  }
+}
+
+.app.phone .ph-hero .project-question {
+  margin: 18px 0 0;
+  background: var(--gcell);
+}
+.app.phone .atlas .project-question .pq-sample code {
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: var(--panel);
+  font-size: 13px;
+}
+#pq-result strong {
+  display: inline-block;
+  padding: 2px 7px;
+  margin-left: 3px;
+  font: 650 13px/1.45 var(--mono);
+  background: var(--mint-soft);
+  border-radius: 6px;
+}
+.app.phone .drawer[data-question].tab-code .dr-path {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.drawer[data-question] .pq-stale {
+  margin: 8px 16px;
+  padding: 8px 12px;
+}
+.app:not(.phone) .drawer[data-question] .dr-tabs {
+  display: flex;
+  margin: 14px 12px 0;
+  border-radius: 10px;
+  padding: 3px;
+  background: var(--bg-2);
+}
+.app:not(.phone) .drawer[data-question] .dr-tabs button {
+  flex: 1;
+  padding: 7px;
+  font: 600 14px var(--round);
+  color: var(--ink-2);
+  border-radius: 8px;
+}
+.app:not(.phone) .drawer[data-question] .dr-tabs button.on {
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: var(--shadow-1);
+}
+.app:not(.phone) .drawer[data-question] .dr-tabs span {
+  font: 12px var(--mono);
+  margin-left: 6px;
+}
+.app:not(.phone) .drawer[data-question] .dr-rel {
+  overflow: auto;
+  min-height: 0;
+}
+
+.pq-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.pq-line > span {
+  font: 550 12px var(--mono);
+  color: var(--ink-3);
+  min-width: 2ch;
+  text-align: right;
+}
+.pq-line code {
+  flex: 1;
+  min-width: 0;
+}
+
+.app.phone .ph-hero .ph-five {
+  padding-inline: 0;
+}
+.app.phone .ph-hero + .plain-card {
+  margin-top: 18px;
+}
+.pq-options button,
+.pq-source,
+.pq-try {
+  scroll-margin-block: 80px 110px;
+}
+@media (max-height: 740px) {
+  .app.phone .ph-hero:has(.project-question) .ph-av {
+    width: 72px;
+    height: 72px;
+    border-radius: 18px;
+    font-size: 32px;
+  }
+  .app.phone .ph-hero:has(.project-question) .ph-acts {
+    margin-top: 6px;
+  }
+  .app.phone .ph-hero .ph-five .t5-map {
+    display: none;
+  }
+  .app.phone .ph-hero .ph-five .t5-pre {
+    min-height: 48px;
+    padding: 8px 12px;
+  }
+}
