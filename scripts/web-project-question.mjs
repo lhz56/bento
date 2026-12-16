@@ -13,7 +13,8 @@ export async function checkProjectQuestion({
   basket,
 }) {
   const choose = async (el) => (device.hasTouch ? el.tap() : el.press('Enter'));
-  const open = () => page.goto(base + '/try/?from=home#repo=me%2Fbasket');
+  const url = base + '/try/?from=home#repo=me%2Fbasket';
+  const open = () => page.goto(url);
   const source = page.getByRole('button', { name: 'Open line 2 in src/shipping.js' });
   const close = async () => {
     if (device.hasTouch) await page.locator('.drawer .dr-x').tap();
@@ -104,26 +105,39 @@ export async function checkProjectQuestion({
     },
   );
   await step('a missing question module leaves the project open', async () => {
-    const chunk = '**/projectQuestion-*.js';
-    let blocked = false;
-    const fail = (route) => {
-      blocked = true;
-      return route.abort();
-    };
-    await page.route(chunk, fail);
+    // Keep the saved project, but start a new tab. WebKit can otherwise
+    // reuse the module from memory without making a request to intercept.
+    const tab = await page.context().newPage();
+    const errors = [];
+    tab.on('pageerror', (error) => errors.push(error.message));
     try {
+      await tab.route('**/projectQuestion-*.js', (route) => route.abort());
       const since = counted.length;
-      await open();
-      await page
+      // The map can paint first. Wait for the import to fail, then let
+      // the update handler run before checking that the map is still there.
+      await Promise.all([
+        tab.waitForEvent('requestfailed', {
+          predicate: (req) => /\/projectQuestion-[^/]+\.js$/.test(req.url()),
+          timeout: 10000,
+        }),
+        tab.goto(url),
+      ]);
+      await tab.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
+          ),
+      );
+      await tab
         .locator(device.hasTouch ? '#sec-how' : '.bigpic')
         .first()
         .waitFor();
-      assert(blocked, 'the question reader was never requested');
-      assert.equal(await page.locator('.project-question').count(), 0);
+      assert.equal(await tab.locator('.project-question').count(), 0);
       assert(!counted.slice(since).some((body) => body.includes('try:project-')));
-      assert.equal(await page.evaluate(() => sessionStorage.getItem('bento.web.reloaded')), null);
+      assert.equal(await tab.evaluate(() => sessionStorage.getItem('bento.web.reloaded')), null);
+      assert.deepEqual(errors, []);
     } finally {
-      await page.unroute(chunk, fail);
+      await tab.close();
     }
   });
 }
