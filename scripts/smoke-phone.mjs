@@ -393,6 +393,12 @@ if (!IPAD)
 await step('nothing went wrong on the page, and nothing was blocked', async () => {
   must(!errors.length, errors.slice(0, 3).join(' | '));
 });
+await step('a paired device can save a project map', async () => {
+  const saved = await p.evaluate(() =>
+    window.bento.cachePut('gh:example/later', { name: 'original', done: true }),
+  );
+  must(saved === true, 'the paired save failed');
+});
 await step('removed in the Mac’s Settings, the device is asked to pair again', async () => {
   const s = await mac.evaluate(() => window.bento.host.get());
   await mac.evaluate((id) => window.bento.host.forget(id), s.devices[0].id);
@@ -403,6 +409,17 @@ await step('removed in the Mac’s Settings, the device is asked to pair again',
       (await mac.evaluate(() => window.bento.host.get())).devices.length === 0,
     'it found its way back in',
   );
+});
+await step('a project finishing after removal skips its background save', async () => {
+  // A featured map can finish downloading after the Mac removes this device.
+  // Run that last save at a known time even when the real download was fast.
+  const saved = await p.evaluate(() =>
+    window.bento.cachePut('gh:example/later', { name: 'later', done: true }),
+  );
+  must(saved === false, 'the map was saved after removal');
+  const map = await mac.evaluate(() => window.bento.cacheGet('gh:example/later'));
+  must(map?.name === 'original', 'the late save changed the map on the Mac');
+  must(!errors.length, errors.slice(0, 3).join(' | '));
 });
 await step('a fresh QR code pairs it, even while it holds an old key', async () => {
   await p.evaluate(() => localStorage.setItem('bentoHost.key', 'an-old-key-the-mac-has-forgotten'));

@@ -386,7 +386,14 @@ function createRemote() {
     atlasList: () => call('atlas:list'),
     atlasReopen: (root) => call('atlas:reopen', root),
     cacheGet: (k) => call('atlas:cache:get', k),
-    cachePut: (k, v) => call('atlas:cache:put', k, v),
+    cachePut: async (k, v) => {
+      // A refresh explicitly clears the cache and needs to see any failure.
+      if (v === null) return call('atlas:cache:put', k, v);
+      // Background saves can start or finish after the Mac removes this device.
+      // Like storeSet, return false for a missed write and leave the pairing UI in charge.
+      if (state === 'unpaired') return false;
+      return call('atlas:cache:put', k, v).catch(() => false);
+    },
     onAtlasProgress: (fn) => listen('atlas:progress', fn),
     ghSearch: (q, opts) => call('gh:search', q, opts),
     findProject: (names) => call('project:find', names),
