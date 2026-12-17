@@ -350,12 +350,12 @@ export async function checkCheckout({ page, device, step, base, counted, counted
           await windows.goto(base + '/');
           const dest =
             'https://github.com/lhz56/bento-releases/releases/download/v0.3.15/Bento-0.3.15-x64.exe';
-          assert.equal(await windows.locator('.get-it [data-dl]').getAttribute('href'), dest);
+          assert.equal(await windows.locator('.hero [data-dl]').getAttribute('href'), dest);
           const links = await windows
             .locator('a[href$=".exe"]')
             .evaluateAll((links) => links.map((a) => a.href));
           assert(links.length >= 4 && links.every((h) => h === dest));
-          assert.match(await windows.locator('.get-it .fine').first().textContent(), /not signed/);
+          assert.match(await windows.locator('.hero .fine').first().textContent(), /not signed/);
         } finally {
           await windows.close();
         }

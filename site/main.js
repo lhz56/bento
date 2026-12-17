@@ -34,7 +34,7 @@ $$(
 });
 
 // nav: a hairline once you scroll, and the section you're in
-const nav = $('.nav'); // (the home page's header has no hairline to add)
+const nav = $('.nav');
 // (only links to a part of this page; on another page they lead back to the home page's parts)
 const marks = $$('.links a[href^="#"]')
   .map((a) => [a, $(a.getAttribute('href'))])
@@ -137,14 +137,21 @@ if ($('[data-version]'))
 if ($('[data-stars]'))
   fetch('https://api.github.com/repos/lhz56/bento')
     .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null)
     .then((j) => {
       const n = j?.stargazers_count;
-      if (n == null) return;
+      // (when GitHub doesn't answer, the link says where it goes instead: never a made-up count)
+      const text = !Number.isFinite(n)
+        ? 'GitHub'
+        : n < 10
+          ? 'Star'
+          : n >= 1000
+            ? `${(n / 1000).toFixed(1)}k`
+            : String(n);
       $$('[data-stars]').forEach((s) => {
-        s.textContent = n < 10 ? 'Star' : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+        s.textContent = text;
       });
-    })
-    .catch(() => {});
+    });
 
 // visit and click counts for Lin's dashboard: one anonymous row per event (no cookies, no IP, no ID), sent to a small
 // counter that only adds rows. Where a visit came from is just the other site's name (x.com, news.ycombinator.com).
@@ -185,11 +192,10 @@ document.addEventListener(
     const a = e.target.closest && e.target.closest('a');
     if (!a) return;
     const h = a.getAttribute('href') || '';
-    // (one of the examples under the hero: counted as an example, never which)
+    // (one of the hero's examples: counted as an example, never which)
     if (a.hasAttribute('data-ex')) count('click', 'home-example');
     else if (a.hasAttribute('data-pull-example')) count('click', 'home-pull');
-    // (the hero's chat example counts only this handoff, never what was pressed inside it)
-    else if (a.hasAttribute('data-demo-open')) count('click', 'home-demo-open');
+    else if (a.hasAttribute('data-challenge')) count('click', 'home-challenge');
     else if (/\.dmg$/.test(h)) count('click', 'download');
     else if (/\.exe$/.test(h)) count('click', 'download-win');
     else if (/\.AppImage$/.test(h)) count('click', 'download-linux');
@@ -255,10 +261,10 @@ if (handheld || otherComputer) {
   const tryIt = $('[data-try]');
   if (tryIt && handheld) tryIt.textContent = 'Open the app right here';
   $$('[data-dl]').forEach((a) => {
-    const ctas = a.closest('.get-it .ctas, .last .ctas');
+    const ctas = a.closest('.hero .ctas, .last .ctas');
     if (ctas) {
       // beside a button that already opens it in the browser: that one goes first, and on a phone the download goes
-      // (not under the hero: there the box to paste a project into is what comes first)
+      // (not in the hero: there the box to paste a project into is what comes first)
       const inBrowser = ctas.classList.contains('get')
         ? null
         : ctas.querySelector('a[href*="try/"]');
@@ -286,8 +292,10 @@ if (handheld || otherComputer) {
     a.href = '/try/';
   });
   // (their own build is the button now, so the line pointing at it goes)
-  if (windows || linux) $('.get-it .fine.also')?.remove();
-  const fine = $('.get-it .fine');
+  if (windows || linux) $('.hero .fine.also')?.remove();
+  const eyebrow = $('.hero .eyebrow');
+  if (eyebrow) eyebrow.textContent = 'Free and open source · in your browser';
+  const fine = $('.hero .fine');
   if (fine)
     fine.textContent = windows
       ? 'The Windows app is an early build and not signed yet, so Windows asks before it runs. No account needed.'
