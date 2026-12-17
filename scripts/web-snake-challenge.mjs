@@ -698,12 +698,17 @@ const onScreen = (page) =>
     };
   });
 
-// Which of game.js 59–71 are wholly in the code's view (above the drawer's ask box), once the code settles.
+// Which of game.js 59–71 are wholly in the code's view (above the drawer's ask box), once what's painted settles:
+// the sheet has stopped moving and the same picture has been painted on several frames in a row. (Two samples a
+// moment apart aren't enough: a busy browser can paint nothing in between, before the editor has measured its lines.)
+// `return2` is the decisive line as a person sees it: in the code's view, on the screen, and not covered.
 async function codeInView(page) {
-  let last = null;
-  for (let i = 0; i < 30; i++) {
-    const now = await page.evaluate(() => {
+  const seen = await page.evaluate(async () => {
+    const STILL_FRAMES = 4;
+    const WAIT_MS = 10000;
+    const sample = () => {
       const sc = document.querySelector('.drawer .cm-scroller');
+      if (!sc) return { code: false };
       const b = sc.getBoundingClientRect();
       const ask = document.querySelector('.drawer .dr-ask')?.getBoundingClientRect();
       const bottom = Math.min(b.bottom, ask && ask.top > b.top ? ask.top : b.bottom);
@@ -715,9 +720,16 @@ async function codeInView(page) {
       const ret = [...document.querySelectorAll('.drawer .cm-line')].find(
         (l) => l.textContent.trim() === 'return 2;',
       );
+      const r = ret?.getBoundingClientRect();
+      // (what a finger or the eye finds at the start of its text is that line, not the sheet's top or ask box)
+      const hit =
+        r &&
+        document
+          .elementFromPoint(r.left + Math.min(40, r.width / 2), (r.top + r.bottom) / 2)
+          ?.closest('.cm-line') === ret;
       return {
         lines,
-        return2: !!ret && inView(ret.getBoundingClientRect()),
+        return2: !!r && inView(r) && r.top >= 0 && r.bottom <= innerHeight && hit,
         // (each of 59–71 on screen is marked: the line that starts where its number is)
         unmarked: [...document.querySelectorAll('.drawer .cm-lineNumbers .cm-gutterElement')]
           .filter((g) => +g.textContent >= 59 && +g.textContent <= 71)
@@ -730,13 +742,40 @@ async function codeInView(page) {
           })
           .map((g) => +g.textContent),
         view: [Math.round(b.top), Math.round(bottom)],
+        at: r ? [Math.round(r.top), Math.round(r.bottom)] : null,
+        screen: innerHeight,
       };
-    });
-    if (last && JSON.stringify(now) === JSON.stringify(last)) return now;
-    last = now;
-    await page.waitForTimeout(100);
-  }
-  return last;
+    };
+    // an animation that moves the code: on the code box or anything around it, still running, and one that ends
+    const moving = () => {
+      for (let el = document.querySelector('.drawer .cm-scroller'); el; el = el.parentElement)
+        if (
+          el
+            .getAnimations()
+            .some(
+              (a) => a.playState === 'running' && isFinite(a.effect?.getComputedTiming().endTime),
+            )
+        )
+          return true;
+      return false;
+    };
+    const start = performance.now();
+    let last = '';
+    let still = 0;
+    let now = sample();
+    while (performance.now() - start < WAIT_MS) {
+      await new Promise(requestAnimationFrame);
+      now = sample();
+      const same = JSON.stringify(now) === last;
+      last = JSON.stringify(now);
+      still = same && now.code !== false && !moving() ? still + 1 : 0;
+      if (still >= STILL_FRAMES) return { ...now, settled: true };
+    }
+    return { ...now, settled: false, moving: moving() };
+  });
+  assert(seen.settled, `the code settles on screen: ${JSON.stringify(seen)}`);
+  delete seen.settled;
+  return seen;
 }
 
 const SOURCES_LOOP = PINNED['server/game.js']
