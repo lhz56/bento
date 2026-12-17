@@ -581,6 +581,19 @@
     font-size: 15px;
     margin-bottom: 8px;
   }
+  /* a short phone, once answered: the picture says what was asked, so the question stays only for screen
+     readers (it still names the card), and the answer, the swap and the real code fit on one screen */
+  @media (max-height: 740px) {
+    .sq-answered h2 {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
   .sq-checks {
     padding: 9px 10px;
   }
@@ -625,6 +638,8 @@
 .app.phone .ph-hero .snake-q {
   margin: 16px 0 0;
   background: var(--gcell, var(--panel));
+  /* (the phone's map already starts below its header) */
+  scroll-margin-top: 8px;
 }
 @media (max-width: 400px) {
   .snake-q {

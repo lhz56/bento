@@ -227,6 +227,10 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
     assert.equal(await page.locator('.drawer .pq-stale').count(), 0);
     // the line past the map's 70-line head is the file's own
     assert(await page.locator('.drawer .cm-line', { hasText: 'return 1;' }).count());
+    // where it all fits, all of it is in view; where it doesn't, Player 1's check and its return 2 are
+    const seen = await codeInView(page);
+    if (!touch) assert.deepEqual(seen.lines, LINES_59_71, JSON.stringify(seen));
+    assert(seen.return2, `return 2 is in the code's view: ${JSON.stringify(seen)}`);
     await snap('5-source');
     await closeDrawer('.sq-source');
     assert.match(await result(), /^What ifPlayer 1 wins/, 'still the what-if after the code');
@@ -257,6 +261,33 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
       await card.locator('.sq-replay').dispatchEvent('click');
       await settled(page);
       assert.match(await result(), /^What ifPlayer 1 wins/);
+      // a replay on the what-if moves both players again, then runs the made-up order, keeping the guess,
+      // and pressing it again mid-move starts it over cleanly
+      await watchPhases(page);
+      const replayed = card.getByRole('button', { name: 'Replay the move' });
+      if (touch) await replayed.tap();
+      else await replayed.press('Enter');
+      await page.waitForFunction(() => document.querySelector('.snake-q').dataset.phase === 'move');
+      if (touch) await replayed.tap();
+      else await replayed.press('Enter');
+      await settled(page);
+      assert.deepEqual(await phases(page), [
+        'start',
+        'move',
+        'start',
+        'move',
+        'c0',
+        'c1',
+        'c2',
+        'done',
+      ]);
+      assert.match(await result(), /^What ifPlayer 1 wins/);
+      assert.equal(await card.locator('.sq-guess strong').innerText(), 'Draw', 'the guess stays');
+      assert.match(
+        await card.locator('.sq-checks li.sq-hit').innerText(),
+        /Player 2 off the board/,
+      );
+      if (!touch) await focused('.sq-replay');
       await page.waitForTimeout(1500);
       assert.equal(
         await card.getAttribute('data-phase'),
@@ -308,6 +339,15 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
       if (touch) await swap.tap();
       else await swap.press('Enter');
       assert.match(await result(), /^What ifPlayer 1 wins/);
+      // a replay shows the answer at once too, still the what-if
+      await watchPhases(page);
+      const replay = card.getByRole('button', { name: 'Replay the move' });
+      if (touch) await replay.tap();
+      else await replay.press('Enter');
+      assert.equal(await card.getAttribute('data-phase'), 'done');
+      assert.deepEqual(await phases(page), []);
+      assert.match(await result(), /^What ifPlayer 1 wins/);
+      if (!touch) await focused('.sq-replay');
       await snap('6-dark-whatif');
     } finally {
       await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
@@ -394,6 +434,65 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
     },
   );
 
+  if (touch)
+    await step(
+      'on small phones the answer, both heads, the guess and the swap fit one screen, and return 2 opens in view',
+      async () => {
+        const size = page.viewportSize();
+        try {
+          for (const [width, height] of [
+            [320, 568],
+            [360, 640],
+            [375, 667],
+          ]) {
+            await page.setViewportSize({ width, height });
+            await page.goto(url);
+            await card.waitFor({ timeout: 15000 });
+            await page.waitForFunction(
+              () => !document.querySelector('.sq-source[aria-disabled]'),
+              null,
+              { timeout: 15000 },
+            );
+            await card.getByRole('button', { name: 'Draw', exact: true }).tap();
+            await settled(page);
+            // the question is still the card's name, for a screen reader
+            assert.equal(
+              await card
+                .getAttribute('aria-labelledby')
+                .then((id) => page.locator(`#${id}`).textContent()),
+              'Both hit the wall on the same move. Who wins?',
+            );
+            for (const order of ['real', 'what-if']) {
+              if (order === 'what-if') {
+                await card.locator('.sq-swap').tap();
+                await settled(page);
+              }
+              const at = await onScreen(page);
+              const need = ['heads', 'guess', 'text', 'swap', ...(width >= 360 ? ['source'] : [])];
+              for (const k of need)
+                assert(
+                  at[k][0] >= at.ceiling - 1 && at[k][1] <= at.floor + 1,
+                  `${width}×${height} ${order}: ${k} at ${at[k]}, the screen is ${at.ceiling}–${at.floor}`,
+                );
+              for (const [name, h] of at.targets)
+                assert(h >= 32, `${width}×${height}: ${name} is ${h}px tall`);
+            }
+            // the real code, from the what-if: all 13 lines marked, and the decisive return in view
+            await card.locator('.sq-source').tap();
+            await page.locator('.drawer .cm-hl-step').waitFor({ timeout: 15000 });
+            const seen = await codeInView(page);
+            assert.deepEqual(seen.unmarked, [], `${width}×${height}: all of 59–71 marked`);
+            assert.equal(await page.locator('.drawer .pq-stale').count(), 0);
+            assert(seen.return2, `${width}×${height}: return 2 in view: ${JSON.stringify(seen)}`);
+            await page.locator('.drawer .dr-x').tap();
+            await page.locator('.drawer').waitFor({ state: 'hidden' });
+          }
+        } finally {
+          await page.setViewportSize(size);
+        }
+      },
+    );
+
   await step('the other built-in projects never show it', async () => {
     for (const other of Object.keys(FEATURED).filter((k) => k !== SNAKE)) {
       await page.goto(`${base}/try/?repo=${other}&from=home`);
@@ -404,6 +503,80 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
       assert.equal(await card.count(), 0, other);
     }
   });
+}
+
+const LINES_59_71 = Array.from({ length: 13 }, (_, i) => 59 + i);
+
+// Where the card's parts are, between the sticky header above and the ask bar below.
+const onScreen = (page) =>
+  page.evaluate(() => {
+    const q = document.querySelector('.snake-q');
+    const box = (el) => {
+      const b = el.getBoundingClientRect();
+      return [Math.round(b.top), Math.round(b.bottom)];
+    };
+    const pinned = (el) => {
+      for (; el && el !== document.body; el = el.parentElement)
+        if (/fixed|sticky/.test(getComputedStyle(el).position)) return el;
+      return null;
+    };
+    const top = pinned(document.elementFromPoint(innerWidth / 2, 4));
+    const ask = pinned(document.getElementById('atlas-ask'));
+    const heads = [...q.querySelectorAll('.sq-head')].map(box);
+    return {
+      ceiling: top ? Math.round(top.getBoundingClientRect().bottom) : 0,
+      floor: ask ? Math.round(ask.getBoundingClientRect().top) : innerHeight,
+      heads: [Math.min(...heads.map((h) => h[0])), Math.max(...heads.map((h) => h[1]))],
+      guess: box(q.querySelector('.sq-guess')),
+      text: box(q.querySelector('#sq-status')),
+      swap: box(q.querySelector('.sq-swap')),
+      source: box(q.querySelector('.sq-source')),
+      targets: [...q.querySelectorAll('.sq-tools button, .sq-source')].map((b) => [
+        b.getAttribute('aria-label') || b.textContent,
+        Math.round(b.getBoundingClientRect().height),
+      ]),
+    };
+  });
+
+// Which of game.js 59–71 are wholly in the code's view (above the drawer's ask box), once the code settles.
+async function codeInView(page) {
+  let last = null;
+  for (let i = 0; i < 30; i++) {
+    const now = await page.evaluate(() => {
+      const sc = document.querySelector('.drawer .cm-scroller');
+      const b = sc.getBoundingClientRect();
+      const ask = document.querySelector('.drawer .dr-ask')?.getBoundingClientRect();
+      const bottom = Math.min(b.bottom, ask && ask.top > b.top ? ask.top : b.bottom);
+      const inView = (r) => r.top >= b.top - 1 && r.bottom <= bottom + 1;
+      const lines = [...document.querySelectorAll('.drawer .cm-lineNumbers .cm-gutterElement')]
+        .filter((g) => /^\d+$/.test(g.textContent.trim()) && inView(g.getBoundingClientRect()))
+        .map((g) => Number(g.textContent.trim()))
+        .filter((n) => n >= 59 && n <= 71);
+      const ret = [...document.querySelectorAll('.drawer .cm-line')].find(
+        (l) => l.textContent.trim() === 'return 2;',
+      );
+      return {
+        lines,
+        return2: !!ret && inView(ret.getBoundingClientRect()),
+        // (each of 59–71 on screen is marked: the line that starts where its number is)
+        unmarked: [...document.querySelectorAll('.drawer .cm-lineNumbers .cm-gutterElement')]
+          .filter((g) => +g.textContent >= 59 && +g.textContent <= 71)
+          .filter((g) => {
+            const t = g.getBoundingClientRect().top;
+            const line = [...document.querySelectorAll('.drawer .cm-line')].find(
+              (l) => Math.abs(l.getBoundingClientRect().top - t) < 2,
+            );
+            return !line?.matches('.cm-hl-step, .cm-hl-link');
+          })
+          .map((g) => +g.textContent),
+        view: [Math.round(b.top), Math.round(bottom)],
+      };
+    });
+    if (last && JSON.stringify(now) === JSON.stringify(last)) return now;
+    last = now;
+    await page.waitForTimeout(100);
+  }
+  return last;
 }
 
 const SOURCES_LOOP = PINNED['server/game.js']

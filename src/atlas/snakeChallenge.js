@@ -38,8 +38,10 @@ const WINNER = [
   '      clearInterval(intervalId);',
 ].join('\n');
 
+// (focus: the lines that decide it, Player 1's check and its `return 2;`, shown
+// first when the whole quote doesn't fit the code's view; all of it stays marked)
 export const SOURCES = {
-  loop: { p: 'server/game.js', line: 59, code: LOOP },
+  loop: { p: 'server/game.js', line: 59, code: LOOP, focus: [65, 66] },
   winner: { p: 'server/server.js', line: 79, code: WINNER },
 };
 

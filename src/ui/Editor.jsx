@@ -719,21 +719,34 @@ function TapCard({ card, onClose, onJump }) {
 
 // ---------------------------------------------------------------- showing a few cited lines
 // Lines a question cites go to the middle of the code's own scroll area, the whole span when it fits (its first
-// line at the top when it doesn't). The first scroll can land on a layout that's still settling (the editor's
+// line at the top when it doesn't, or the part it names to come first). The first scroll can land on a layout that's still settling (the editor's
 // first measure, long lines wrapping, a late font), so for a little while every change in the code's size is
 // checked against where those lines really are on screen, and they're brought back only if they're out of sight.
 // It lets go as soon as the person scrolls, taps or types, and after a few seconds in any case.
 const REVEAL_WATCH_MS = 3000;
 const USER_SCROLL = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
-function keepInView(view, from, to) {
+function keepInView(view, from, to, focus) {
   const doc = view.state.doc;
   if (from < 1 || from > doc.lines) return () => {};
   const first = doc.line(from),
     last = doc.line(Math.min(Math.max(from, to), doc.lines));
-  // (the head is the first line, so a span taller than the view shows its start)
-  const range = EditorSelection.range(last.to, first.from);
+  // (a part of the span to show first when the whole span is taller than the view)
+  const part =
+    focus && focus[0] >= from && focus[1] >= focus[0] && focus[1] <= last.number
+      ? [doc.line(focus[0]), doc.line(focus[1])]
+      : null;
+  const target = () => {
+    const h = view.scrollDOM.clientHeight;
+    return part && h > 0 && view.lineBlockAt(last.to).bottom - view.lineBlockAt(first.from).top > h
+      ? part
+      : [first, last];
+  };
   const scroll = () => {
-    if (!done) view.dispatch({ effects: EditorView.scrollIntoView(range, { y: 'center' }) });
+    if (done) return;
+    const [a, b] = target();
+    // (the head is the first line, so a span taller than the view shows its start)
+    const range = EditorSelection.range(b.to, a.from);
+    view.dispatch({ effects: EditorView.scrollIntoView(range, { y: 'center' }) });
   };
   let done = false,
     asked = false,
@@ -751,8 +764,9 @@ function keepInView(view, from, to) {
           top = sc.getBoundingClientRect().top,
           bottom = top + sc.clientHeight;
         if (done || sc.clientHeight < 1) return true; // (not on screen: nothing to judge)
-        const a = view.coordsAtPos(first.from, 1),
-          b = view.coordsAtPos(last.to, -1);
+        const [f, l] = target();
+        const a = view.coordsAtPos(f.from, 1),
+          b = view.coordsAtPos(l.to, -1);
         if (!a) return false;
         const end = b && b.bottom - a.top <= bottom - top ? b.bottom : a.bottom;
         return a.top >= top - 1 && end <= bottom + 1;
@@ -798,7 +812,7 @@ const NONE = [];
  *   explain?: (word: string, lineText: string, at: { isMember: boolean, lineNo: number, doc: string }) => any,
  * }} EditorProps
  * @typedef {{ view: () => EditorView | null, scrollToLine: (line: number) => void, focus: () => void,
- *   revealLines: (from: number, to?: number) => void, setCursorLine: (line: number) => void }} EditorHandle
+ *   revealLines: (from: number, to?: number, focus?: number[]) => void, setCursorLine: (line: number) => void }} EditorHandle
  */
 /** @type {import('react').ForwardRefExoticComponent<EditorProps & import('react').RefAttributes<EditorHandle>>} */
 const Editor = forwardRef(function Editor(/** @type {EditorProps} */ props, ref) {
@@ -841,11 +855,11 @@ const Editor = forwardRef(function Editor(/** @type {EditorProps} */ props, ref)
       const l = v.state.doc.line(n);
       v.dispatch({ effects: EditorView.scrollIntoView(l.from, { y: 'center' }) });
     },
-    revealLines(from, to = from) {
+    revealLines(from, to = from, focus) {
       const v = view.current;
       if (!v) return;
       revealing.current?.();
-      revealing.current = keepInView(v, from, to);
+      revealing.current = keepInView(v, from, to, focus);
     },
     focus() {
       view.current?.focus();

@@ -23,7 +23,8 @@ const REAL = outcome('real');
 const SWAPPED = outcome('swapped');
 const LINES = wallChecks().map((c) => c.line);
 
-// What plays after a guess or a replay, and after a swap (the move has already
+// What plays after a guess or a replay (both players move again, then the
+// checks in whichever order is on), and after a swap (the move has already
 // happened: only the checks run again). Each step: [phase, ms from the start].
 const FULL = [
   ['move', 60],
@@ -142,7 +143,7 @@ function SnakeChallenge({ guess, swapped, ready, onGuess, onSwap, onReset, onOpe
     onSwap(!swapped);
     play(CHECKS, 'c0');
   };
-  const replay = () => play(swapped ? CHECKS : FULL, swapped ? 'c0' : 'start');
+  const replay = () => play(FULL, 'start');
 
   return (
     <section

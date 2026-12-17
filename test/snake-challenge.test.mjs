@@ -47,6 +47,21 @@ check(
   'server/game.js is the copy pinned before',
 );
 
+// ---- the part of game.js shown first on a small screen is Player 1's check and the return that ends the game
+{
+  const [from, to] = SOURCES.loop.focus;
+  const file = pinnedText(SOURCES.loop.p).split('\n');
+  check(
+    from === wallChecks()[0].line &&
+      to === from + 1 &&
+      /^\s*return 2;$/.test(file[to - 1]) &&
+      from > SOURCES.loop.line &&
+      to <= lastLine(SOURCES.loop),
+    'the code opens on Player 1’s check and its return 2 when the whole quote doesn’t fit',
+    JSON.stringify(SOURCES.loop.focus),
+  );
+}
+
 // ---- every quote is the file's own lines at its line numbers, including the ones past the map's 70-line head
 for (const [name, src] of Object.entries(SOURCES)) {
   const file = pinnedText(src.p).split('\n');

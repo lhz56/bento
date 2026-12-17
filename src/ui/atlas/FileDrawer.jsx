@@ -262,6 +262,8 @@ export function Drawer({
   // A question's evidence can span a few lines: mark the whole statement, with
   // its first line as the step.
   const span = fromQuestion && line ? proof.code.split('\n').length : 1;
+  // (and where it's too tall for the view, the lines that matter most come into view first)
+  const focus = fromQuestion && line ? proof.focus : undefined;
   const lineMarks = useMemo(
     () =>
       line ? { step: line, ...(span > 1 ? { link: [line, line + span - 1] } : {}) } : undefined,
@@ -273,10 +275,10 @@ export function Drawer({
     const id = setInterval(() => {
       const view = editor.current?.view?.();
       if (view || ++tries > 40) clearInterval(id);
-      if (view) editor.current.revealLines(line, line + span - 1);
+      if (view) editor.current.revealLines(line, line + span - 1, focus);
     }, 50);
     return () => clearInterval(id);
-  }, [line, span, text, tab]);
+  }, [line, span, focus, text, tab]);
   // a file outside the analysed sample: what we know from its name and its text
   const file = facts.files[pathIdx.get(p)] || {
     p,
