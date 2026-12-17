@@ -5,6 +5,14 @@
 // the game and Player 2's never runs. A what-if swaps the two checks to show the
 // order is the whole story. It's a picture of the quoted lines, never the game
 // running, and the real code is one press away, unchanged.
+//
+// On the web (never in the desktop app) four fixed clicks are counted, each at
+// most once per page load, whatever is replayed, reset, swapped back and forth,
+// reopened or re-laid out: try:snake-view (the card first comes into view),
+// try:snake-guess (the first answer picked, Draw included), try:snake-swap (the
+// first time the checks are swapped to Player 2 first) and try:snake-source (the
+// first press of either real-code link once the code is in). Nothing else goes
+// with them: not the answer, whether it was right, the project, a file or a line.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import FEATURED from '../../atlas-featured.json';
 import {
@@ -16,6 +24,7 @@ import {
   wallChecks,
 } from '../../atlas/snakeChallenge.js';
 import Icon from '../Icons.jsx';
+import { usedOnce, WEB } from '../../web.js';
 import '../../styles/app/snake-challenge.css';
 
 const NAME = { 1: 'Player 1', 2: 'Player 2' };
@@ -86,6 +95,27 @@ function SnakeChallenge({ guess, swapped, ready, onGuess, onSwap, onReset, onOpe
     setPhase(from);
     setRun((r) => ({ n: (r?.n || 0) + 1, steps }));
   };
+  // (counted once per page load: usedOnce keeps each of these four in this tab)
+  useEffect(() => {
+    const el = root.current;
+    if (!WEB || !el) return undefined;
+    const seen = () => usedOnce('snake-view');
+    if (!window.IntersectionObserver) {
+      seen();
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          seen();
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '0px 0px -64px 0px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     if (!run) return undefined;
     const timers = run.steps.map(([step, ms]) => setTimeout(() => setPhase(step), ms));
@@ -133,6 +163,7 @@ function SnakeChallenge({ guess, swapped, ready, onGuess, onSwap, onReset, onOpe
       : '');
   const openAt = (src) => (e) => {
     if (!ready) return;
+    usedOnce('snake-source');
     e.currentTarget.focus({ preventScroll: true });
     onOpen(src);
   };
@@ -140,6 +171,7 @@ function SnakeChallenge({ guess, swapped, ready, onGuess, onSwap, onReset, onOpe
   const winner = SOURCES.winner;
 
   const swap = () => {
+    if (!swapped) usedOnce('snake-swap');
     onSwap(!swapped);
     play(CHECKS, 'c0');
   };
@@ -262,6 +294,7 @@ function SnakeChallenge({ guess, swapped, ready, onGuess, onSwap, onReset, onOpe
                 className={c.value ? `sq-p${c.value}` : 'sq-draw'}
                 onClick={() => {
                   focusNext.current = 'feedback';
+                  usedOnce('snake-guess');
                   onGuess(c.value);
                   play(FULL, 'start');
                 }}

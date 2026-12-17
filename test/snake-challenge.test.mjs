@@ -180,12 +180,34 @@ for (const other of Object.keys(FEATURED).filter((k) => k !== SNAKE))
     `not ${other}`,
   );
 
-// ---- nothing counted, nothing run, nothing fetched
+// ---- nothing run, nothing fetched; the card counts only four fixed clicks, the logic none
 for (const file of ['src/ui/atlas/SnakeChallenge.jsx', 'src/atlas/snakeChallenge.js']) {
   const code = fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   check(
-    !/web\.js|usedOnce|\bused\(|fetch\(|eval\(|new Function|Worker\(|import\(/.test(code),
-    `${file} counts, fetches and runs nothing`,
+    !/\bused\(|\bcount\(|countOnce|fetch\(|eval\(|new Function|Worker\(|import\(|localStorage|sessionStorage|indexedDB/.test(
+      code,
+    ),
+    `${file} fetches, stores and runs nothing`,
+  );
+}
+{
+  const logic = fs.readFileSync(new URL('../src/atlas/snakeChallenge.js', import.meta.url), 'utf8');
+  check(!/web\.js|usedOnce/.test(logic), 'the Snake logic counts nothing');
+  const card = fs.readFileSync(
+    new URL('../src/ui/atlas/SnakeChallenge.jsx', import.meta.url),
+    'utf8',
+  );
+  const calls = [...card.matchAll(/usedOnce\(([^)]*)\)/g)].map((m) => m[1]);
+  check(
+    JSON.stringify(calls) ===
+      JSON.stringify(["'snake-view'", "'snake-source'", "'snake-swap'", "'snake-guess'"]),
+    'the card counts only snake-view, -guess, -swap and -source, each a fixed word with no key',
+    calls.join(' '),
+  );
+  check(
+    /import \{ usedOnce, WEB \} from '\.\.\/\.\.\/web\.js';/.test(card) &&
+      /if \(!WEB \|\| !el\) return undefined;/.test(card),
+    'counted only on the web, through the once-per-page usedOnce',
   );
 }
 

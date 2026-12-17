@@ -1122,6 +1122,11 @@ h2 {
 .examples span {
   color: var(--fg-2);
 }
+/* (the Snake example asks its question: in the page's own colour, and still there on a phone) */
+.examples .ex-q span {
+  color: var(--fg);
+  font-weight: 500;
+}
 .hero-changes {
   display: flex;
   align-items: center;
@@ -1176,6 +1181,9 @@ h2 {
 @media (max-width: 735px) {
   .examples span {
     display: none;
+  }
+  .examples .ex-q span {
+    display: inline;
   }
 }
 @media (max-width: 520px) {

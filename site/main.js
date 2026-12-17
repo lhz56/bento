@@ -192,7 +192,9 @@ document.addEventListener(
     const a = e.target.closest && e.target.closest('a');
     if (!a) return;
     const h = a.getAttribute('href') || '';
-    // (one of the hero's examples: counted as an example, never which)
+    // (one of the hero's examples: counted as an example, never which; the Snake question is also counted on its own,
+    // the one example that opens on a puzzle)
+    if (a.hasAttribute('data-snake')) count('click', 'home-snake');
     if (a.hasAttribute('data-ex')) count('click', 'home-example');
     else if (a.hasAttribute('data-pull-example')) count('click', 'home-pull');
     else if (a.hasAttribute('data-challenge')) count('click', 'home-challenge');

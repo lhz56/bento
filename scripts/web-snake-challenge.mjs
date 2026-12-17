@@ -37,6 +37,8 @@ const settled = (page) =>
 
 export async function checkSnakeChallenge({ page, device, step, base, counted, shots }) {
   const touch = device.hasTouch;
+  // where the page that the puzzle is first played on started, in what was counted
+  let fromLoad = 0;
   const url = `${base}/try/?repo=${SNAKE}&from=home`;
   const card = page.locator('.snake-q');
   const press = async (name) => {
@@ -57,6 +59,27 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
       .map((b) => JSON.parse(b))
       // (opening a built-in project counts as a repo, as it always has: only a question's counts matter here)
       .filter((e) => e.ev !== 'repo' && /project-|snake/i.test(`${e.ev} ${e.detail}`));
+  // The puzzle's own counts, as their fixed details, since `from`. Each body may hold only the event, one of the four
+  // fixed details, where the visit came from and the kind of device: never the guess, the answer, the project,
+  // a file or a line.
+  const snakeCounts = (from = 0) =>
+    counted
+      .slice(from)
+      .filter(Boolean)
+      // (opening a built-in project counts it by name as a repo, as it always has: not the puzzle's)
+      .filter((b) => JSON.parse(b).ev !== 'repo' && /snake/i.test(JSON.parse(b).detail || ''))
+      .map((b) => {
+        const e = JSON.parse(b);
+        assert.deepEqual(Object.keys(e).sort(), ['detail', 'dev', 'ev', 'ref'], b);
+        assert.equal(e.ev, 'click', b);
+        assert.doesNotMatch(
+          b,
+          /multiplayer|HungryTurtle|game\.js|server\.js|Player|Draw|right|wrong|not quite|\b(59|65|69|71|79)\b/i,
+        );
+        return e.detail;
+      });
+  // (a count leaves the page as it happens: give it a moment to be seen)
+  const countsSettle = () => page.waitForTimeout(300);
   const closeDrawer = async (back) => {
     if (touch) await page.locator('.drawer .dr-x').tap();
     else await page.keyboard.press('Escape');
@@ -71,6 +94,7 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
       await page.goto(`${base}/try/`);
       await page.evaluate(() => localStorage.removeItem('bento.coach.atlas'));
       const before = counts().length;
+      fromLoad = counted.length;
       await page.goto(url);
       await card.waitFor();
       assert.equal(
@@ -131,7 +155,17 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
         .locator(touch ? '#sec-how' : '.bigpic')
         .first()
         .waitFor({ state: 'attached' });
-      assert.equal(counts().length, before, 'nothing counted for opening it');
+      // only that the card came into view, once: no project question, nothing about the project
+      await page.waitForFunction(() => document.querySelector('.snake-q'));
+      for (let i = 0; i < 30 && !snakeCounts(fromLoad).length; i++) await page.waitForTimeout(100);
+      await countsSettle();
+      assert.deepEqual(
+        counts()
+          .slice(before)
+          .map((e) => e.detail),
+        ['try:snake-view'],
+        'only the view counted for opening it',
+      );
       await snap('1-ask');
     },
   );
@@ -349,6 +383,15 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
       assert.match(await result(), /^What ifPlayer 1 wins/);
       if (!touch) await focused('.sq-replay');
       await snap('6-dark-whatif');
+      // all of it on one page load: two guesses, swaps back and forth, replays, a start over and both real-code
+      // links, opened and closed more than once, counted each kind once, in the order first done
+      await countsSettle();
+      assert.deepEqual(snakeCounts(fromLoad), [
+        'try:snake-view',
+        'try:snake-guess',
+        'try:snake-swap',
+        'try:snake-source',
+      ]);
     } finally {
       await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
     }
@@ -406,7 +449,20 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
         await card.waitFor({ timeout: 15000 });
         assert.equal(await page.locator('.project-question').count(), 0, `${edit || 'new'} save`);
       }
-      assert.deepEqual(counts().slice(since), [], 'no question counted for the built-in map');
+      // (each load that shows the card counts that it was seen again; no project question is ever counted)
+      assert.deepEqual(
+        counts()
+          .slice(since)
+          .filter((e) => /project-/.test(e.detail)),
+        [],
+        'no imported-project question counted for the built-in map',
+      );
+      assert(
+        counts()
+          .slice(since)
+          .every((e) => !/snake/.test(e.detail) || e.detail === 'try:snake-view'),
+        'reopening it only counts that it was seen',
+      );
       // a fresh reading of the same project is an import, not the snapshot
       await stored('fresh');
       await page.goto(url);
@@ -414,23 +470,12 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
         .locator(touch ? '#sec-how' : '.bigpic')
         .first()
         .waitFor();
+      const fresh = counted.length;
       await page.waitForTimeout(500);
       assert.equal(await card.count(), 0, 'not on a fresh reading');
+      assert.deepEqual(snakeCounts(fresh), [], 'nothing about Snake counted for a fresh reading');
       // put the snapshot back for whatever runs next
-      await page.evaluate(
-        (key) =>
-          new Promise((resolve) => {
-            const req = indexedDB.open('bento-web', 1);
-            req.onsuccess = () => {
-              const del = req.result
-                .transaction('projects', 'readwrite')
-                .objectStore('projects')
-                .delete(key);
-              del.onsuccess = () => resolve(null);
-            };
-          }),
-        SNAKE,
-      );
+      await forget(page);
     },
   );
 
@@ -494,6 +539,7 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
     );
 
   await step('the other built-in projects never show it', async () => {
+    const since = counted.length;
     for (const other of Object.keys(FEATURED).filter((k) => k !== SNAKE)) {
       await page.goto(`${base}/try/?repo=${other}&from=home`);
       await page
@@ -502,8 +548,122 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
         .waitFor();
       assert.equal(await card.count(), 0, other);
     }
+    await countsSettle();
+    assert.deepEqual(snakeCounts(since), [], 'nothing about Snake counted for them');
   });
+
+  if (!touch)
+    await step(
+      'switching between the computer and phone layouts counts nothing again',
+      async () => {
+        const size = page.viewportSize();
+        try {
+          await page.goto(url);
+          await card.waitFor({ timeout: 15000 });
+          await press('Player 1');
+          await settled(page);
+          await card.locator('.sq-swap').press('Enter');
+          await settled(page);
+          await countsSettle();
+          const since = counted.length;
+          for (const width of [600, 1400, 390, 1400]) {
+            await page.setViewportSize({ width, height: size.height });
+            // (the other layout draws the card anew: let it settle, then bring it into view)
+            await page.waitForTimeout(400);
+            // (really the other layout: the phone's sections, or the computer's big picture)
+            await page
+              .locator(width < 700 ? '#sec-how' : '.bigpic')
+              .first()
+              .waitFor({ state: 'attached', timeout: 15000 });
+            await card.waitFor({ timeout: 15000 });
+            await page.evaluate(() =>
+              document.querySelector('.snake-q')?.scrollIntoView({ block: 'center' }),
+            );
+            await page.waitForTimeout(200);
+            await card.locator('.sq-swap').dispatchEvent('click');
+            await card.locator('.sq-swap').dispatchEvent('click');
+          }
+          await countsSettle();
+          assert.deepEqual(snakeCounts(since), [], 'no second view, guess or swap');
+        } finally {
+          await page.setViewportSize(size);
+        }
+      },
+    );
+
+  await step(
+    'the homepage’s Snake question opens the puzzle, counted as Snake and as an example',
+    async () => {
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+        await page.goto(`${base}/`);
+        const link = page.locator('.examples a[data-snake]');
+        assert.equal(await link.getAttribute('href'), `try/?repo=${SNAKE}&from=home`);
+        assert.equal(
+          (await link.innerText()).replace(/\s+/g, ' ').trim(),
+          'Snake Both players crash. Who wins?',
+        );
+        assert.equal(await link.getAttribute('aria-label'), 'Snake: Both players crash. Who wins?');
+        assert(await link.locator('span').isVisible(), `${scheme}: the question shows`);
+        const since = counted.length;
+        await link.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        if (touch) await link.tap();
+        else {
+          await link.focus();
+          await page.keyboard.press('Enter');
+        }
+        await card.waitFor({ timeout: 20000 });
+        assert.equal(
+          await card.locator('h2').innerText(),
+          'Both hit the wall on the same move. Who wins?',
+        );
+        assert.equal(new URL(page.url()).search, '', 'the address is tidied');
+        for (let i = 0; i < 30 && !snakeCounts(since).includes('try:snake-view'); i++)
+          await page.waitForTimeout(100);
+        await countsSettle();
+        const sent = counted
+          .slice(since)
+          .filter(Boolean)
+          .map((b) => JSON.parse(b));
+        const home = sent.filter((e) => /^home-/.test(e.detail)).map((e) => e.detail);
+        assert.deepEqual(home.sort(), ['home-example', 'home-snake'], `${scheme}: ${home}`);
+        assert.deepEqual(
+          snakeCounts(since).filter((d) => /^try:/.test(d)),
+          ['try:snake-view'],
+        );
+        assert(
+          sent
+            .filter((e) => e.ev !== 'repo')
+            .every((e) => !/multiplayer|HungryTurtle/i.test(JSON.stringify(e))),
+          'the project is never named outside its usual repo count',
+        );
+        assert(!sent.some((e) => e.detail === 'try:shared'), 'not counted as a shared link');
+        await snap(`7-from-home-${scheme}`);
+      }
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+      // leave no saved Snake map for whatever runs next, as before these steps
+      await page.waitForLoadState('networkidle');
+      await forget(page);
+    },
+  );
 }
+
+/** delete the saved Snake map from this browser */
+const forget = (page) =>
+  page.evaluate(
+    (key) =>
+      new Promise((resolve) => {
+        const req = indexedDB.open('bento-web', 1);
+        req.onsuccess = () => {
+          const del = req.result
+            .transaction('projects', 'readwrite')
+            .objectStore('projects')
+            .delete(key);
+          del.onsuccess = () => resolve(null);
+        };
+      }),
+    SNAKE,
+  );
 
 const LINES_59_71 = Array.from({ length: 13 }, (_, i) => 59 + i);
 

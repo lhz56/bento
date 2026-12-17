@@ -71,11 +71,12 @@ check(
   'the line under the title says what the box takes',
 );
 check(
-  [
-    'shadcn-ui/taxonomy',
-    'fabston/TradingView-Webhook-Bot',
-    'HungryTurtleCode/multiplayerSnake',
-  ].every((r) => hero.includes(`try/?repo=${r}&amp;from=home" data-ex`)) &&
+  ['shadcn-ui/taxonomy', 'fabston/TradingView-Webhook-Bot'].every((r) =>
+    hero.includes(`try/?repo=${r}&amp;from=home" data-ex`),
+  ) &&
+    /href="try\/\?repo=HungryTurtleCode\/multiplayerSnake&amp;from=home"\s+data-ex\s+data-snake\s/.test(
+      hero,
+    ) &&
     hero.includes('href="try/challenge/react-exit/?from=home" data-challenge') &&
     hero.includes('try/?repo=lhz56/bento/pull/3&amp;from=home"\n            data-pull-example'),
   'the three projects, the React challenge and PR #3 open /try, each marked to be counted',
@@ -92,6 +93,34 @@ check(
     /hasAttribute\('data-challenge'\)\) count\('click', 'home-challenge'\)/.test(main),
   'main.js counts an example, the challenge and PR #3 by kind, never which',
 );
+// the Snake example asks its puzzle's question, names Snake, and is also counted on its own
+{
+  const snake = hero.slice(
+    hero.lastIndexOf('<a', hero.indexOf('data-snake')),
+    hero.indexOf('</a', hero.indexOf('data-snake')),
+  );
+  check(
+    /<b>Snake<\/b><span>Both players crash\. Who wins\?<\/span>/.test(snake) &&
+      /class="ex-q"/.test(snake) &&
+      /aria-label="Snake: Both players crash\. Who wins\?"/.test(snake) &&
+      (hero.match(/data-snake/g) || []).length === 1 &&
+      (hero.match(/multiplayerSnake/g) || []).length === 1,
+    'the Snake example asks “Both players crash. Who wins?” once, with Snake named',
+  );
+  check(
+    /if \(a\.hasAttribute\('data-snake'\)\) count\('click', 'home-snake'\);\n\s*if \(a\.hasAttribute\('data-ex'\)\)/.test(
+      main,
+    ),
+    'main.js counts a Snake click as home-snake as well as home-example',
+  );
+  const css = read('site/style.css');
+  check(
+    /@media \(max-width: 735px\) \{\s*\.examples span \{\s*display: none;\s*\}\s*\.examples \.ex-q span \{\s*display: inline;/.test(
+      css,
+    ),
+    'the question stays readable on a phone, where the other examples drop their words',
+  );
+}
 
 // the GitHub star count: GitHub's own number, or the word GitHub, never one written into the page
 const navAt = home.indexOf('<header class="nav">');

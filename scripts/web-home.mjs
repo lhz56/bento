@@ -1,9 +1,10 @@
 // The homepage's first screen in a real browser: the centered "Take software apart." with the Hacker News and Product
-// Hunt badges above it, the box, the three projects, the React challenge and PR #3, and the recording, with the GitHub
-// star count in the header read live from GitHub (played here: a count, a small one, and GitHub not answering, where
-// the link still says where it goes and never shows a made-up number). Then the page without JavaScript, the header's
-// links landing on their sections, and the sizes people use, 320 to 1920 wide in light and dark. smoke-web blocks the
-// counter; extra pages here reach nothing outside the local server except the GitHub reply they are given.
+// Hunt badges above it, the box, the three projects (Snake asking its question, readable down to 320 wide), the React
+// challenge and PR #3, and the recording, with the GitHub star count in the header read live from GitHub (played
+// here: a count, a small one, and GitHub not answering, where the link still says where it goes and never shows a
+// made-up number). Then the page without JavaScript, the header's links landing on their sections, and the sizes
+// people use, 320 to 1920 wide in light and dark. smoke-web blocks the counter; extra pages here reach nothing
+// outside the local server except the GitHub reply they are given.
 import assert from 'node:assert/strict';
 
 const STARS = 'https://api.github.com/repos/lhz56/bento';
@@ -230,6 +231,20 @@ export async function checkHome({ page, browser, device, step, base }) {
                 field: box('[data-paste] input[name="repo"]'),
                 stars: box('.nav .stars').width,
                 starsText: document.querySelector('[data-stars]').offsetWidth,
+                // the Snake example's question: shown whole at every size, in the page's own colour
+                snake: (() => {
+                  const a = document.querySelector('.examples a[data-snake]');
+                  const q = a.querySelector('span');
+                  const b = q.getBoundingClientRect();
+                  return {
+                    text: q.offsetWidth ? q.textContent : '',
+                    whole: q.scrollWidth <= q.clientWidth + 1 && a.scrollWidth <= a.clientWidth + 1,
+                    inside: b.left >= 0 && b.right <= innerWidth,
+                    tall: a.getBoundingClientRect().height,
+                    color: getComputedStyle(q).color,
+                    bg: getComputedStyle(document.body).backgroundColor,
+                  };
+                })(),
               };
             });
             assert(!r.sideways, `${where}: the page scrolls sideways`);
@@ -242,6 +257,34 @@ export async function checkHome({ page, browser, device, step, base }) {
             assert(r.field.bottom <= height, `${where}: the box is below the first screen`);
             assert(r.field.width >= 200, `${where}: the box is ${r.field.width}px wide`);
             assert(r.stars > 0 && r.starsText > 0, `${where}: the star count is hidden`);
+            assert.equal(
+              r.snake.text,
+              'Both players crash. Who wins?',
+              `${where}: Snake's question`,
+            );
+            assert(r.snake.whole && r.snake.inside, `${where}: Snake's question is cut`);
+            assert(r.snake.tall >= 40, `${where}: Snake's link is ${r.snake.tall}px tall`);
+            await p.locator('.examples a[data-snake]').scrollIntoViewIfNeeded();
+            assert(
+              await p.locator('.examples a[data-snake] span').evaluate((q) => {
+                const b = q.getBoundingClientRect();
+                const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+                return !!hit && q.closest('a').contains(hit);
+              }),
+              `${where}: Snake's question can't be pressed`,
+            );
+            const lum = (c) => {
+              const [R, G, B] = c
+                .match(/\d+(\.\d+)?/g)
+                .slice(0, 3)
+                .map((v) => {
+                  const x = v / 255;
+                  return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+                });
+              return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+            };
+            const [hi, lo] = [lum(r.snake.color), lum(r.snake.bg)].sort((a, b) => b - a);
+            assert((hi + 0.05) / (lo + 0.05) >= 7, `${where}: Snake's question contrast`);
           }
         } finally {
           await ctx.close();
