@@ -291,10 +291,12 @@
 .sq-checks li.sq-hit .sq-ans {
   color: var(--rose-ink);
 }
-.sq-checks li.sq-skip {
-  opacity: 0.62;
+/* (faded with colour, not opacity, so every word keeps AA contrast) */
+.sq-checks li.sq-skip .sq-chip {
+  opacity: 0.55;
 }
 .sq-checks li.sq-skip .sq-qq {
+  color: var(--ink-3);
   text-decoration: line-through;
   text-decoration-thickness: 1.5px;
 }
