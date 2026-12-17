@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fakePrivatePull } from '../test/fixtures/private-pull.mjs';
 import { checkCheckout } from './web-checkout.mjs';
+import { checkHomeDemo } from './web-home-demo.mjs';
 import { basketFiles, checkProjectQuestion } from './web-project-question.mjs';
 import { checkQuizJourney } from './web-quiz-journey.mjs';
 
@@ -172,8 +173,23 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       'const rows = new Map();\nexport const save = (key, value) => rows.set(key, value);\nexport const load = (key) => rows.get(key);',
   };
   const basket = basketFiles();
+  // the homepage example's handoff: socketio/chat-example's own files, from the pinned copy
+  const fixture = (f) =>
+    fs.readFileSync(path.join(root, 'test/fixtures/chat-example', f + '.txt'), 'utf8');
+  const CHAT = {
+    'package.json':
+      '{"name":"socket-chat-example","type":"module","dependencies":{"express":"^4.18.2","socket.io":"^4.7.2","sqlite":"^5.0.1","sqlite3":"^5.1.6"},"scripts":{"start":"node index.js"}}',
+    'index.js': fixture('index.js'),
+    'index.html': fixture('index.html'),
+  };
   const filesOf = (url) =>
-    /\bme\/shop\b/.test(url) ? SHOP : /\bme\/basket\b/.test(url) ? basket : FILES;
+    /\bsocketio\/chat-example\b/.test(url)
+      ? CHAT
+      : /\bme\/shop\b/.test(url)
+        ? SHOP
+        : /\bme\/basket\b/.test(url)
+          ? basket
+          : FILES;
   const asked = [];
   let limited = false; // GitHub's hourly limit reached
   // a private repo of yours: GitHub answers only with your token, and only through its API
@@ -424,6 +440,15 @@ for (const { label, type, device, launch = {} } of browsers.filter(
             { filename: 'src/store.js', status: 'modified', additions: 1, deletions: 0 },
             { filename: 'src/old.js', status: 'removed', additions: 0, deletions: 9 },
           ],
+        }),
+      );
+    if (/\/repos\/socketio\/chat-example\b/.test(url))
+      return route.fulfill(
+        json({
+          full_name: 'socketio/chat-example',
+          description: 'Socket.IO chat example',
+          private: false,
+          owner: {},
         }),
       );
     if (/\/repos\/me\/basket\b/.test(url))
@@ -2137,6 +2162,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     },
   );
 
+  await checkHomeDemo({ page, browser, device, step, base, counted });
   await checkQuizJourney({ page, device, step, root, base, counted, countedAction, asked });
   await checkProjectQuestion({ page, device, step, base, counted, countedAction, asked, basket });
   await checkCheckout({ page, device, step, base, counted, countedAction, asked });

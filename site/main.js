@@ -34,13 +34,13 @@ $$(
 });
 
 // nav: a hairline once you scroll, and the section you're in
-const nav = $('.nav');
+const nav = $('.nav'); // (the home page's header has no hairline to add)
 // (only links to a part of this page; on another page they lead back to the home page's parts)
 const marks = $$('.links a[href^="#"]')
   .map((a) => [a, $(a.getAttribute('href'))])
   .filter(([, s]) => s);
 const onScroll = () => {
-  nav.classList.toggle('scrolled', scrollY > 8);
+  nav?.classList.toggle('scrolled', scrollY > 8);
   const y = innerHeight * 0.4;
   let cur = null;
   for (const [a, s] of marks) {
@@ -185,11 +185,11 @@ document.addEventListener(
     const a = e.target.closest && e.target.closest('a');
     if (!a) return;
     const h = a.getAttribute('href') || '';
-    // (one of the hero's examples: counted as an example, never which)
+    // (one of the examples under the hero: counted as an example, never which)
     if (a.hasAttribute('data-ex')) count('click', 'home-example');
     else if (a.hasAttribute('data-pull-example')) count('click', 'home-pull');
-    else if (a.matches('[data-checkout], [data-home-fee]')) count('click', 'home-checkout');
-    else if (a.hasAttribute('data-challenge')) count('click', 'home-challenge');
+    // (the hero's chat example counts only this handoff, never what was pressed inside it)
+    else if (a.hasAttribute('data-demo-open')) count('click', 'home-demo-open');
     else if (/\.dmg$/.test(h)) count('click', 'download');
     else if (/\.exe$/.test(h)) count('click', 'download-win');
     else if (/\.AppImage$/.test(h)) count('click', 'download-linux');
@@ -255,10 +255,10 @@ if (handheld || otherComputer) {
   const tryIt = $('[data-try]');
   if (tryIt && handheld) tryIt.textContent = 'Open the app right here';
   $$('[data-dl]').forEach((a) => {
-    const ctas = a.closest('.hero .ctas, .last .ctas');
+    const ctas = a.closest('.get-it .ctas, .last .ctas');
     if (ctas) {
       // beside a button that already opens it in the browser: that one goes first, and on a phone the download goes
-      // (not in the hero: there the box to paste a project into is what comes first)
+      // (not under the hero: there the box to paste a project into is what comes first)
       const inBrowser = ctas.classList.contains('get')
         ? null
         : ctas.querySelector('a[href*="try/"]');
@@ -286,10 +286,8 @@ if (handheld || otherComputer) {
     a.href = '/try/';
   });
   // (their own build is the button now, so the line pointing at it goes)
-  if (windows || linux) $('.hero .fine.also')?.remove();
-  const eyebrow = $('.hero .eyebrow');
-  if (eyebrow) eyebrow.textContent = 'Free and open source · in your browser';
-  const fine = $('.hero .fine');
+  if (windows || linux) $('.get-it .fine.also')?.remove();
+  const fine = $('.get-it .fine');
   if (fine)
     fine.textContent = windows
       ? 'The Windows app is an early build and not signed yet, so Windows asks before it runs. No account needed.'

@@ -1,0 +1,1199 @@
+/* The homepage: warm paper, a thin-ruled header and the cutaway of a chat message (a figure drawn as layers, with
+   pins that say what each layer does) above a black chat demo bar. Sizes follow the width of the page's content
+   (container units), so the first screen keeps the same proportions from a phone to a wide window. The rest of the
+   homepage keeps style.css and takes the same paper and ink. The other pages don't load this file. */
+:root {
+  --paper: #f7f5ee;
+  --ink: #191915;
+  --pencil: #55554b;
+  --rule: #d3d1c7;
+  --hot: #fc5222;
+  --cream: #fffdf6;
+  --face: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --type: ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, monospace;
+  /* the hero */
+  --lede: #44443c;
+  --caption: #625e51;
+  --dots: #aba795;
+  --well: #fffefa;
+  --well-line: #c6c5bb;
+  --hint: #716e68;
+  --press: var(--ink);
+  --press-fg: #fffefa;
+  --press-hover: #41413a;
+  --get-line: #272720;
+  --art-shadow: #4e35111c;
+  --tag: #fffdf8f7;
+  --tag-fg: var(--ink);
+  --tag-line: #1b191b25;
+  --lead: #44413b;
+  --dot-fill: var(--cream);
+  --dot-line: #1f1d18;
+  --dark-tag: #26261e;
+  --dark-tag-fg: #fffdfa;
+  --saved: #d5f5ce;
+  --saved-fg: #2b452c;
+  --saved2: #e7ddff;
+  --saved2-fg: #3c2c62;
+  --lost: #fff0e8;
+  --lost-fg: #a8300c;
+  --bar: #191915;
+  --bar-edge: transparent;
+  --bar-fg: #fffdf6;
+  --bar-2: #dddcd1;
+  --bad: #b02f0b;
+  /* the rest of the page, in the same paper and ink (style.css's names) */
+  --bg: var(--paper);
+  --bg-2: #efede4;
+  --fg: var(--ink);
+  --fg-2: #55554b;
+  --fg-3: #6f6d63;
+  --line: #e0ded4;
+  --btn: var(--ink);
+  --btn-fg: #fffefa;
+  --win: #fffefa;
+  --sans: var(--face);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #141310;
+    --ink: #f3f1e8;
+    --pencil: #aeab9d;
+    --rule: #34322b;
+    --cream: #f3f1e8;
+    --lede: #cdcabd;
+    --caption: #aaa696;
+    --dots: #5b584c;
+    --well: #1d1c18;
+    --well-line: #4a473e;
+    --hint: #9b988b;
+    --press: #f3f1e8;
+    --press-fg: #141310;
+    --press-hover: #d9d6cb;
+    --get-line: #d9d6cb;
+    --art-shadow: #00000059;
+    --tag: #22211cf2;
+    --tag-fg: #f3f1e8;
+    --tag-line: #ffffff2b;
+    --lead: #9a978a;
+    --dot-fill: #141310;
+    --dot-line: #e9e6da;
+    --dark-tag: #f3f1e8;
+    --dark-tag-fg: #191915;
+    --saved: #1f3a22;
+    --saved-fg: #c3ecbb;
+    --saved2: #2f2747;
+    --saved2-fg: #ddd0ff;
+    --lost: #3a1a10;
+    --lost-fg: #ffb79e;
+    --bar: #22211c;
+    --bar-edge: #ffffff17;
+    --bad: #ff8a66;
+    --bg-2: #1c1b17;
+    --fg-2: #b4b1a4;
+    --fg-3: #8f8c80;
+    --line: #2d2b25;
+    --btn: #f3f1e8;
+    --btn-fg: #141310;
+    --win: #1a1915;
+  }
+}
+
+.defs {
+  position: absolute;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html {
+  scroll-padding-top: 16px;
+}
+
+/* the header and the hero share one width: their own size, never more than the mock's 1160px */
+.top,
+main > .cut {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 1160px;
+  margin-inline: auto;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.top-in {
+  display: flex;
+  line-height: normal;
+  align-items: center;
+  justify-content: space-between;
+  height: 6.3cqw;
+  min-height: 53px;
+  margin: 0 4.1cqw;
+  border-bottom: 1px solid var(--rule);
+}
+.top .brand {
+  gap: 0.31em;
+  font-size: clamp(19px, 2.23cqw, 34px);
+  font-weight: 720;
+  letter-spacing: -0.063em;
+}
+.top .brand img {
+  width: 1.1em;
+  height: 1.1em;
+}
+.top nav {
+  display: flex;
+  align-items: center;
+  gap: 2.65cqw;
+  font-size: clamp(10px, 1.08cqw, 16px);
+  font-weight: 540;
+  letter-spacing: -0.018em;
+}
+.top nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  /* a finger-sized target that takes no room */
+  padding-block: 14px;
+  margin-block: -14px;
+}
+.top nav a:not(.get):hover {
+  text-decoration: underline;
+}
+.top .get {
+  padding: 0.78em 1.22em;
+  margin: 0;
+  line-height: 1;
+  border: 1px solid var(--get-line);
+  border-radius: 999px;
+  font-weight: 550;
+  position: relative;
+}
+.top .get::after {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
+}
+.top .get:hover {
+  color: var(--paper);
+  background: var(--ink);
+}
+.up {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+
+.cut-in {
+  padding: 0 4.1cqw 3.2cqw;
+  overflow: hidden;
+}
+/* the three moments (also the example's controls when there is no script) */
+.cut-at {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.scene {
+  display: grid;
+  grid-template-columns: 43% 57%;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  padding: 3.25cqw 0 3.22cqw;
+}
+.lede {
+  position: relative;
+  z-index: 2;
+}
+.cut h1 {
+  margin: 0 0 0 -0.05em;
+  font: 720 8.55cqw/0.892 var(--face);
+  letter-spacing: -0.066em;
+  text-wrap: wrap;
+}
+.cut h1 em {
+  font-style: normal;
+  color: var(--hot);
+  letter-spacing: -0.06em;
+  margin-left: 0.016em;
+}
+.intro {
+  max-width: 22em;
+  margin: 2.1cqw 0 1.88cqw;
+  font-size: 1.45cqw;
+  line-height: 1.34;
+  color: var(--lede);
+  letter-spacing: -0.029em;
+}
+
+/* the project or pull request box (main.js reads it) */
+.field {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  width: 36cqw;
+  max-width: 100%;
+  padding: 0.45cqw;
+  border: 1px solid var(--well-line);
+  border-radius: 1.05cqw;
+  background: var(--well);
+  box-shadow: 0 2px 0 #2118000b;
+  font-size: clamp(12px, 1.22cqw, 19px);
+}
+.field:focus-within {
+  outline: 2px solid #ea571c;
+  outline-offset: 2px;
+}
+.field .gh {
+  width: 1.28em;
+  height: 1.28em;
+  margin-left: 0.52em;
+  flex: none;
+}
+.field input[name='repo'] {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 1em var(--face);
+  letter-spacing: -0.02em;
+}
+.field input[name='repo']::placeholder {
+  color: var(--hint);
+  opacity: 1;
+}
+.field button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  min-height: 43px;
+  padding: 0 1em;
+  border: 0;
+  border-radius: 0.72cqw;
+  background: var(--press);
+  color: var(--press-fg);
+  font: 540 1em var(--face);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.field button:hover {
+  background: var(--press-hover);
+}
+.field button svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.paste-bad {
+  margin-top: 0.7em;
+  font-size: 13px;
+  color: var(--bad);
+}
+
+/* the figure: the art, its dot grid, the pins and what Sam sees */
+.fig {
+  position: relative;
+  align-self: stretch;
+  height: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.fig::before {
+  content: '';
+  position: absolute;
+  inset: -3.5cqw -5cqw -3.5cqw -4cqw;
+  background-image: radial-gradient(var(--dots) 0.67px, transparent 0.9px);
+  background-size: 1.26cqw 1.26cqw;
+  mask-image: radial-gradient(ellipse 62% 59% at 59% 48%, black 0%, #0009 65%, transparent 93%);
+  opacity: 0.76;
+  z-index: -1;
+}
+.art {
+  position: absolute;
+  top: 49%;
+  left: 51%;
+  width: 111%;
+  aspect-ratio: 3 / 2;
+  transform: translate(-50%, -50%);
+  user-select: none;
+  pointer-events: none;
+  /* where the pins point, as a share of the art (set per size below) */
+  --pa-x: 80.7%;
+  --pa-y: 21.5%;
+  --pb-x: 19.5%;
+  --pb-y: 54.5%;
+  --pc-x: 77.3%;
+  --pc-y: 83.1%;
+  --pa-lead: 3.3cqw;
+  --pb-lead: 6.1cqw;
+  --pb-lead-2: 6.1cqw;
+  --pc-lead: 5cqw;
+}
+.art img {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 1.5cqw 1.45cqw var(--art-shadow));
+}
+.caption {
+  position: absolute;
+  top: 1%;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.64em;
+  margin: 0;
+  color: var(--caption);
+  font: 500 clamp(9px, 0.86cqw, 13px) / 1 var(--type);
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+}
+.caption i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hot);
+}
+
+.pin {
+  position: absolute;
+  width: 0;
+  height: 0;
+  font: 500 clamp(9.5px, 0.92cqw, 14px) var(--type);
+  letter-spacing: -0.01em;
+  z-index: 1;
+}
+.pin::after {
+  content: '';
+  position: absolute;
+  width: 0.59cqw;
+  height: 0.59cqw;
+  border-radius: 50%;
+  background: var(--dot-fill);
+  border: 1px solid var(--dot-line);
+  transform: translate(-50%, -50%);
+}
+.tag {
+  position: absolute;
+  top: 0;
+  padding: 0.42em 0.65em;
+  border: 1px solid var(--tag-line);
+  border-radius: 0.4em;
+  background: var(--tag);
+  color: var(--tag-fg);
+  box-shadow: 0 2px 2px #1712110a;
+  white-space: nowrap;
+  line-height: normal;
+  transform: translateY(-50%);
+}
+.tag::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  height: 1px;
+  background: var(--lead);
+}
+.pa {
+  left: var(--pa-x);
+  top: var(--pa-y);
+}
+.pa .tag {
+  left: var(--pa-lead);
+}
+.pa .tag::before {
+  right: 100%;
+  width: var(--pa-lead);
+}
+.pb {
+  left: var(--pb-x);
+  top: var(--pb-y);
+}
+.pb .tag {
+  right: var(--pb-lead);
+}
+.pb .tag::before {
+  left: 100%;
+  width: var(--pb-lead);
+}
+.pc {
+  left: var(--pc-x);
+  top: var(--pc-y);
+}
+.pc .tag {
+  left: var(--pc-lead);
+}
+.pc .tag::before {
+  right: 100%;
+  width: var(--pc-lead);
+}
+.tag > span {
+  display: none;
+}
+.tag > span:first-child {
+  display: inline;
+}
+
+/* what Sam's phone has */
+.sam {
+  position: absolute;
+  top: 3%;
+  right: -1%;
+  z-index: 2;
+  display: none;
+  margin: 0;
+  padding: 0.78em 1.15em;
+  border-radius: 1.2em 1.2em 1.2em 0.28em;
+  background: #191914;
+  color: #fff;
+  font-size: clamp(12px, 1.35cqw, 22px);
+  line-height: normal;
+  letter-spacing: -0.02em;
+  box-shadow:
+    0 0.28em 0.75em #15110020,
+    inset 0 0 0 1px #ffffff24;
+}
+.sam b {
+  margin-left: 0.55em;
+  font: 500 0.88em var(--type);
+  color: #ffc09f;
+}
+.sam.s2 {
+  top: calc(3% + 3.1em);
+  background: #bda5f5;
+  color: #171515;
+}
+.sam.s2 b {
+  color: #271937;
+}
+
+/* the chat demo bar */
+.demo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  min-height: 8.1cqw;
+  padding: 1.5cqw 2.2cqw;
+  border-radius: 1.3cqw;
+  background: var(--bar);
+  box-shadow: inset 0 0 0 1px var(--bar-edge);
+  color: var(--bar-fg);
+}
+.frame {
+  display: none;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.mini {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 0.75em;
+  margin: 0 0 0.94em;
+  color: var(--bar-2);
+  font: 500 clamp(10px, 1.04cqw, 14px) / 1.2 var(--type);
+  letter-spacing: 0;
+}
+.mini a {
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  white-space: nowrap;
+  padding-block: 12px;
+  margin-block: -12px;
+}
+.mini a:hover {
+  text-decoration: underline;
+}
+.mini .tint {
+  color: #ff9673;
+  font-weight: 550;
+  text-transform: uppercase;
+}
+.mini code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #cbb5fb;
+  font: 500 1em var(--type);
+}
+.demo h2 {
+  max-width: none;
+  font-size: clamp(15.5px, 1.9cqw, 29px);
+  font-weight: 520;
+  line-height: 1.18;
+  letter-spacing: -0.04em;
+  text-wrap: pretty;
+}
+.f1 h2 {
+  font-size: 1.93cqw;
+  text-wrap: balance;
+}
+.say {
+  max-width: 52em;
+  margin-top: 0.48em;
+  color: var(--bar-2);
+  font-size: clamp(12px, 1.2cqw, 18px);
+  line-height: 1.32;
+  letter-spacing: -0.014em;
+}
+.act {
+  display: none;
+  align-items: center;
+  flex: none;
+  gap: 1.1em;
+  font-size: clamp(13px, 1.32cqw, 20px);
+}
+.a1 {
+  gap: 2cqw;
+  padding: 0.52cqw 0.52cqw 0.52cqw 1.7cqw;
+  border-radius: 99px;
+  background: #33332f;
+  box-shadow: inset 0 0 0 1px #ffffff26;
+}
+.go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  min-height: 44px;
+  padding: 0.82em 1.2em;
+  border: 0;
+  border-radius: 99px;
+  background: #ff8055;
+  color: #18150e;
+  font: 600 1em var(--face);
+  letter-spacing: -0.02em;
+  line-height: normal;
+  cursor: pointer;
+  transition: background 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.go:hover {
+  background: #ff9d77;
+}
+.go:active {
+  transform: translateY(1px);
+}
+.go svg {
+  width: 1.02em;
+  height: 1.02em;
+}
+.a3 .go {
+  background: #f7f5ee;
+}
+.a3 .go:hover {
+  background: #fff;
+}
+.demo :focus-visible,
+#cut-1:focus-visible ~ .demo .a3 .go,
+#cut-2:focus-visible ~ .demo .a1 .go,
+#cut-3:focus-visible ~ .demo .a2 .go {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.cut-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em 1.6em;
+  flex-wrap: wrap;
+  margin-top: 2.3cqw;
+  padding-top: 1.6cqw;
+  border-top: 1px solid var(--rule);
+  color: var(--pencil);
+  font-size: clamp(9px, 1.08cqw, 16px);
+}
+.cut-foot p a {
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 3px;
+  padding-block: 12px;
+  margin-block: -12px;
+}
+.ri {
+  display: flex;
+  align-items: center;
+  gap: 1.6em;
+}
+.ri a {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding-block: 12px;
+  margin-block: -12px;
+}
+.cut-foot a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* the three moments: 1 before Send, 2 one message after a lost confirmation, 3 the same words sent again
+   (the figure's rules are :where()'d so the steps home.js plays in between can say something else) */
+#cut-1:checked ~ .demo .f1,
+#cut-2:checked ~ .demo .f2,
+#cut-3:checked ~ .demo .f3,
+#cut-1:checked ~ .demo .a1,
+#cut-2:checked ~ .demo .a2,
+#cut-3:checked ~ .demo .a3,
+:where(#cut-2:checked, #cut-3:checked) ~ .scene .s1,
+:where(#cut-3:checked) ~ .scene .s2 {
+  display: flex;
+}
+:where(#cut-2:checked, #cut-3:checked) ~ .scene .pa {
+  display: none;
+}
+:where(#cut-2:checked, #cut-3:checked) ~ .scene .tag > span:first-child {
+  display: none;
+}
+:where(#cut-2:checked) ~ .scene .tag > span:nth-child(2),
+:where(#cut-3:checked) ~ .scene .tag > span:nth-child(3) {
+  display: inline;
+}
+:where(#cut-2:checked, #cut-3:checked) ~ .scene .pb .tag {
+  right: var(--pb-lead-2);
+  background: var(--dark-tag);
+  color: var(--dark-tag-fg);
+  border-color: var(--dark-tag);
+}
+:where(#cut-2:checked, #cut-3:checked) ~ .scene .pb .tag::before {
+  width: var(--pb-lead-2);
+}
+:where(#cut-2:checked) ~ .scene .pc .tag {
+  background: var(--saved);
+  color: var(--saved-fg);
+}
+:where(#cut-3:checked) ~ .scene .pc .tag {
+  background: var(--saved2);
+  color: var(--saved2-fg);
+}
+
+/* while home.js plays the steps between two moments: the pins say each step, a message travels through the layers
+   and the demo bar shows the line doing it */
+.cut.playing .scene .tag > span {
+  display: none;
+}
+.cut.playing .scene .tag > .live {
+  display: inline;
+}
+.cut.playing .pin[data-gone] {
+  display: none;
+}
+.cut.playing .pb .tag {
+  right: var(--pb-lead-2);
+}
+.cut.playing .pb .tag::before {
+  width: var(--pb-lead-2);
+}
+.cut.playing .sam {
+  display: none;
+}
+.cut.playing .sam.in {
+  display: flex;
+}
+.cut.playing .frame .mini:not(.trace) {
+  display: none;
+}
+.cut.playing .go {
+  cursor: progress;
+  opacity: 0.6;
+}
+.cut .pin[data-tone] .tag {
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.cut .pin[data-tone='plain'] .tag {
+  background: var(--tag);
+  color: var(--tag-fg);
+  border-color: var(--tag-line);
+}
+.cut .pin[data-tone='dark'] .tag {
+  background: var(--dark-tag);
+  color: var(--dark-tag-fg);
+  border-color: var(--dark-tag);
+}
+.cut .pin[data-tone='saved'] .tag {
+  background: var(--saved);
+  color: var(--saved-fg);
+}
+.cut .pin[data-tone='saved2'] .tag {
+  background: var(--saved2);
+  color: var(--saved2-fg);
+}
+.cut .pin[data-tone='lost'] .tag {
+  background: var(--lost);
+  color: var(--lost-fg);
+  border-color: color-mix(in srgb, var(--lost-fg) 45%, transparent);
+}
+.packet {
+  position: absolute;
+  left: 49%;
+  top: 25%;
+  z-index: 2;
+  display: none;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.35em 0.6em 0.35em 0.45em;
+  border-radius: 99px;
+  background: #191914;
+  color: #fff;
+  font: 600 clamp(9.5px, 0.92cqw, 14px) / 1 var(--type);
+  white-space: nowrap;
+  box-shadow:
+    0 0.3em 0.9em #1511002e,
+    inset 0 0 0 1px #ffffff2b;
+  transform: translate(-50%, -50%);
+}
+.packet::before {
+  content: '';
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  background: var(--hot);
+  box-shadow: 0 0 0 0.18em #fc522244;
+}
+.packet.a1::before {
+  background: #bda5f5;
+  box-shadow: 0 0 0 0.18em #bda5f544;
+}
+.packet.ok::before {
+  background: #7fd77a;
+  box-shadow: 0 0 0 0.18em #7fd77a44;
+}
+.cut.playing .packet.on {
+  display: flex;
+}
+.led {
+  position: absolute;
+  left: 53.3%;
+  top: 84.4%;
+  width: 7%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffcf6ae6 0%, #ffa21e80 30%, #ff8a0000 70%);
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  mix-blend-mode: screen;
+}
+
+/* a tablet, or a narrow window */
+@container (max-width: 849px) {
+  .scene {
+    padding: 3.7cqw 0;
+  }
+  .intro {
+    max-width: 21.7em;
+    font-size: clamp(12.5px, 1.53cqw, 23px);
+  }
+  .field {
+    width: 38.5cqw;
+  }
+  .field button {
+    min-height: max(30px, 3.42cqw);
+    padding: 0 0.82em;
+  }
+  .art {
+    top: 50%;
+    width: 116%;
+    --pa-x: 75.4%;
+    --pa-y: 21.4%;
+    --pb-x: 21.8%;
+    --pb-y: 54.6%;
+    --pc-x: 72.1%;
+    --pc-y: 82.3%;
+    --pb-lead-2: 4.5cqw;
+  }
+  .caption {
+    top: -0.5cqw;
+    left: -1%;
+  }
+  .tag {
+    padding: 0.38em 0.48em;
+  }
+  .pin {
+    font-size: 10px;
+  }
+  .demo {
+    min-height: 11cqw;
+    padding: 2.1cqw 2.2cqw;
+  }
+  .mini {
+    font-size: 10px;
+    margin-bottom: 0.78em;
+  }
+  .f1 h2 {
+    font-size: clamp(15px, 2.2cqw, 17px);
+  }
+  .cut-foot {
+    font-size: 11.5px;
+  }
+}
+@container (min-width: 820px) and (max-width: 1024px) {
+  .intro {
+    font-size: 1.59cqw;
+  }
+  .field .gh {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* a phone: the words, the box, then the figure and the demo, one under the other */
+@container (max-width: 633px) {
+  .top-in {
+    height: 56px;
+    margin: 0 4.8cqw;
+  }
+  .top .brand {
+    font-size: 22px;
+  }
+  .top nav {
+    font-size: 12px;
+    gap: 4.8cqw;
+  }
+  .top .how {
+    display: none;
+  }
+  .top .get {
+    padding: 0.75em 1em;
+  }
+  .cut-in {
+    padding: 0 4.8cqw 4.8cqw;
+  }
+  .scene {
+    display: block;
+    padding: 5.1cqw 0 3.1cqw;
+  }
+  .cut h1 {
+    margin-left: -0.025em;
+    font-size: 13.4cqw;
+    line-height: 0.89;
+    letter-spacing: -0.064em;
+  }
+  .cut h1 .br {
+    display: none;
+  }
+  .intro {
+    max-width: 26em;
+    margin: 3cqw 0 3.4cqw;
+    font-size: clamp(14px, 3.96cqw, 18px);
+    line-height: 1.32;
+  }
+  .field {
+    width: 100%;
+    gap: 7px;
+    padding: 4px;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+  .field .gh {
+    width: 17px;
+    height: 17px;
+  }
+  .field button {
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 8px;
+  }
+  .fig {
+    /* (a wide phone layout, like a narrow window, keeps Send on the first screen) */
+    height: min(61cqw, 300px);
+    margin: 3.6cqw 0 1.6cqw;
+  }
+  .caption {
+    top: 4%;
+    left: 0;
+    font-size: 9px;
+  }
+  .art {
+    top: 50%;
+    left: 50%;
+    width: min(100%, 450px);
+    --pa-x: 82.6%;
+    --pa-y: 21.9%;
+    --pb-x: 18.7%;
+    --pb-y: 55.3%;
+    --pc-x: 81.1%;
+    --pc-y: 82.1%;
+    --pb-lead: 6.8cqw;
+    --pb-lead-2: 4cqw;
+  }
+  .pin {
+    font-size: 9.5px;
+  }
+  .pin::after {
+    width: 4px;
+    height: 4px;
+  }
+  .sam {
+    right: 0;
+    font-size: clamp(11px, 3.3cqw, 16px);
+  }
+  .demo {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3.3cqw;
+    padding: 4.35cqw;
+    border-radius: 4cqw;
+  }
+  .mini {
+    flex-wrap: nowrap;
+    margin-bottom: 2.3cqw;
+    font-size: 10px;
+  }
+  .demo h2 {
+    font-size: clamp(17px, 5cqw, 23px);
+    line-height: 1.14;
+    letter-spacing: -0.025em;
+  }
+  .f1 h2 {
+    font-size: 18px;
+  }
+  .say {
+    font-size: 13.6px;
+  }
+  .act {
+    justify-content: flex-start;
+    font-size: 14px;
+  }
+  .a1 {
+    justify-content: space-between;
+    padding: 3px 4px 3px 14px;
+  }
+  .act .go {
+    padding: 0 16px;
+  }
+  .cut-foot {
+    margin-top: 4cqw;
+    padding-top: 4cqw;
+    font-size: 11.5px;
+  }
+  .cut-foot .ob {
+    display: none;
+  }
+}
+@container (max-width: 390px) {
+  .scene {
+    padding: 4.5cqw 0 2.3cqw;
+  }
+  .intro {
+    font-size: 14.2px;
+    letter-spacing: -0.024em;
+  }
+  .field {
+    padding: 3px;
+  }
+  .caption {
+    font-size: 8.5px;
+  }
+  .demo {
+    gap: 3cqw;
+  }
+  .demo h2 {
+    font-size: 18px;
+  }
+}
+@container (max-width: 380px) {
+  .cut h1 {
+    letter-spacing: -0.06em;
+  }
+  .scene {
+    padding-bottom: 1.3cqw;
+  }
+  .intro {
+    margin-block: 2.4cqw 2.5cqw;
+  }
+  .field {
+    padding: 2px;
+  }
+  .field button {
+    min-height: 39px;
+  }
+  .demo {
+    padding-block: 3.6cqw;
+  }
+  .mini {
+    margin-bottom: 0.5em;
+  }
+}
+@container (max-width: 375px) {
+  .top-in {
+    height: 49px;
+    min-height: 49px;
+  }
+  .scene {
+    padding-top: 3.8cqw;
+  }
+  .intro {
+    font-size: clamp(13px, 3.58cqw, 14px);
+  }
+  .fig {
+    height: 56cqw;
+    margin-block: 4cqw 2.8cqw;
+  }
+  .art {
+    width: 95%;
+    --pa-x: 83.7%;
+    --pa-y: 23.4%;
+    --pb-x: 18.9%;
+    --pb-y: 55.7%;
+    --pc-x: 82.2%;
+    --pc-y: 80.5%;
+    --pb-lead: 8cqw;
+  }
+}
+@container (max-width: 360px) {
+  .top .brand {
+    font-size: 20px;
+  }
+  .top nav {
+    gap: 3.75cqw;
+  }
+  .top .get {
+    font-size: 11px;
+  }
+  .field,
+  .field button {
+    font-size: 13px;
+  }
+  .field button {
+    padding: 0 10px;
+  }
+  .demo {
+    padding-inline: 4cqw;
+  }
+  .demo h2 {
+    font-size: 16.7px;
+  }
+  .f1 h2 {
+    font-size: 18px;
+  }
+  .mini {
+    gap: 4px 0.5em;
+  }
+}
+@container (max-width: 359px) {
+  .art {
+    --pb-lead-2: 2.5cqw;
+  }
+  .cut h1 {
+    font-size: 12.95cqw;
+  }
+  .demo {
+    gap: 2.7cqw;
+  }
+  .f1 h2 {
+    font-size: 16.25px;
+  }
+}
+@container (max-width: 289px) {
+  .field .gh,
+  .pin {
+    display: none !important;
+  }
+  .top nav > a:not(.get) {
+    display: none;
+  }
+  .field input[name='repo'] {
+    padding-left: 8px;
+  }
+  .act {
+    font-size: 12px;
+  }
+  .act .go {
+    padding: 0 8px;
+  }
+}
+/* a phone whose browser bars leave less than 667px (an iPhone in Safari): a smaller figure keeps Send on the first
+   screen */
+@media (max-height: 666px) {
+  @container (max-width: 633px) {
+    .top-in {
+      height: 49px;
+      min-height: 49px;
+    }
+    .fig {
+      height: 50cqw;
+      margin-block: 2.4cqw 1.6cqw;
+    }
+    .art {
+      width: 82%;
+    }
+  }
+}
+/* with a finger: every control at least 44px tall, and the box's text at 16px (a phone zooms in on smaller) */
+@media (pointer: coarse) {
+  .field input[name='repo'] {
+    font-size: max(16px, 1em);
+  }
+  .cut .field button {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .a3 .go {
+    background: #f3f1e8;
+  }
+}
+
+/* under the hero: three projects to open, the crash fix PR, the recording and the downloads */
+.get-it {
+  text-align: center;
+  padding-top: clamp(8px, 1.6vw, 20px);
+}
+.get-it .examples {
+  margin-top: 0;
+}
+.get-it .pull-example {
+  margin-top: 10px;
+}
+.get-it .hero-win {
+  margin-top: clamp(28px, 4vw, 48px);
+}
+.get-it .ctas.get {
+  margin-top: 28px;
+  scroll-margin-top: 24px;
+}
+.examples a {
+  border-color: var(--rule);
+}
+.examples a:hover {
+  background: var(--bg-2);
+}
+@media (max-width: 760px) {
+  .get-it .pull-example {
+    display: grid;
+    grid-template-columns: 12ch 1fr 18px;
+    gap: 6px;
+    width: min(100%, 338px);
+    margin-inline: auto;
+    text-align: left;
+  }
+  .get-it .pull-example span svg {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .get-it .ctas .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

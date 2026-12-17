@@ -16,19 +16,20 @@ export async function checkCheckout({ page, device, step, base, counted, counted
     if (id !== 'guess')
       assert.equal(await page.evaluate(() => document.activeElement.parentElement.id), id);
   };
+  // (the homepage no longer shows this question; links people shared from it still open it)
   await step(
-    'the homepage answer goes straight to Fix without sending the choice or repeating it on reload',
+    'an old homepage answer link goes straight to Fix without sending the choice or repeating it on reload',
     async () => {
       const since = counted.length;
       await page.goto(base + '/');
-      const links = page.locator('[data-home-fee]');
-      assert.deepEqual(await links.allTextContents(), ['$0', '$5']);
-      const guess = links.nth(device.isMobile ? 0 : 1);
+      assert.equal(
+        await page.locator('[data-home-fee], [data-checkout], a[href*="check/"]').count(),
+        0,
+      );
+      const fee = device.isMobile ? 0 : 5;
       const [request] = await Promise.all([
         page.waitForRequest((r) => r.isNavigationRequest() && r.url().startsWith(base + '/check/')),
-        countedAction('checkout-predict', () =>
-          device.isMobile ? guess.tap() : guess.press('Enter'),
-        ),
+        countedAction('checkout-predict', () => page.goto(`${base}/check/?from=home#fee-${fee}`)),
       ]);
       assert.equal(request.url(), base + '/check/?from=home');
       await visible('fix');
@@ -48,7 +49,7 @@ export async function checkCheckout({ page, device, step, base, counted, counted
           .map((e) => e.detail)
           .filter((d) => d?.includes('checkout'))
           .sort(),
-        ['checkout-home', 'checkout-predict', 'home-checkout'],
+        ['checkout-home', 'checkout-predict'],
       );
       assert.doesNotMatch(JSON.stringify(events), /fee-|[$][05]/);
       await page.reload();
@@ -58,11 +59,9 @@ export async function checkCheckout({ page, device, step, base, counted, counted
   );
   const start = counted.length;
   await step(
-    'the checkout opens from home and reveals the stale expectation after a prediction',
+    'the checkout opens on its own and reveals the stale expectation after a prediction',
     async () => {
-      await page.goto(base + '/');
-      await press('[data-checkout]');
-      await page.waitForURL(base + '/check/');
+      await page.goto(base + '/check/');
       await visible('guess');
       assert(await page.locator('#proof').isHidden());
       assert.equal(await page.locator('#due').textContent(), '?');
@@ -138,7 +137,6 @@ export async function checkCheckout({ page, device, step, base, counted, counted
       assert.deepEqual(
         metrics.map((e) => e.detail).sort(),
         [
-          'home-checkout',
           '/check/',
           'checkout-predict',
           'checkout-fix',
@@ -352,12 +350,12 @@ export async function checkCheckout({ page, device, step, base, counted, counted
           await windows.goto(base + '/');
           const dest =
             'https://github.com/lhz56/bento-releases/releases/download/v0.3.15/Bento-0.3.15-x64.exe';
-          assert.equal(await windows.locator('.hero [data-dl]').getAttribute('href'), dest);
+          assert.equal(await windows.locator('.get-it [data-dl]').getAttribute('href'), dest);
           const links = await windows
             .locator('a[href$=".exe"]')
             .evaluateAll((links) => links.map((a) => a.href));
           assert(links.length >= 4 && links.every((h) => h === dest));
-          assert.match(await windows.locator('.hero .fine').first().textContent(), /not signed/);
+          assert.match(await windows.locator('.get-it .fine').first().textContent(), /not signed/);
         } finally {
           await windows.close();
         }

@@ -232,14 +232,18 @@ export async function checkQuizJourney({
   });
 
   await step(
-    'a homepage challenge has a playable link, a fresh answer and a way back',
+    'an old homepage challenge link has a playable link, a fresh answer and a way back',
     async () => {
       const start = counted.length;
       const before = asked.length;
       await returnState({ reset: true });
       await clearSolved();
+      // (the homepage no longer links it; links shared from there still open it)
       await page.goto(base + '/');
-      await countedAction('try:challenge-home', () => click('[data-challenge]'));
+      assert.equal(await page.locator('[data-challenge], a[href*="try/challenge/"]').count(), 0);
+      await countedAction('try:challenge-home', () =>
+        page.goto(base + '/try/challenge/react-exit/?from=home'),
+      );
       await waitFor(choose);
       assert.equal(await page.locator('.guide-card, .after-answer').count(), 0);
       assert.equal(new URL(page.url()).searchParams.get('challenge'), 'react-exit');

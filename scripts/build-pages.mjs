@@ -952,11 +952,13 @@ async function build() {
   const made = [...out.keys()].map((f) => `/${f.replace(/index\.html$/, '')}`).sort();
   const sitemapEntry = (url) => {
     const date =
-      url === '/' || url === '/check/'
-        ? '2026-12-15'
-        : playable.includes(url)
-          ? '2026-12-12'
-          : UPDATED;
+      url === '/'
+        ? '2026-12-16'
+        : url === '/check/'
+          ? '2026-12-15'
+          : playable.includes(url)
+            ? '2026-12-12'
+            : UPDATED;
     return `  <url><loc>${ORIGIN}${url}</loc><lastmod>${date}</lastmod></url>`;
   };
   out.set(

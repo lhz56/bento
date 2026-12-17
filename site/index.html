@@ -29,14 +29,15 @@
     <link rel="canonical" href="https://takeitapart.app/" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="Bento, for AI assistants" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f5ee" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141310" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/img/icon-96.png" type="image/png" sizes="96x96" />
     <link rel="icon" href="img/logo.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
-    <link rel="stylesheet" href="style.css?v=a61db296e1" />
+    <link rel="stylesheet" href="style.css?v=ebac442f54" />
+    <link rel="stylesheet" href="home.css?v=041f9535db" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -145,97 +146,219 @@
       }
     </script>
   </head>
-  <body>
-    <header class="nav">
-      <a class="brand" href="#top" aria-label="Bento, back to top"
-        ><img src="img/logo.svg" alt="" width="22" height="22" />Bento</a
-      >
-      <nav class="links" aria-label="Sections">
-        <a href="#learn">Learn</a>
-        <a href="#apart">Take apart</a>
-        <a href="#more">Features</a>
-        <a href="#open">Open source</a>
-      </nav>
-      <div class="nav-end">
-        <a class="stars" href="https://github.com/lhz56/bento" aria-label="Bento on GitHub"
-          ><img src="img/github.svg" alt="" width="16" height="16" /><span data-stars></span
-        ></a>
-        <a
-          class="btn sm"
-          href="https://github.com/lhz56/bento-releases/releases/latest/download/Bento-arm64.dmg"
-          data-dl
-          >Download</a
+  <body class="home">
+    <svg width="0" height="0" class="defs" aria-hidden="true">
+      <symbol id="i-up" viewBox="0 0 24 24">
+        <path
+          d="M5 19L19 5M6 5h13v13"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-go" viewBox="0 0 24 24">
+        <path
+          d="M3 12H21M14 5l7 7-7 7"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+    </svg>
+    <header class="top">
+      <div class="top-in">
+        <a class="brand" href="#top" aria-label="Bento, back to top"
+          ><img src="img/logo.svg" alt="" width="22" height="22" />Bento</a
         >
+        <nav aria-label="Bento">
+          <a class="how" href="#learn">How it works</a>
+          <a href="https://github.com/lhz56/bento"
+            >GitHub <svg class="up" aria-hidden="true"><use href="#i-up" /></svg
+          ></a>
+          <a class="get" href="#downloads">Download</a>
+        </nav>
       </div>
     </header>
 
     <main id="top">
-      <section class="hero">
-        <p class="eyebrow">Free and open source · Mac, Windows and Linux</p>
-        <h1>Take software apart.</h1>
-        <p class="sub">Paste a GitHub project or pull request to see how it works.</p>
-        <form class="paste" action="try/" method="get" data-paste>
+      <section class="cut" aria-labelledby="cut-title">
+        <div class="cut-in">
+          <!-- Which of the chat example's three moments is showing. Without JavaScript these radios and their labels
+               are the whole example; home.js hides them, plays the steps in between and checks the next one. -->
           <input
-            name="repo"
-            type="text"
-            inputmode="url"
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck="false"
-            enterkeyhint="go"
-            placeholder="GitHub link or owner/name"
-            aria-label="A GitHub project or pull request link, or owner/name"
-            required
+            class="cut-at"
+            type="radio"
+            name="cut"
+            id="cut-1"
+            aria-label="Chat example: before Send"
+            checked
           />
-          <input type="hidden" name="from" value="home" />
-          <button class="btn" type="submit">Take it apart</button>
-        </form>
-        <p class="paste-bad" data-paste-bad hidden>
-          Try owner/name or a GitHub pull request link with its number.
-        </p>
-        <section class="home-check" aria-labelledby="fee-question">
-          <div class="mini-till">
-            <div class="mini-ticket">
-              <div class="mini-total">
-                <svg width="38" height="38" viewBox="0 0 44 44" aria-hidden="true">
-                  <g stroke="#261737" stroke-linejoin="round" stroke-width="1.7">
-                    <path fill="#ffd9aa" d="M3 12 22 2l19 10-19 10z" />
-                    <path fill="#ff9769" d="M3 12v20l19 10V22z" />
-                    <path fill="#ffb487" d="M22 22v20l19-10V12z" />
-                    <path fill="#fff7ec" d="m12 7.3 19 10v7.4l4-2v-7.5l-19-10z" />
-                    <path stroke-linecap="round" d="m8 25 6 3m-6 1 4 2" />
-                  </g>
+          <input
+            class="cut-at"
+            type="radio"
+            name="cut"
+            id="cut-2"
+            aria-label="Chat example: the confirmation is lost and the app retries"
+          />
+          <input
+            class="cut-at"
+            type="radio"
+            name="cut"
+            id="cut-3"
+            aria-label="Chat example: the same words sent again"
+          />
+          <div class="scene">
+            <div class="lede">
+              <h1 id="cut-title">Take <br class="br" />software <br />apart<em>.</em></h1>
+              <p class="intro">
+                Paste a GitHub link and trace a feature from the first click to the code behind it.
+              </p>
+              <form class="field" action="try/" method="get" data-paste>
+                <svg class="gh" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="currentColor"
+                    d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
+                  />
                 </svg>
-                <span>Subtotal</span>
-                <b>$75</b>
+                <input
+                  name="repo"
+                  type="text"
+                  inputmode="url"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  enterkeyhint="go"
+                  placeholder="Public GitHub link"
+                  aria-label="A GitHub project or pull request link, or owner/name"
+                  required
+                />
+                <input type="hidden" name="from" value="home" />
+                <button type="submit">
+                  Explore <svg aria-hidden="true"><use href="#i-go" /></svg>
+                </button>
+              </form>
+              <p class="paste-bad" data-paste-bad hidden>
+                Try owner/name or a GitHub pull request link with its number.
+              </p>
+            </div>
+
+            <figure class="fig">
+              <p class="caption" aria-hidden="true"><i></i>Fig. 01</p>
+              <div class="art">
+                <img
+                  src="media/cutaway.webp"
+                  srcset="media/cutaway-1024.webp 1024w, media/cutaway.webp 1536w"
+                  sizes="(max-width: 633px) 92vw, (max-width: 1160px) 64vw, 744px"
+                  width="1536"
+                  height="1024"
+                  fetchpriority="high"
+                  decoding="async"
+                  alt="A chat bubble taken apart, revealing a tiny message chip, circuit board and mint switch inside."
+                />
+                <i class="led" aria-hidden="true"></i>
+                <span class="packet" aria-hidden="true"><b></b></span>
+                <span class="pin pa" aria-hidden="true"
+                  ><span class="tag"><span>Message</span><span class="live"></span></span
+                ></span>
+                <span class="pin pb" aria-hidden="true"
+                  ><span class="tag"
+                    ><span>Server</span><span>Retry A-0</span><span>Send A-1</span
+                    ><span class="live"></span></span
+                ></span>
+                <span class="pin pc" aria-hidden="true"
+                  ><span class="tag"
+                    ><span>Storage</span><span>1 saved</span><span>2 saved</span
+                    ><span class="live"></span></span
+                ></span>
               </div>
-              <dl>
-                <div>
-                  <dt>Free shipping from</dt>
-                  <dd><s>$70</s> $80</dd>
-                </div>
-                <div>
-                  <dt>Standard shipping</dt>
-                  <dd>$5</dd>
-                </div>
-              </dl>
-            </div>
+              <p class="sam s1" aria-hidden="true">Coffee at 3?<b>A-0</b></p>
+              <p class="sam s2" aria-hidden="true">Coffee at 3?<b>A-1</b></p>
+            </figure>
           </div>
-          <div class="mini-predict">
-            <a href="/check/" data-checkout
-              >30-second challenge <span aria-hidden="true">↗</span></a
-            >
-            <h2 id="fee-question">How much is shipping on a $75 order?</h2>
+
+          <div class="demo" data-cut>
+            <div class="frame f1">
+              <p class="mini">
+                <span class="tint">Chat demo</span> /
+                <a
+                  href="https://github.com/socketio/chat-example/tree/07a183a618aea3e1c7f63c8d9bb1fcb78a1e99e8"
+                  >socketio/chat-example
+                  <svg class="up" aria-hidden="true"><use href="#i-up" /></svg
+                ></a>
+              </p>
+              <h2>Your Wi‑Fi drops. Does Sam get two texts?</h2>
+            </div>
+            <div class="act a1">
+              <span class="draft">Coffee at 3?</span>
+              <label class="go" for="cut-2"
+                >Send <svg aria-hidden="true"><use href="#i-go" /></svg
+              ></label>
+            </div>
+
+            <div class="frame f2">
+              <p class="mini">
+                <a
+                  href="https://github.com/socketio/chat-example/blob/07a183a618aea3e1c7f63c8d9bb1fcb78a1e99e8/index.js#L30"
+                  >index.js · 30 <svg class="up" aria-hidden="true"><use href="#i-up" /></svg
+                ></a>
+                <code>client_offset TEXT UNIQUE</code>
+              </p>
+              <h2>Two attempts. One message.</h2>
+              <p class="say">
+                The confirmation got lost. Your app retried with ID A-0, so the database blocked the
+                duplicate.
+              </p>
+            </div>
+            <div class="act a2">
+              <label class="go" for="cut-3"
+                >Send it again <svg aria-hidden="true"><use href="#i-go" /></svg
+              ></label>
+            </div>
+
+            <div class="frame f3">
+              <p class="mini">
+                <a
+                  href="https://github.com/socketio/chat-example/blob/07a183a618aea3e1c7f63c8d9bb1fcb78a1e99e8/index.html#L43"
+                  >index.html · 43 <svg class="up" aria-hidden="true"><use href="#i-up" /></svg
+                ></a>
+                <code>counter++</code>
+              </p>
+              <h2>Same words. Two messages.</h2>
+              <p class="say">
+                You pressed Send again. The same words got a new ID, A-1, so Sam sees both texts.
+              </p>
+            </div>
+            <div class="act a3">
+              <label class="go" for="cut-1">Start over <span aria-hidden="true">↺</span></label>
+            </div>
+            <p class="sr" role="status" data-cut-status></p>
+          </div>
+
+          <div class="cut-foot">
             <p>
-              You asked AI to raise the free shipping minimum to <strong>$80</strong> and email a
-              receipt.
+              Simulated, nothing is sent.
+              <a
+                href="https://github.com/socketio/chat-example/blob/07a183a618aea3e1c7f63c8d9bb1fcb78a1e99e8/LICENSE"
+                >chat-example © Guillermo Rauch, MIT</a
+              >
             </p>
-            <div class="mini-fees" role="group" aria-labelledby="fee-question">
-              <a href="/check/?from=home#fee-0" data-home-fee>$0</a>
-              <a href="/check/?from=home#fee-5" data-home-fee>$5</a>
+            <div class="ri">
+              <a href="try/?repo=socketio/chat-example&amp;from=home" data-demo-open
+                >Open the chat project <svg class="up" aria-hidden="true"><use href="#i-up" /></svg
+              ></a>
+              <a class="ob" href="try/"
+                >Open Bento <svg class="up" aria-hidden="true"><use href="#i-up" /></svg
+              ></a>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
+
+      <section class="get-it" aria-label="Open a project, or get the app">
         <div class="examples" aria-label="Or open one of these">
           <a href="try/?repo=shadcn-ui/taxonomy&amp;from=home" data-ex
             ><svg viewBox="0 0 24 24" aria-hidden="true">
@@ -256,31 +379,19 @@
             ><b>Snake</b><span>a multiplayer game</span></a
           >
         </div>
-
-        <div class="hero-changes">
-          <a class="pull-example" href="try/challenge/react-exit/?from=home" data-challenge>
-            <span>React #38279</span>
-            <b>Can a failed test pass?</b>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6" /></svg>
-          </a>
-          <a
-            class="pull-example"
-            href="try/?repo=lhz56/bento/pull/3&amp;from=home"
-            data-pull-example
-          >
-            <span>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M5 6v8m0-8c0 5 6 4 9 4" />
-                <circle cx="5" cy="4" r="2" />
-                <circle cx="5" cy="16" r="2" />
-                <circle cx="16" cy="10" r="2" />
-              </svg>
-              Bento #3
-            </span>
-            <b>Walk through a crash fix</b>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6" /></svg>
-          </a>
-        </div>
+        <a class="pull-example" href="try/?repo=lhz56/bento/pull/3&amp;from=home" data-pull-example>
+          <span>
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M5 6v8m0-8c0 5 6 4 9 4" />
+              <circle cx="5" cy="4" r="2" />
+              <circle cx="5" cy="16" r="2" />
+              <circle cx="16" cy="10" r="2" />
+            </svg>
+            Bento #3
+          </span>
+          <b>Walk through a crash fix</b>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6" /></svg>
+        </a>
 
         <div class="window hero-win">
           <div class="chrome" aria-hidden="true">
@@ -627,6 +738,7 @@
       </p>
     </footer>
 
-    <script src="main.js?v=b3f8adf2fc" defer></script>
+    <script src="main.js?v=a69a4fed41" defer></script>
+    <script src="home.js?v=49b3c2402c" defer></script>
   </body>
 </html>
