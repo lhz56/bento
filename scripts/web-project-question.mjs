@@ -206,6 +206,104 @@ export function limiterFiles() {
   };
 }
 
+// The same queue with long comments above it, so the cited guard sits deep in a
+// file of wrapped lines: the drawer has to measure them before it can find it.
+export function wrappedFiles() {
+  const files = limiterFiles();
+  const notes = Array.from(
+    { length: 70 },
+    (_, i) =>
+      `// step${i}: takes the list it is given and drops its first ${i} items, so a caller that already handled those can carry on with the rest without copying anything, the way the queue below walks its pending jobs one by one.\nexport const step${i} = (list) => list.slice(${i});`,
+  ).join('\n');
+  return {
+    ...files,
+    'src/queue.js': files['src/queue.js'].replace(/^(export const step\d+.*\n)+/m, notes + '\n'),
+  };
+}
+
+// Where the cited lines are once the drawer has stopped moving: inside the
+// code's own scroll area, not just somewhere in the page.
+async function citedInView(page) {
+  return page.evaluate(async () => {
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    await document.fonts.ready;
+    let last = '',
+      same = 0;
+    // (still for ten frames in a row, or three seconds)
+    for (const t0 = performance.now(); same < 10 && performance.now() - t0 < 3000;) {
+      await frame();
+      const sc = document.querySelector('.drawer .cm-scroller');
+      const mark = document.querySelector('.drawer .cm-hl-step');
+      const now = `${sc?.scrollTop}/${mark?.getBoundingClientRect().top}`;
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+    const sc = document.querySelector('.drawer .cm-scroller');
+    const box = sc.getBoundingClientRect();
+    const bottom = box.top + sc.clientHeight;
+    const first = document.querySelector('.drawer .cm-hl-step')?.getBoundingClientRect();
+    const end = document.querySelector('.drawer .cm-hl-last')?.getBoundingClientRect();
+    return {
+      first: !!first && first.top >= box.top - 1 && first.bottom <= bottom + 1,
+      whole: !!first && !!end && first.top >= box.top - 1 && end.bottom <= bottom + 1,
+      scrolled: sc.scrollTop,
+    };
+  });
+}
+
+export async function checkSourceInView({ page, device, step, base }) {
+  const touch = device.hasTouch;
+  const choose = async (el) => (touch ? el.tap() : el.press('Enter'));
+  const close = async () => {
+    if (touch) await page.locator('.drawer .dr-x').tap();
+    else await page.keyboard.press('Escape');
+    await page.locator('.drawer').waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement?.matches('.pq-source'));
+  };
+  const files = wrappedFiles();
+  const at =
+    files['src/queue.js'].split('\n').indexOf('    if (busy < limit && pending.length > 0) {') + 1;
+  for (const reducedMotion of ['reduce', 'no-preference'])
+    await step(
+      `a cited line deep in wrapped code opens in view, again after the second run (${reducedMotion === 'reduce' ? 'reduced motion, dark' : 'motion'})`,
+      async () => {
+        await page.emulateMedia({
+          colorScheme: reducedMotion === 'reduce' ? 'dark' : 'light',
+          reducedMotion,
+        });
+        try {
+          await page.goto(base + '/try/?from=home#repo=me%2Fwrapped');
+          const box = page.locator('.project-question');
+          await box.waitFor({ timeout: 20000 });
+          await choose(box.getByRole('button', { name: 'Leaves it waiting', exact: true }));
+          const source = page.getByRole('button', { name: `Open line ${at} in src/queue.js` });
+          // Straight after the answer.
+          await choose(source);
+          await page.locator('.drawer .cm-hl-step').waitFor({ timeout: 15000 });
+          const once = await citedInView(page);
+          assert(
+            once.whole,
+            `the whole cited guard is in the code's view: ${JSON.stringify(once)}`,
+          );
+          assert(once.scrolled > 0);
+          await close();
+          // Again, after the second run opens and closes.
+          const tryIt = box.locator('.pq-try');
+          await choose(tryIt);
+          await box.locator('.pq-alt').waitFor();
+          await choose(tryIt);
+          await choose(source);
+          await page.locator('.drawer .cm-hl-step').waitFor({ timeout: 15000 });
+          const again = await citedInView(page);
+          assert(again.whole, `the guard is in view again: ${JSON.stringify(again)}`);
+          await close();
+        } finally {
+          await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+        }
+      },
+    );
+}
+
 export async function checkBehaviorQuestion({ page, device, step, base, counted, shots }) {
   const choose = async (el) => (device.hasTouch ? el.tap() : el.press('Enter'));
   const files = limiterFiles();

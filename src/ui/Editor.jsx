@@ -10,6 +10,7 @@ import {
 } from 'react';
 import {
   EditorState,
+  EditorSelection,
   StateField,
   StateEffect,
   Compartment,
@@ -716,6 +717,73 @@ function TapCard({ card, onClose, onJump }) {
   );
 }
 
+// ---------------------------------------------------------------- showing a few cited lines
+// Lines a question cites go to the middle of the code's own scroll area, the whole span when it fits (its first
+// line at the top when it doesn't). The first scroll can land on a layout that's still settling (the editor's
+// first measure, long lines wrapping, a late font), so for a little while every change in the code's size is
+// checked against where those lines really are on screen, and they're brought back only if they're out of sight.
+// It lets go as soon as the person scrolls, taps or types, and after a few seconds in any case.
+const REVEAL_WATCH_MS = 3000;
+const USER_SCROLL = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+function keepInView(view, from, to) {
+  const doc = view.state.doc;
+  if (from < 1 || from > doc.lines) return () => {};
+  const first = doc.line(from),
+    last = doc.line(Math.min(Math.max(from, to), doc.lines));
+  // (the head is the first line, so a span taller than the view shows its start)
+  const range = EditorSelection.range(last.to, first.from);
+  const scroll = () => {
+    if (!done) view.dispatch({ effects: EditorView.scrollIntoView(range, { y: 'center' }) });
+  };
+  let done = false,
+    asked = false,
+    tries = 0;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  // read where the lines are once CodeMirror has measured, then scroll (it can't be dispatched mid-measure)
+  const check = () => {
+    if (done || asked) return;
+    asked = true;
+    view.requestMeasure({
+      read: () => {
+        asked = false;
+        const sc = view.scrollDOM,
+          top = sc.getBoundingClientRect().top,
+          bottom = top + sc.clientHeight;
+        if (done || sc.clientHeight < 1) return true; // (not on screen: nothing to judge)
+        const a = view.coordsAtPos(first.from, 1),
+          b = view.coordsAtPos(last.to, -1);
+        if (!a) return false;
+        const end = b && b.bottom - a.top <= bottom - top ? b.bottom : a.bottom;
+        return a.top >= top - 1 && end <= bottom + 1;
+      },
+      write: (seen) => {
+        if (!seen && tries++ < 8) queueMicrotask(scroll);
+      },
+    });
+  };
+  const ro = new ResizeObserver(check);
+  const stop = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    ro.disconnect();
+    document.fonts?.removeEventListener?.('loadingdone', check);
+    view.scrollDOM.removeEventListener('scroll', check);
+    for (const e of USER_SCROLL) view.scrollDOM.removeEventListener(e, stop, true);
+  };
+  ro.observe(view.scrollDOM);
+  ro.observe(view.contentDOM);
+  document.fonts?.addEventListener?.('loadingdone', check);
+  // (a person's scroll starts with a wheel, a touch, a press or a key, which let go first)
+  view.scrollDOM.addEventListener('scroll', check, { passive: true });
+  for (const e of USER_SCROLL)
+    view.scrollDOM.addEventListener(e, stop, { capture: true, passive: true });
+  timer = setTimeout(stop, REVEAL_WATCH_MS);
+  scroll();
+  return stop;
+}
+
 // ---------------------------------------------------------------- component
 const NONE = [];
 /**
@@ -730,7 +798,7 @@ const NONE = [];
  *   explain?: (word: string, lineText: string, at: { isMember: boolean, lineNo: number, doc: string }) => any,
  * }} EditorProps
  * @typedef {{ view: () => EditorView | null, scrollToLine: (line: number) => void, focus: () => void,
- *   setCursorLine: (line: number) => void }} EditorHandle
+ *   revealLines: (from: number, to?: number) => void, setCursorLine: (line: number) => void }} EditorHandle
  */
 /** @type {import('react').ForwardRefExoticComponent<EditorProps & import('react').RefAttributes<EditorHandle>>} */
 const Editor = forwardRef(function Editor(/** @type {EditorProps} */ props, ref) {
@@ -763,6 +831,7 @@ const Editor = forwardRef(function Editor(/** @type {EditorProps} */ props, ref)
   const [geo, setGeo] = useState({ tops: [], lh: 22, off: 0 });
   const [openNote, setOpenNote] = useState(null);
   const [card, setCard] = useState(null); // the card for a tapped word: { word, at: DOMRect-ish, info, loading }
+  const revealing = useRef(/** @type {(() => void) | null} */ (null));
 
   useImperativeHandle(ref, () => ({
     view: () => view.current,
@@ -771,6 +840,12 @@ const Editor = forwardRef(function Editor(/** @type {EditorProps} */ props, ref)
       if (!v || n < 1 || n > v.state.doc.lines) return;
       const l = v.state.doc.line(n);
       v.dispatch({ effects: EditorView.scrollIntoView(l.from, { y: 'center' }) });
+    },
+    revealLines(from, to = from) {
+      const v = view.current;
+      if (!v) return;
+      revealing.current?.();
+      revealing.current = keepInView(v, from, to);
     },
     focus() {
       view.current?.focus();
@@ -867,6 +942,7 @@ const Editor = forwardRef(function Editor(/** @type {EditorProps} */ props, ref)
     measureSoon();
     const offTouch = fingers(editor, cb, setCard);
     return () => {
+      revealing.current?.();
       offTouch();
       ro.disconnect();
       editor.destroy();

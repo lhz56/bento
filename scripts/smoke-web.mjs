@@ -18,8 +18,10 @@ import { checkHome } from './web-home.mjs';
 import {
   basketFiles,
   checkBehaviorQuestion,
+  checkSourceInView,
   checkProjectQuestion,
   limiterFiles,
+  wrappedFiles,
 } from './web-project-question.mjs';
 import { checkQuizJourney } from './web-quiz-journey.mjs';
 
@@ -179,6 +181,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   };
   const basket = basketFiles();
   const limiter = limiterFiles();
+  const wrapped = wrappedFiles();
   const filesOf = (url) =>
     /\bme\/shop\b/.test(url)
       ? SHOP
@@ -186,7 +189,9 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         ? basket
         : /\bme\/(?:limiter|vault)\b/.test(url)
           ? limiter
-          : FILES;
+          : /\bme\/wrapped\b/.test(url)
+            ? wrapped
+            : FILES;
   const asked = [];
   let limited = false; // GitHub's hourly limit reached
   // a private repo of yours: GitHub answers only with your token, and only through its API
@@ -450,6 +455,10 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         json({ full_name: 'me/vault', description: 'A job queue', private: true, owner: {} }),
       );
     }
+    if (/\/repos\/me\/wrapped\b/.test(url))
+      return route.fulfill(
+        json({ full_name: 'me/wrapped', description: 'A job queue', private: false, owner: {} }),
+      );
     if (/\/repos\/me\/limiter\b/.test(url))
       return route.fulfill(
         json({ full_name: 'me/limiter', description: 'A job queue', private: false, owner: {} }),
@@ -2170,6 +2179,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   await checkProjectQuestion({ page, device, step, base, counted, countedAction, asked, basket });
   // (PQ_SHOTS=folder keeps a picture of each state)
   await checkBehaviorQuestion({ page, device, step, base, counted, shots: process.env.PQ_SHOTS });
+  await checkSourceInView({ page, device, step, base });
   await checkCheckout({ page, device, step, base, counted, countedAction, asked });
 
   await step('/try opens again', async () => {

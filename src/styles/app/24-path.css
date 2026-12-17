@@ -402,6 +402,13 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  /* (transition-property starts as "all", so the rule above would make every size change a 0.01ms transition.
+     CodeMirror sizes its gaps and gutters and reads them back in the same frame: a transition hands it the old
+     size, and a cited line opens screens away from where it is. The code's layout never animates.) */
+  .cm-editor,
+  .cm-editor * {
+    transition-property: none !important;
+  }
   .fe-pkt {
     display: none;
   }

@@ -271,10 +271,10 @@ export function Drawer({
     const id = setInterval(() => {
       const view = editor.current?.view?.();
       if (view || ++tries > 40) clearInterval(id);
-      if (view) editor.current.scrollToLine(line);
+      if (view) editor.current.revealLines(line, line + span - 1);
     }, 50);
     return () => clearInterval(id);
-  }, [line, text, tab]);
+  }, [line, span, text, tab]);
   // a file outside the analysed sample: what we know from its name and its text
   const file = facts.files[pathIdx.get(p)] || {
     p,
