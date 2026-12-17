@@ -200,19 +200,21 @@ export function Drawer({
   phone,
 }) {
   const [text, setText] = useState(null);
+  // (a file that couldn't be read shows why instead of its code: that's never evidence a line moved)
+  const [unread, setUnread] = useState(false);
   // A reopened project can have a saved map and newer file contents. Never
   // light up an unrelated line as evidence for the saved question.
   const fromQuestion = proof && proof.p === p && proof.line === asked;
   const dialog = useDialog(onClose);
   const splitTabs = phone || fromQuestion;
   const stale = useMemo(() => {
-    if (!fromQuestion || text == null) return false;
+    if (!fromQuestion || text == null || unread) return false;
     return !sameLines(text, asked, proof.code);
-  }, [fromQuestion, asked, text, proof]);
+  }, [fromQuestion, asked, text, unread, proof]);
   // the line to open at: the one asked for, or (a step of the 5-step walk) the one its code says matters
   const line = useMemo(
-    () => (stale ? null : asked || (find && text ? defLine(text, p, find) : null)),
-    [stale, asked, find, text, p],
+    () => (stale || unread ? null : asked || (find && text ? defLine(text, p, find) : null)),
+    [stale, unread, asked, find, text, p],
   );
   const five = !!tour?.five;
   // with no AI (the web version before one is connected), "Explain it line by line" pins notes read from the code
@@ -290,9 +292,14 @@ export function Drawer({
   useEffect(() => {
     let on = true;
     setText(null);
+    setUnread(false);
     readFile(p)
       .then((t) => on && setText(t))
-      .catch((e) => on && setText(`// ${e.message}`));
+      .catch((e) => {
+        if (!on) return;
+        setUnread(true);
+        setText(`// ${e.message}`);
+      });
     return () => {
       on = false;
     };

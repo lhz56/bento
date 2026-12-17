@@ -1,5 +1,5 @@
 // Every main screen, in light and dark, checked with axe-core (WCAG AA, contrast included): Home, the path, Explore,
-// clever ideas, puzzles, the playgrounds, the map, words, a project's Atlas, a PR, a lesson, settings, ⌘K, the model picker,
+// clever ideas, puzzles, the playgrounds, the map, words, a project's Atlas, the Snake question, a PR, a lesson, settings, ⌘K, the model picker,
 // and the sidebar closed. It sets up what it needs itself (a pretend AI writes the lesson), so it costs nothing.
 //
 //   npx vite build && node scripts/audit-a11y.mjs        the app from this folder
@@ -145,6 +145,17 @@ const pass = async (theme) => {
   await p.click('.feat-i:has-text("taxonomy")');
   await p.waitForSelector('.ab-nav', { timeout: 30000 });
   await audit('a project (Atlas)', theme);
+  // the built-in Snake map's question: asked, answered, and the made-up order
+  await nav('Explore', 'Code');
+  await p.click('.feat-i:has-text("multiplayerSnake")');
+  await p.waitForSelector('.snake-q .sq-options', { timeout: 30000 });
+  await audit('Snake question', theme);
+  await p.click('.snake-q .sq-options button:has-text("Draw")');
+  await p.waitForSelector('.snake-q[data-phase="done"]');
+  await audit('Snake answer', theme);
+  await p.click('.snake-q .sq-swap');
+  await p.waitForSelector('.snake-q.sq-whatif[data-phase="done"]');
+  await audit('Snake what-if', theme);
   if (theme === 'light') await app.evaluate(fakePrivatePull);
   await app.evaluate(({ BrowserWindow }) => {
     const url = 'bento://open?u=' + encodeURIComponent('https://github.com/bento-test/shop/pull/4');

@@ -1,0 +1,414 @@
+// The built-in Snake map's first question, in the browser: guess, watch the move, swap the checks, open the real
+// lines and come back, by keyboard or touch, with and without motion. GitHub and counters are mocked by smoke-web.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { PINNED } from '../test/fixtures/snake-pinned.mjs';
+
+const FEATURED = JSON.parse(
+  fs.readFileSync(new URL('../src/atlas-featured.json', import.meta.url), 'utf8'),
+);
+export const SNAKE = 'HungryTurtleCode/multiplayerSnake';
+
+const headOf = (p) => FEATURED[SNAKE].facts.heads.find((h) => h.p === p)?.head ?? '';
+
+/** a server file exactly as it is at the pinned commit: the head the map keeps, then the rest */
+export const pinnedText = (p) => `${headOf(p)}\n${PINNED[p].after.join('\n')}`;
+
+/** the project's files as GitHub would send them: the two server files in full, the rest as the map keeps them */
+export function snakeFiles() {
+  return Object.fromEntries(
+    FEATURED[SNAKE].facts.files.map(({ p }) => [p, PINNED[p] ? pinnedText(p) : headOf(p)]),
+  );
+}
+
+// Which phases the card passed through since the last call, read from its data-phase.
+const watchPhases = (page) =>
+  page.evaluate(() => {
+    window.__sqPhases = [];
+    const card = document.querySelector('.snake-q');
+    const log = () => window.__sqPhases.push(card.dataset.phase);
+    window.__sqWatch?.disconnect();
+    window.__sqWatch = new MutationObserver(log);
+    window.__sqWatch.observe(card, { attributes: true, attributeFilter: ['data-phase'] });
+  });
+const phases = (page) => page.evaluate(() => window.__sqPhases);
+const settled = (page) =>
+  page.waitForFunction(() => document.querySelector('.snake-q')?.dataset.phase === 'done');
+
+export async function checkSnakeChallenge({ page, device, step, base, counted, shots }) {
+  const touch = device.hasTouch;
+  const url = `${base}/try/?repo=${SNAKE}&from=home`;
+  const card = page.locator('.snake-q');
+  const press = async (name) => {
+    const el = card.getByRole('button', { name, exact: true });
+    if (touch) await el.tap();
+    else await el.press('Enter');
+  };
+  const focused = (selector) =>
+    page.waitForFunction((s) => document.activeElement?.matches(s), selector, { timeout: 5000 });
+  const result = () => card.locator('#sq-status').textContent();
+  const snap = async (name) => {
+    if (shots)
+      await page.screenshot({ path: `${shots}/${touch ? 'phone' : 'desktop'}-${name}.png` });
+  };
+  const counts = () =>
+    counted
+      .filter(Boolean)
+      .map((b) => JSON.parse(b))
+      // (opening a built-in project counts as a repo, as it always has: only a question's counts matter here)
+      .filter((e) => e.ev !== 'repo' && /project-|snake/i.test(`${e.ev} ${e.detail}`));
+  const closeDrawer = async (back) => {
+    if (touch) await page.locator('.drawer .dr-x').tap();
+    else await page.keyboard.press('Escape');
+    await page.locator('.drawer').waitFor({ state: 'hidden' });
+    if (!touch) await focused(back);
+  };
+
+  await step(
+    'the Snake map opens on its question: two players, one wall, three answers',
+    async () => {
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+      await page.goto(`${base}/try/`);
+      await page.evaluate(() => localStorage.removeItem('bento.coach.atlas'));
+      const before = counts().length;
+      await page.goto(url);
+      await card.waitFor();
+      assert.equal(
+        await card.locator('h2').innerText(),
+        'Both hit the wall on the same move. Who wins?',
+      );
+      const answers = card.locator('.sq-options button');
+      assert.deepEqual(await answers.allTextContents(), ['1Player 1', '2Player 2', 'Draw']);
+      assert.match(await card.locator('.sq-board').getAttribute('aria-label'), /x = 0.*x = −1/);
+      // both players are drawn, on their own rows, against the same wall, with their own look
+      const rows = await card.locator('.sq-row').evaluateAll((rs) =>
+        rs.map((r) => {
+          const head = r.querySelector('.sq-head');
+          const s = getComputedStyle(head);
+          const b = head.getBoundingClientRect();
+          return {
+            top: b.top,
+            left: Math.round(b.left),
+            image: s.backgroundImage,
+            n: head.textContent,
+          };
+        }),
+      );
+      assert.equal(rows.length, 2);
+      assert(rows[1].top - rows[0].top >= 20, 'one row each');
+      assert.equal(rows[0].left, rows[1].left, 'both heads at the same x');
+      assert.notEqual(rows[0].image, rows[1].image, 'Player 2 is striped, not just another colour');
+      assert.deepEqual([rows[0].n, rows[1].n], ['1', '2']);
+      // the question, the picture and every answer fit on the first screen, above the ask box
+      const fit = await page.evaluate(() => {
+        const q = document.querySelector('.snake-q');
+        const last = [...q.querySelectorAll('.sq-options button')].pop().getBoundingClientRect();
+        const ask = document
+          .querySelector('.askbar, .ask-bar, #atlas-ask')
+          ?.getBoundingClientRect();
+        const floor = Math.min(
+          innerHeight,
+          ask && ask.top > innerHeight / 2 ? ask.top : innerHeight,
+        );
+        return {
+          top: q.getBoundingClientRect().top,
+          bottom: last.bottom,
+          floor,
+          wide:
+            q.scrollWidth <= q.clientWidth + 1 &&
+            document.documentElement.scrollWidth <= innerWidth,
+        };
+      });
+      assert(
+        fit.top >= 0 && fit.bottom <= fit.floor,
+        `the answers end at ${fit.bottom}, below ${fit.floor}`,
+      );
+      assert(fit.wide, 'nothing sideways');
+      // it's the map's first question: no imported-project question, no map tips over it, and the map follows
+      assert.equal(await page.locator('.project-question').count(), 0);
+      assert.equal(await page.locator('.coach-tip').count(), 0);
+      await page
+        .locator(touch ? '#sec-how' : '.bigpic')
+        .first()
+        .waitFor({ state: 'attached' });
+      assert.equal(counts().length, before, 'nothing counted for opening it');
+      await snap('1-ask');
+    },
+  );
+
+  await step('a guess plays the move, then the real order: Player 2 wins unchecked', async () => {
+    await watchPhases(page);
+    const started = Date.now();
+    await press('Draw');
+    if (!touch) await focused('.sq-feedback');
+    // both snakes leave the board on the same move
+    await page.waitForFunction(() => document.querySelector('.snake-q').dataset.phase === 'move');
+    await page.waitForTimeout(700);
+    const heads = await card
+      .locator('.sq-head')
+      .evaluateAll((hs) => hs.map((h) => Math.round(h.getBoundingClientRect().left)));
+    const wall = await card.locator('.sq-wall').evaluate((w) => w.getBoundingClientRect().left);
+    assert(heads[0] === heads[1] && heads[0] < wall, `both heads past the wall: ${heads}, ${wall}`);
+    await snap('2-move');
+    await settled(page);
+    const took = Date.now() - started;
+    assert(took < 3500, `the reveal took ${took} ms`);
+    assert.deepEqual(await phases(page), ['start', 'move', 'c0', 'c1', 'c2', 'done']);
+    assert.match(
+      await result(),
+      /^Player 2 wins\. .*checks Player 1 first.*Player 2 is never checked\.$/,
+    );
+    assert.equal(await card.locator('.sq-guess strong').innerText(), 'Draw');
+    assert.match(await card.locator('.sq-guess').innerText(), /Not quite/);
+    const order = card.locator('.sq-checks li');
+    assert.match(
+      await order.nth(0).innerText(),
+      /Player 1 off the board\?[\s\S]*Yes · Player 2 wins/,
+    );
+    assert.match(await order.nth(1).innerText(), /Player 2 off the board\?[\s\S]*Never asked/);
+    assert.match(
+      await card.locator('.sq-ch-h').innerText(),
+      /The server’s order\s*game\.js 65, 69/,
+    );
+    assert.equal(
+      await card.locator('.sq-tag').count(),
+      0,
+      'the real order is never tagged what-if',
+    );
+    assert.equal(await card.locator('.sq-row.sq-p1.sq-out').count(), 1);
+    assert.equal(await card.locator('.sq-row.sq-p2.sq-unchecked.sq-won').count(), 1);
+    await snap('3-reveal');
+  });
+
+  await step(
+    'swapping the checks makes Player 1 win, as a what-if, keeping the guess',
+    async () => {
+      const swap = card.locator('.sq-swap');
+      await swap.scrollIntoViewIfNeeded();
+      if (touch) await swap.tap();
+      else await swap.press('Enter');
+      await settled(page);
+      assert.match(
+        await result(),
+        /^What ifPlayer 1 wins\. Checked first, Player 2 is out.*The real code still checks Player 1 first\.$/,
+      );
+      assert.equal(await swap.textContent(), '⇅ Back to the real order');
+      if (!touch) await focused('.sq-swap');
+      assert.match(await card.locator('.sq-ch-h').innerText(), /What if\s*Made-up order/i);
+      assert.doesNotMatch(await card.locator('.sq-ch-h').innerText(), /game\.js/);
+      assert.match(
+        await card.locator('.sq-checks li').first().innerText(),
+        /Player 2 off the board/,
+      );
+      assert.equal(await card.locator('.sq-guess strong').innerText(), 'Draw', 'the guess stays');
+      assert.equal(await card.locator('.sq-guess .sq-not, .sq-guess .sq-right').count(), 0);
+      const dashed = await card
+        .locator('.sq-checks')
+        .evaluate((el) => getComputedStyle(el).borderTopStyle);
+      assert.equal(dashed, 'dashed');
+      await snap('4-whatif');
+    },
+  );
+
+  await step('the real lines open from the what-if, unchanged, and focus comes back', async () => {
+    const source = card.getByRole('button', {
+      name: 'See the real code: lines 59–71 in server/game.js',
+    });
+    await page.waitForFunction(() => !document.querySelector('.sq-source[aria-disabled]'), null, {
+      timeout: 15000,
+    });
+    if (touch) await source.tap();
+    else await source.press('Enter');
+    const marks = page.locator('.drawer .cm-hl-step, .drawer .cm-hl-link');
+    await page.locator('.drawer .cm-hl-step').waitFor({ timeout: 15000 });
+    assert.equal(await page.locator('.drawer .dr-path').innerText(), 'server/game.js');
+    const lit = (await marks.allTextContents()).map((l) => l.trimEnd());
+    assert.deepEqual(lit, SOURCES_LOOP, 'all of lines 59–71, the real order');
+    assert.equal(await page.locator('.drawer .pq-stale').count(), 0);
+    // the line past the map's 70-line head is the file's own
+    assert(await page.locator('.drawer .cm-line', { hasText: 'return 1;' }).count());
+    await snap('5-source');
+    await closeDrawer('.sq-source');
+    assert.match(await result(), /^What ifPlayer 1 wins/, 'still the what-if after the code');
+    const winner = card.getByRole('button', {
+      name: 'Where the winner is sent: lines 79–86 in server/server.js',
+    });
+    if (touch) await winner.tap();
+    else await winner.press('Enter');
+    await page.locator('.drawer .cm-hl-step').waitFor({ timeout: 15000 });
+    assert.equal(await page.locator('.drawer .dr-path').innerText(), 'server/server.js');
+    assert.match(
+      await page.locator('.drawer .cm-hl-step').innerText(),
+      /const winner = gameLoop\(state\[roomName\]\);/,
+    );
+    await closeDrawer('.sq-more .sq-link');
+  });
+
+  await step(
+    'back to the real order, and quick presses always settle on the last one',
+    async () => {
+      const swap = card.locator('.sq-swap');
+      if (touch) await swap.tap();
+      else await swap.press('Enter');
+      await settled(page);
+      assert.match(await result(), /^Player 2 wins\./);
+      // five swaps and a replay as fast as they come: a what-if, Player 1
+      for (let i = 0; i < 5; i++) await swap.dispatchEvent('click');
+      await card.locator('.sq-replay').dispatchEvent('click');
+      await settled(page);
+      assert.match(await result(), /^What ifPlayer 1 wins/);
+      await page.waitForTimeout(1500);
+      assert.equal(
+        await card.getAttribute('data-phase'),
+        'done',
+        'no late step from an earlier run',
+      );
+      assert.equal(await card.locator('.sq-checks li.sq-hit').count(), 1);
+      if (touch) await swap.tap();
+      else await swap.press('Enter');
+      await settled(page);
+      assert.match(await result(), /^Player 2 wins\./);
+      // a replay plays the move again
+      await watchPhases(page);
+      const replay = card.getByRole('button', { name: 'Replay the move' });
+      if (touch) await replay.tap();
+      else await replay.press('Enter');
+      await settled(page);
+      assert.deepEqual(await phases(page), ['start', 'move', 'c0', 'c1', 'c2', 'done']);
+      if (!touch) await focused('.sq-replay');
+    },
+  );
+
+  await step('start over asks again', async () => {
+    const again = card.getByRole('button', { name: 'Start over' });
+    if (touch) await again.tap();
+    else await again.press('Enter');
+    await card.locator('.sq-options').waitFor();
+    if (!touch) await focused('.sq-options button');
+    assert.equal(await card.locator('.sq-checks, .sq-feedback').count(), 0);
+    assert.equal(await card.locator('.sq-head .sq-mark').count(), 0);
+  });
+
+  await step('with reduced motion and dark colours the answer shows at once', async () => {
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    try {
+      await watchPhases(page);
+      await press('Player 2');
+      assert.equal(await card.getAttribute('data-phase'), 'done');
+      assert.deepEqual(await phases(page), ['done']);
+      assert.match(await card.locator('.sq-guess').innerText(), /Right/);
+      assert.match(await result(), /^Player 2 wins\./);
+      const moving = await card
+        .locator('.sq-snake')
+        .first()
+        .evaluate((el) => getComputedStyle(el).transitionDuration);
+      assert.equal(moving, '0s');
+      if (!touch) await focused('.sq-feedback');
+      const swap = card.locator('.sq-swap');
+      if (touch) await swap.tap();
+      else await swap.press('Enter');
+      assert.match(await result(), /^What ifPlayer 1 wins/);
+      await snap('6-dark-whatif');
+    } finally {
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+    }
+  });
+
+  await step(
+    'it comes back after a reload, from older saved maps too, and only for the built-in one',
+    async () => {
+      const stored = (edit) =>
+        page.evaluate(
+          ([key, edit]) =>
+            new Promise((resolve, reject) => {
+              const req = indexedDB.open('bento-web', 1);
+              req.onerror = () => reject(req.error);
+              req.onsuccess = () => {
+                const store = req.result
+                  .transaction('projects', 'readwrite')
+                  .objectStore('projects');
+                const get = store.get(key);
+                get.onsuccess = () => {
+                  const row = get.result;
+                  if (!row) return resolve(null);
+                  if (edit === 'old') delete row.featured;
+                  if (edit === 'fresh') {
+                    delete row.featured;
+                    row.facts = { ...row.facts, analyzedAt: row.facts.analyzedAt + 1 };
+                  }
+                  const put = store.put(row, key);
+                  put.onsuccess = () => resolve({ featured: row.featured ?? null });
+                };
+              };
+            }),
+          [SNAKE, edit],
+        );
+      const since = counts().length;
+      // saved by this version, once its code is in: marked built in
+      let saved = null;
+      for (let i = 0; i < 50 && !saved?.featured; i++) {
+        saved = await stored(null);
+        if (!saved?.featured) await page.waitForTimeout(100);
+      }
+      assert.deepEqual(saved, { featured: true });
+      // (a new page each time, so only the saved copy can bring it back; the older save reopens from the list of
+      // recent projects on a computer)
+      for (const edit of [null, 'old']) {
+        await stored(edit);
+        await page.reload();
+        if (edit === 'old' && !touch)
+          await page
+            .locator('.side')
+            .getByText('multiplayerSnake', { exact: true })
+            .first()
+            .click();
+        else await page.goto(url);
+        await card.waitFor({ timeout: 15000 });
+        assert.equal(await page.locator('.project-question').count(), 0, `${edit || 'new'} save`);
+      }
+      assert.deepEqual(counts().slice(since), [], 'no question counted for the built-in map');
+      // a fresh reading of the same project is an import, not the snapshot
+      await stored('fresh');
+      await page.goto(url);
+      await page
+        .locator(touch ? '#sec-how' : '.bigpic')
+        .first()
+        .waitFor();
+      await page.waitForTimeout(500);
+      assert.equal(await card.count(), 0, 'not on a fresh reading');
+      // put the snapshot back for whatever runs next
+      await page.evaluate(
+        (key) =>
+          new Promise((resolve) => {
+            const req = indexedDB.open('bento-web', 1);
+            req.onsuccess = () => {
+              const del = req.result
+                .transaction('projects', 'readwrite')
+                .objectStore('projects')
+                .delete(key);
+              del.onsuccess = () => resolve(null);
+            };
+          }),
+        SNAKE,
+      );
+    },
+  );
+
+  await step('the other built-in projects never show it', async () => {
+    for (const other of Object.keys(FEATURED).filter((k) => k !== SNAKE)) {
+      await page.goto(`${base}/try/?repo=${other}&from=home`);
+      await page
+        .locator(touch ? '#sec-how' : '.bigpic')
+        .first()
+        .waitFor();
+      assert.equal(await card.count(), 0, other);
+    }
+  });
+}
+
+const SOURCES_LOOP = PINNED['server/game.js']
+  ? (() => {
+      const lines = pinnedText('server/game.js').split('\n').slice(58, 71);
+      return lines.map((l) => l.trimEnd());
+    })()
+  : [];

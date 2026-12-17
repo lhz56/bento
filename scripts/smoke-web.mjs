@@ -24,6 +24,7 @@ import {
   wrappedFiles,
 } from './web-project-question.mjs';
 import { checkQuizJourney } from './web-quiz-journey.mjs';
+import { checkSnakeChallenge, snakeFiles } from './web-snake-challenge.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB_BUILD = path.join(root, 'dist-web');
@@ -182,16 +183,19 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   const basket = basketFiles();
   const limiter = limiterFiles();
   const wrapped = wrappedFiles();
+  const snake = snakeFiles();
   const filesOf = (url) =>
-    /\bme\/shop\b/.test(url)
-      ? SHOP
-      : /\bme\/basket\b/.test(url)
-        ? basket
-        : /\bme\/(?:limiter|vault)\b/.test(url)
-          ? limiter
-          : /\bme\/wrapped\b/.test(url)
-            ? wrapped
-            : FILES;
+    /\/HungryTurtleCode\/multiplayerSnake\b/.test(url)
+      ? snake
+      : /\bme\/shop\b/.test(url)
+        ? SHOP
+        : /\bme\/basket\b/.test(url)
+          ? basket
+          : /\bme\/(?:limiter|vault)\b/.test(url)
+            ? limiter
+            : /\bme\/wrapped\b/.test(url)
+              ? wrapped
+              : FILES;
   const asked = [];
   let limited = false; // GitHub's hourly limit reached
   // a private repo of yours: GitHub answers only with your token, and only through its API
@@ -2180,6 +2184,8 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   // (PQ_SHOTS=folder keeps a picture of each state)
   await checkBehaviorQuestion({ page, device, step, base, counted, shots: process.env.PQ_SHOTS });
   await checkSourceInView({ page, device, step, base });
+  // (SQ_SHOTS=folder keeps a picture of each state)
+  await checkSnakeChallenge({ page, device, step, base, counted, shots: process.env.SQ_SHOTS });
   await checkCheckout({ page, device, step, base, counted, countedAction, asked });
 
   await step('/try opens again', async () => {

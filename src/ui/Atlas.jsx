@@ -31,6 +31,7 @@ import { AtlasLoading } from './atlas/AtlasLoading.jsx';
 import { Detective } from './atlas/Detective.jsx';
 import { Drawer } from './atlas/FileDrawer.jsx';
 import { useProjectQuestion } from './atlas/ProjectQuestion.jsx';
+import { useSnakeChallenge } from './atlas/SnakeChallenge.jsx';
 import { FileList } from './atlas/FileExplorer.jsx';
 import { Donut, Language, Hotspots } from './atlas/Overview.jsx';
 import { Study } from './atlas/Study.jsx';
@@ -166,10 +167,16 @@ export default function Atlas({
       if (!find) setFiveAt(null);
     }
   };
-  const { question, pending: choosingQuestion } = useProjectQuestion(atlas, (item) => {
+  const { question: imported, pending: choosingQuestion } = useProjectQuestion(atlas, (item) => {
     openFile(item.p, item.line);
     setDrawerProof(item);
   });
+  // (the built-in Snake map has its own first question, about its real server)
+  const snake = useSnakeChallenge(atlas, (source) => {
+    openFile(source.p, source.line);
+    setDrawerProof(source);
+  });
+  const question = imported || snake;
   // the project's picture: the AI's, else one drawn from its structure (the phone draws the same one)
   const flow = useMemo(
     () => (facts ? narration?.flow || fallbackFlow(facts, tools) : null),

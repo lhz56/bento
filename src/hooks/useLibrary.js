@@ -181,7 +181,33 @@ export default function useLibrary({
     setAtlases((m) => ({ ...m, [key]: { key, name, src, status: 'cloning', progress: null } }));
     try {
       const cached = await api.cacheGet(key);
-      if (cached?.facts && (await api.atlasReopen(cached.src.root))) {
+      // featured projects ship already taken apart
+      const F0 = src.kind === 'github' && FEATURED[key];
+      // A saved copy of a featured project's own snapshot reopens as that snapshot, still marked as built in. Older
+      // versions saved it without the mark: the snapshot's own analysis time tells it apart from a fresh reading.
+      const builtIn =
+        F0 &&
+        cached?.facts &&
+        (cached.featured === true ||
+          (cached.facts.v === F0.facts.v && cached.facts.analyzedAt === F0.facts.analyzedAt));
+      if (builtIn && (await api.atlasReopen(cached.src.root))) {
+        const atlas = {
+          key,
+          name,
+          src: cached.src,
+          meta: F0.meta,
+          facts: F0.facts,
+          narr: F0.narr,
+          status: 'done',
+          featured: true,
+        };
+        setAtlases((m) => ({ ...m, [key]: atlas }));
+        atlasRef.current = { ...atlasRef.current, [key]: atlas };
+        setProjectRaw(asProject(atlas));
+        remember(atlas);
+        return atlas;
+      }
+      if (!builtIn && cached?.facts && (await api.atlasReopen(cached.src.root))) {
         if (cached.facts.v !== ANALYSIS_VERSION) {
           try {
             cached.facts = await api.atlasAnalyze(cached.src.root, name);
@@ -211,8 +237,7 @@ export default function useLibrary({
           setTimeout(() => narrate(key), 0); // but never restart one you stopped yourself
         return atlas;
       }
-      // featured projects ship already taken apart: show them now, fetch the code quietly for reading files
-      const F0 = src.kind === 'github' && FEATURED[key];
+      // a featured project: show it now, fetch the code quietly for reading files
       if (F0) {
         const atlas = {
           key,
@@ -240,6 +265,7 @@ export default function useLibrary({
               src: s2,
               name,
               done: true,
+              featured: true,
               at: Date.now(),
             });
           })
