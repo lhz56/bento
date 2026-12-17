@@ -317,13 +317,50 @@ export async function checkBehaviorQuestion({ page, device, step, base, counted,
       else await page.keyboard.press('Escape');
       await page.locator('.drawer').waitFor({ state: 'hidden' });
       await page.waitForFunction(() => document.activeElement?.matches('.pq-source'));
+      // Opening the second run and the line again adds nothing to the counts.
+      await choose(tryIt);
+      await alt.waitFor();
+      await choose(tryIt);
+      await choose(source);
+      await mark.waitFor({ timeout: 15000 });
+      if (device.hasTouch) await page.locator('.drawer .dr-x').tap();
+      else await page.keyboard.press('Escape');
+      await page.locator('.drawer').waitFor({ state: 'hidden' });
+      await page.waitForTimeout(300);
+      const log = counted.slice(since).filter(Boolean);
+      assert.deepEqual(
+        log
+          .map((b) => JSON.parse(b).detail)
+          .filter((d) => d?.startsWith('try:project-'))
+          .sort(),
+        ['try:project-answer', 'try:project-question', 'try:project-source'],
+      );
       // Only fixed counter names leave the page, never the code, the sample or the answer.
       assert.doesNotMatch(
-        JSON.stringify(counted.slice(since)),
+        JSON.stringify(log),
         /busy|limit|pending|queue|waiting|Starts|begin|jobs?\b/,
       );
     },
   );
+  await step('the same question in a private repo is asked but never counted', async () => {
+    const since = counted.length;
+    await page.goto(base + '/try/?from=home#repo=me%2Fvault');
+    const box = page.locator('.project-question');
+    await box.waitFor({ timeout: 20000 });
+    assert.equal(await box.locator('h2').innerText(), ask);
+    await choose(box.getByRole('button', { name: 'Leaves it waiting', exact: true }));
+    await choose(box.getByRole('button', { name: 'Try limit 3' }));
+    await box.locator('.pq-alt').waitFor();
+    await choose(page.getByRole('button', { name: `Open line ${at} in src/queue.js` }));
+    await page.locator('.drawer .cm-hl-step').waitFor({ timeout: 15000 });
+    if (device.hasTouch) await page.locator('.drawer .dr-x').tap();
+    else await page.keyboard.press('Escape');
+    await page.locator('.drawer').waitFor({ state: 'hidden' });
+    await page.waitForTimeout(300);
+    const log = counted.slice(since).filter(Boolean);
+    assert(!log.some((b) => b.includes('try:project-')), 'a private project was counted');
+    assert.doesNotMatch(JSON.stringify(log), /vault|busy|limit|pending|queue|waiting/);
+  });
   if (!shots) return;
   await step('the same question in dark mode with reduced motion (pictures only)', async () => {
     const kind = device.hasTouch ? 'phone' : 'desk';

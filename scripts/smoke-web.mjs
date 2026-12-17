@@ -184,7 +184,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       ? SHOP
       : /\bme\/basket\b/.test(url)
         ? basket
-        : /\bme\/limiter\b/.test(url)
+        : /\bme\/(?:limiter|vault)\b/.test(url)
           ? limiter
           : FILES;
   const asked = [];
@@ -439,6 +439,17 @@ for (const { label, type, device, launch = {} } of browsers.filter(
           ],
         }),
       );
+    // (the same files in a private repo: asked, but never counted)
+    if (/\/repos\/me\/vault\b/.test(url)) {
+      const file = decodeURIComponent(url.split('/contents/')[1] || '').split('?')[0];
+      if (file)
+        return limiter[file]
+          ? route.fulfill({ ...json(null), contentType: 'text/plain', body: limiter[file] })
+          : route.fulfill(json({ message: 'Not Found' }, 404));
+      return route.fulfill(
+        json({ full_name: 'me/vault', description: 'A job queue', private: true, owner: {} }),
+      );
+    }
     if (/\/repos\/me\/limiter\b/.test(url))
       return route.fulfill(
         json({ full_name: 'me/limiter', description: 'A job queue', private: false, owner: {} }),
