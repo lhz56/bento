@@ -327,7 +327,10 @@ for (const file of ['site/index.html', 'site/check/index.html']) {
   check(refs.length >= 2, `${file} versions its own files`);
   for (const m of refs) {
     const target = m[1] === '/' ? path.join('site', m[2]) : path.join(path.dirname(file), m[2]);
-    const hash = sha256(fs.readFileSync(path.join(root, target))).slice(0, 10);
+    // Hash the text as read(), with CRLF folded to LF: a Windows checkout (core.autocrlf) turns the LF in git into CRLF
+    // in the working tree, so raw bytes would hash differently from the LF files that are deployed. Only CSS/JS match
+    // the pattern above; images and other binaries are never hashed through read().
+    const hash = sha256(read(target)).slice(0, 10);
     check(hash === m[3], `${file}: ${m[2]}?v= matches what ships`, `${m[3]} ≠ ${hash}`);
   }
 }
