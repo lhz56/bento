@@ -24,7 +24,7 @@ import {
   wrappedFiles,
 } from './web-project-question.mjs';
 import { checkQuizJourney } from './web-quiz-journey.mjs';
-import { checkSnakeChallenge, snakeFiles } from './web-snake-challenge.mjs';
+import { checkLateEditor, checkSnakeChallenge, snakeFiles } from './web-snake-challenge.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB_BUILD = path.join(root, 'dist-web');
@@ -2186,6 +2186,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   await checkSourceInView({ page, device, step, base });
   // (SQ_SHOTS=folder keeps a picture of each state)
   await checkSnakeChallenge({ page, device, step, base, counted, shots: process.env.SQ_SHOTS });
+  await checkLateEditor({ context, device, step, base });
   await checkCheckout({ page, device, step, base, counted, countedAction, asked });
 
   await step('/try opens again', async () => {

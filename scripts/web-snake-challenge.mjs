@@ -745,3 +745,172 @@ const SOURCES_LOOP = PINNED['server/game.js']
       return lines.map((l) => l.trimEnd());
     })()
   : [];
+
+// The code editor is a script of its own, and on a slow phone it can come seconds after the file's text. Whatever
+// order they come in, the cited lines open in view, by keyboard or touch: never at line 1, never moved again by
+// an unrelated change, and never scrolled after the drawer, its tab or its file has gone.
+export async function checkLateEditor({ context, device, step, base }) {
+  const touch = device.hasTouch;
+  const EDITOR = /\/try\/assets\/Editor-[^/]*\.js$/;
+  const tap = (el) => (touch ? el.tap() : el.press('Enter'));
+  // a fresh page on the Snake question, answered, its editor held back until `letGo`
+  const answered = async (run) => {
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    let held = 0;
+    await page.route(EDITOR, async (route) => {
+      held++;
+      await gate;
+      await route.continue();
+    });
+    const loaded = page.waitForResponse(EDITOR, { timeout: 30000 });
+    loaded.catch(() => {});
+    try {
+      await page.goto(`${base}/try/?repo=${SNAKE}&from=home`);
+      const card = page.locator('.snake-q');
+      await card.waitFor();
+      await tap(card.getByRole('button', { name: 'Draw', exact: true }));
+      await page.waitForFunction(
+        () => document.querySelector('.snake-q')?.dataset.phase === 'done',
+      );
+      const source = card.getByRole('button', {
+        name: 'See the real code: lines 59–71 in server/game.js',
+      });
+      await page.waitForFunction(() => !document.querySelector('.sq-source[aria-disabled]'), null, {
+        timeout: 15000,
+      });
+      const pending = async () => {
+        await source.scrollIntoViewIfNeeded();
+        await tap(source);
+        await page.locator('.drawer .ed-wait').waitFor({ timeout: 10000 });
+        assert(held >= 1, 'the editor was asked for, and is held back');
+        assert.equal(await page.locator('.drawer .cm-editor').count(), 0);
+      };
+      const letGo = async () => {
+        release();
+        await loaded;
+      };
+      const close = async () => {
+        if (touch) await page.locator('.drawer .dr-x').tap();
+        else await page.keyboard.press('Escape');
+        await page.locator('.drawer').waitFor({ state: 'hidden' });
+        if (!touch)
+          await page.waitForFunction(() => document.activeElement?.matches('.sq-source'), null, {
+            timeout: 5000,
+          });
+      };
+      const inView = async () => {
+        await page.locator('.drawer .cm-hl-step').waitFor({ timeout: 15000 });
+        const seen = await codeInView(page);
+        if (!touch) assert.deepEqual(seen.lines, LINES_59_71, JSON.stringify(seen));
+        assert(seen.return2, `return 2 is in the code's view: ${JSON.stringify(seen)}`);
+        assert.deepEqual(seen.unmarked, [], JSON.stringify(seen));
+        return seen;
+      };
+      // what's focused and where the page is, to see nothing moves them
+      const still = () =>
+        page.evaluate(() => {
+          window.__lateFocus ??= document.activeElement;
+          return {
+            focus: document.activeElement === window.__lateFocus,
+            y: Math.round(scrollY),
+            code: Math.round(document.querySelector('.drawer .cm-scroller')?.scrollTop ?? -1),
+          };
+        });
+      await run({ page, card, source, pending, letGo, close, inView, still });
+      assert.deepEqual(errors, []);
+    } finally {
+      release();
+      await page.close();
+    }
+  };
+
+  await step('the editor late, after the code: the cited lines still open in view', () =>
+    answered(async ({ page, pending, letGo, close, inView, still }) => {
+      await pending();
+      // (longer than any wait for the editor there used to be)
+      await page.waitForTimeout(2600);
+      await page.evaluate(() => (window.__lateFocus = document.activeElement));
+      const before = await still();
+      await letGo();
+      const seen = await inView();
+      const after = await still();
+      assert(after.focus, 'focus stays where it was');
+      // (behind an open drawer, WebKit on a phone moves the page a little on its own, editor late or not)
+      if (!touch) assert.equal(after.y, before.y, 'the page itself never moves');
+      // the person scrolls the code away, then types a question: the lines aren't brought back
+      await page.waitForTimeout(400);
+      await page.evaluate(() => {
+        const sc = document.querySelector('.drawer .cm-scroller');
+        sc.dispatchEvent(new Event('pointerdown'));
+        sc.scrollTop = 0;
+      });
+      await page.locator('.drawer .dr-ask input').fill('why');
+      await page.waitForTimeout(800);
+      assert.equal((await still()).code, 0, 'a scroll of the code is left alone');
+      await page.locator('.drawer .dr-ask input').fill('');
+      await close();
+      return `in view at ${seen.view.join('–')}`;
+    }),
+  );
+
+  await step('closed before the editor came: nothing moves, and it opens in view again', () =>
+    answered(async ({ page, source, pending, letGo, close, inView, still }) => {
+      await pending();
+      await close();
+      await page.evaluate(() => (window.__lateFocus = document.activeElement));
+      const before = await still();
+      await letGo();
+      await page.waitForTimeout(1200);
+      const after = await still();
+      assert.equal(await page.locator('.drawer').count(), 0);
+      assert(after.focus, 'focus stays where it went back to');
+      assert.equal(after.y, before.y, 'the page itself never moves');
+      // reopened, with the editor in by now
+      await tap(source);
+      await inView();
+      await close();
+    }),
+  );
+
+  await step(
+    'the About tab while the editor comes: nothing on it moves, then Code is in view',
+    () =>
+      answered(async ({ page, pending, letGo, close, inView, still }) => {
+        await pending();
+        await tap(page.locator('.drawer').getByRole('tab', { name: 'About' }));
+        await page.locator('.drawer .dr-rel').waitFor();
+        const before = await still();
+        await letGo();
+        await page.waitForTimeout(800);
+        assert.equal(await page.locator('.drawer .cm-editor').count(), 0, 'no code on About');
+        assert.equal((await still()).y, before.y, 'the page itself never moves');
+        await tap(page.locator('.drawer').getByRole('tab', { name: /^Code/ }));
+        await inView();
+        await close();
+      }),
+  );
+
+  await step('another file while the editor comes: it opens at its own top, nothing lit', () =>
+    answered(async ({ page, pending, letGo }) => {
+      await pending();
+      await tap(page.locator('.drawer').getByRole('tab', { name: 'About' }));
+      await tap(page.locator('.drawer .dr-rel .rel', { hasText: 'server' }).last());
+      await page.locator('.drawer .dr-path', { hasText: 'server/server.js' }).waitFor();
+      await letGo();
+      // (a phone opens a file that others use on its About tab)
+      if (touch) await tap(page.locator('.drawer').getByRole('tab', { name: /^Code/ }));
+      await page.locator('.drawer .cm-editor').waitFor({ timeout: 10000 });
+      await page.waitForTimeout(800);
+      assert.equal(await page.locator('.drawer .cm-hl-step, .drawer .cm-hl-link').count(), 0);
+      assert.equal(
+        await page.locator('.drawer .cm-scroller').evaluate((sc) => sc.scrollTop),
+        0,
+        'the other file opens at its top',
+      );
+    }),
+  );
+}

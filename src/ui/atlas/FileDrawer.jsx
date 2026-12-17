@@ -259,6 +259,9 @@ export function Drawer({
       : {};
   // the line an answer pointed at: scrolled to the middle and lit, once the code is in (the editor loads late)
   const editor = useRef(/** @type {any} */ (null));
+  // the editor that's on screen now (it can arrive seconds after the file's text) and the file that text is from
+  const [shown, setShown] = useState(/** @type {any} */ (null));
+  const textOf = useRef(/** @type {string | null} */ (null));
   // A question's evidence can span a few lines: mark the whole statement, with
   // its first line as the step.
   const span = fromQuestion && line ? proof.code.split('\n').length : 1;
@@ -269,16 +272,13 @@ export function Drawer({
       line ? { step: line, ...(span > 1 ? { link: [line, line + span - 1] } : {}) } : undefined,
     [line, span],
   );
+  // Shown when the editor showing this file's text is there, however late it came; let go when the line, the
+  // file, the tab or the editor changes, or the drawer closes.
   useEffect(() => {
-    if (!line || text == null) return undefined;
-    let tries = 0;
-    const id = setInterval(() => {
-      const view = editor.current?.view?.();
-      if (view || ++tries > 40) clearInterval(id);
-      if (view) editor.current.revealLines(line, line + span - 1, focus);
-    }, 50);
-    return () => clearInterval(id);
-  }, [line, span, focus, text, tab]);
+    if (!line || text == null || !shown || textOf.current !== p) return undefined;
+    if (editor.current?.view?.() !== shown) return undefined;
+    return editor.current.revealLines(line, line + span - 1, focus);
+  }, [line, span, focus, text, tab, shown, p]);
   // a file outside the analysed sample: what we know from its name and its text
   const file = facts.files[pathIdx.get(p)] || {
     p,
@@ -296,9 +296,14 @@ export function Drawer({
     setText(null);
     setUnread(false);
     readFile(p)
-      .then((t) => on && setText(t))
+      .then((t) => {
+        if (!on) return;
+        textOf.current = p;
+        setText(t);
+      })
       .catch((e) => {
         if (!on) return;
+        textOf.current = p;
         setUnread(true);
         setText(`// ${e.message}`);
       });
@@ -535,6 +540,7 @@ export function Drawer({
                 lens="code"
                 notes={walking ? walkNotes : undefined}
                 onNoteHover={(r) => r && setNoteAt(r[0])}
+                onView={setShown}
               />
             )}
           </div>

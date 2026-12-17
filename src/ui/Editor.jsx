@@ -809,10 +809,11 @@ const NONE = [];
  *   onChange?: (value: string, byScrub?: boolean) => void, onRun?: () => void, onStep?: () => void, onScrub?: () => void,
  *   onLineHover?: (line: number | null) => void, onNoteHover?: (range: [number, number] | null) => void,
  *   onEnglishHover?: (line: number | null) => void, onEnglishClick?: (line: number) => void,
+ *   onView?: (view: EditorView | null) => void,
  *   explain?: (word: string, lineText: string, at: { isMember: boolean, lineNo: number, doc: string }) => any,
  * }} EditorProps
  * @typedef {{ view: () => EditorView | null, scrollToLine: (line: number) => void, focus: () => void,
- *   revealLines: (from: number, to?: number, focus?: number[]) => void, setCursorLine: (line: number) => void }} EditorHandle
+ *   revealLines: (from: number, to?: number, focus?: number[]) => () => void, setCursorLine: (line: number) => void }} EditorHandle
  */
 /** @type {import('react').ForwardRefExoticComponent<EditorProps & import('react').RefAttributes<EditorHandle>>} */
 const Editor = forwardRef(function Editor(/** @type {EditorProps} */ props, ref) {
@@ -855,11 +856,14 @@ const Editor = forwardRef(function Editor(/** @type {EditorProps} */ props, ref)
       const l = v.state.doc.line(n);
       v.dispatch({ effects: EditorView.scrollIntoView(l.from, { y: 'center' }) });
     },
+    // (returns a stop, for when what asked for the lines no longer wants them)
     revealLines(from, to = from, focus) {
       const v = view.current;
-      if (!v) return;
+      if (!v) return () => {};
       revealing.current?.();
-      revealing.current = keepInView(v, from, to, focus);
+      const stop = keepInView(v, from, to, focus);
+      revealing.current = stop;
+      return stop;
     },
     focus() {
       view.current?.focus();
@@ -955,7 +959,10 @@ const Editor = forwardRef(function Editor(/** @type {EditorProps} */ props, ref)
     ro.observe(host.current);
     measureSoon();
     const offTouch = fingers(editor, cb, setCard);
+    // (whoever waits to show lines in it hears when it's there and when it's gone: it can load late)
+    cb.current.onView?.(editor);
     return () => {
+      cb.current.onView?.(null);
       revealing.current?.();
       offTouch();
       ro.disconnect();
