@@ -1,6 +1,11 @@
-// Choose one question from the short source excerpts already on the project map.
-// No file reads, model calls or execution. Keep the answer beside the exact line
-// that earned it. A map without a usable excerpt simply has no question.
+// Choose one question from the short source excerpts already on the project map:
+// the first lines of its most telling files (heads) and, on newer maps, a few
+// candidate statements from its main code (spots). No file reads, model calls or
+// execution. Keep the answer beside the exact line that earned it. Prefer what the
+// main code does over how a file is wired, and the project's own code over the
+// scripts that test, measure or build it. A map without a usable excerpt simply
+// has no question.
+import { behavior } from './projectBehavior.js';
 import { questionFor } from './changeQuestions.js';
 import { testPath } from './reviewEvidence.js';
 import { credential, exposes, guardChange, held } from './reviewPrivacy.js';
@@ -13,8 +18,14 @@ const plain = (s) =>
 
 // Keep line numbers and spaces. The last line of a clipped head can look
 // complete while leaving out an operator, a call or part of a longer name.
+// In semicolon-free JavaScript a following operator can change a return value.
+// Model a single expression only at an actual boundary.
+const closedAt = (source, text, next, last) =>
+  !script(source) || /[;{}]\s*$/.test(text) || /^\s*}/.test(next || '') || last;
+
 function excerpts(facts) {
   const files = new Map(facts.files.map((f) => [f.p, f]));
+  /** @type {{ file: { p: string, lang: string }, source: any, rows: any[], spot?: boolean }[]} */
   const parts = [];
   for (const { p, head } of (facts.heads || []).slice(0, 14)) {
     const source = files.get(p);
@@ -24,16 +35,47 @@ function excerpts(facts) {
     const rows = lines.map((text, i) => ({
       text: text.replace(/\r$/, ''),
       now: i + 1,
-      // In semicolon-free JavaScript a following operator can change a
-      // return value. Model a single expression only at an actual boundary.
-      closed:
-        !script(source) ||
-        /[;{}]\s*$/.test(text) ||
-        /^\s*}/.test(lines[i + 1] || '') ||
-        (i + 1 === source.lines && i === lines.length - 1),
+      closed: closedAt(
+        source,
+        text,
+        lines[i + 1],
+        i + 1 === source.lines && i === lines.length - 1,
+      ),
     }));
     // Use short-lived keys so the privacy pass cannot mark the map itself.
     parts.push({ file: { p, lang: source.lang }, source, rows });
+  }
+  // Each run of consecutive lines in a spot began in plain code in the whole file.
+  // Read every run on its own, so nothing carries from one run into the next.
+  for (const spot of (Array.isArray(facts.spots) ? facts.spots : []).slice(0, 6)) {
+    const source = files.get(spot?.p);
+    if (!source || !Array.isArray(spot.rows)) continue;
+    let run = [];
+    let last = 0;
+    const flush = () => {
+      if (run.length)
+        parts.push({
+          file: { p: source.p, lang: source.lang },
+          source,
+          spot: true,
+          rows: run.map(([now, text], i) => ({
+            text,
+            now,
+            closed: closedAt(source, text, run[i + 1]?.[1], false),
+          })),
+        });
+      run = [];
+    };
+    for (const row of spot.rows.slice(0, 80)) {
+      const [now, text] = Array.isArray(row) ? row : [];
+      if (!Number.isSafeInteger(now) || now < 1 || typeof text !== 'string' || text.length > 200)
+        break;
+      if (now <= last) break;
+      if (run.length && now !== last + 1) flush();
+      last = now;
+      run.push([now, text.replace(/\r$/, '')]);
+    }
+    flush();
   }
   guardChange(
     parts.map((part) => part.file),
@@ -84,6 +126,8 @@ function directive(file, rows) {
     const verb = action[1] ? `include ${action[1]}` : `define ${action[2]}`;
     return {
       kind: 'predict',
+      // Settled when the program is built, not when it runs.
+      pattern: 'directive',
       priority: 5,
       row,
       code: [row, body, end]
@@ -101,15 +145,20 @@ function directive(file, rows) {
 
 // These are ordinary lines, not a patch. Require the entire statement in
 // view, including the body and closing brace of a multi-line guard.
-function prediction(file, rows) {
+function prediction(file, rows, all) {
   const code = rows.filter(({ text, closed }) => closed && !/['"#]/.test(text));
+  /** @type {any} */
+  let best = behavior(file, rows, all);
   const q = questionFor(file, code, []);
-  if (q) {
+  // On a tie, keep the existing question unless it only asks whether a check
+  // passes and the behavior question also says what happens next.
+  const bare = /does the new check pass\?$/.test(q?.quiz.ask || '');
+  if (q && (!best || q.priority > best.priority || (q.priority === best.priority && !bare))) {
     const { row, quiz, play, priority } = q;
     const end = quiz.evidence ? quiz.evidence + 1 : row.now;
     const lines = code.filter((r) => r.now >= row.now && r.now <= end);
     if (lines.length === end - row.now + 1 && quiz.ask.length <= 130)
-      return {
+      best = {
         kind: 'predict',
         row,
         priority,
@@ -124,6 +173,7 @@ function prediction(file, rows) {
           .trim(),
       };
   }
+  if (best) return best;
   for (const row of code) {
     const q = arithmetic(file, row);
     if (q) return q;
@@ -272,36 +322,113 @@ function safeRows(file, rows) {
   });
 }
 
+// Where a question may come from, from the project's start outward. The start
+// the map ranks first, the package's declared main file and commands are roots.
+// Everything they import is main code, even in a folder whose name sounds like
+// tooling. A file that only a package script runs (a benchmark, a release step),
+// a test, or tooling nothing in the main code imports is left out.
+const HELD_OUT =
+  /(?:^|\/)(?:fixtures?|__mocks__|__snapshots__|dist|vendor|node_modules|coverage|examples?|demos?|docs?|website|gen-[\w-]+)\//i;
+const TOOL_DIR =
+  /(?:^|\/)(?:bench(?:marks?)?|perf|profiling|extras?|scripts?|tools?|tooling|devscripts|sandbox|playgrounds?|e2e|integration|\.github|build)\//i;
+const TOOL_NAME =
+  /^(?:bench(?:mark)?s?|perf|tests?|specs?|build|release|publish|setup|conftest|noxfile|fabfile|gulpfile|gruntfile|jakefile|rollup|webpack|vite|vitest|jest|karma|babel|eslint|prettier|tsup|esbuild|play(?:ground)?)(?:[._-][\w.-]*)?\.\w+$/i;
+function relevance(facts) {
+  const files = facts.files;
+  const at = new Map(files.map((f, i) => [f.p, i]));
+  const sig = facts.sig || {};
+  const scripts = Object.values(sig.scripts || {}).map(String);
+  const named = (p) =>
+    scripts.some((s) => s.split(/[\s;&|"'=]+/).some((w) => w.replace(/^\.\//, '') === p));
+  const first = facts.entries?.[0];
+  const roots = [
+    typeof first === 'string' ? first : first?.p,
+    ...(sig.mains || []),
+    ...(sig.bins || []),
+  ].filter((p) => typeof p === 'string' && at.has(p) && !testPath(p) && !HELD_OUT.test(p));
+  // Steps from a root, following imports (only within the same top folder when
+  // a test is given, so a build script's own helpers are found, not the library
+  // they package).
+  const top = (p) => (p.includes('/') ? p.split('/')[0] : '');
+  const walk = (starts, near = false) => {
+    const depth = new Map(starts.map((i) => [i, 0]));
+    let edge = [...depth.keys()];
+    for (let d = 1; edge.length && d < 40; d++) {
+      const next = [];
+      for (const i of edge)
+        for (const j of Array.isArray(files[i]?.imp) ? files[i].imp : [])
+          if (
+            Number.isInteger(j) &&
+            files[j] &&
+            !depth.has(j) &&
+            (!near || (top(files[j].p) !== '' && top(files[j].p) === top(files[i].p)))
+          ) {
+            depth.set(j, d);
+            next.push(j);
+          }
+      edge = next;
+    }
+    return depth;
+  };
+  const main = walk(roots.map((p) => at.get(p)));
+  const tooling = (f) =>
+    !!f.runBy ||
+    (f.entry && named(f.p)) ||
+    f.layer === 'support' ||
+    TOOL_DIR.test(f.p) ||
+    TOOL_NAME.test(base(f.p));
+  // What only tooling imports is tooling too, such as a helper the build uses
+  // in its own folder. Tests import the code they test, so they don't count,
+  // and neither does a root-level script reaching a root-level file.
+  const tools = walk(
+    files.flatMap((f, i) => (!main.has(i) && f.lang && tooling(f) ? [i] : [])),
+    true,
+  );
+  return (source) => {
+    if (testPath(source.p) || HELD_OUT.test(source.p)) return 0;
+    const i = at.get(source.p);
+    const d = main.get(i);
+    if (d != null) return [3, 2.5, 2][d] ?? 1.5;
+    return tools.has(i) ? 0 : 1;
+  };
+}
+
+// A runtime outcome. A build-time directive or a definition or import is not one.
+const acts = (q) => q.kind === 'predict' && q.pattern !== 'directive';
+
 export function projectQuestion(facts) {
   if (!Array.isArray(facts?.files) || !Array.isArray(facts.heads)) return null;
+  const tier = relevance(facts);
   let best = null;
-  for (const { file, source, rows } of excerpts(facts)) {
+  for (const { file, source, rows, spot } of excerpts(facts)) {
+    const rank = tier(source);
     if (
+      !rank ||
       !file.lang ||
-      source.layer === 'support' ||
       source.vendored ||
-      testPath(file.p) ||
       !plain(file.p) ||
       !/^[\w@./+-]+$/.test(file.p) ||
       file.p.split('/').some((segment) => !segment || segment === '.' || segment === '..') ||
       base(file.p).length > 42 ||
-      /(?:^|\/)(?:fixtures?|__mocks__|dist|vendor|node_modules|bench(?:marks?)?|coverage|extra|examples?|scripts?|tests?|demos?|gen-[\w-]+)\//i.test(
-        file.p,
-      ) ||
       /\.(?:min|generated|d)\./.test(file.p)
     )
       continue;
     const safe = safeRows(file, rows);
-    const q =
-      prediction(file, safe) ||
-      directive(file, safe) ||
-      trace(file, safe) ||
-      declaration(file, safe);
-    if (q && (!best || q.priority > best.priority)) {
-      const { row, ...rest } = q;
-      const item = { ...rest, p: file.p, line: row.now };
-      if (!exposes(item, file)) best = item;
-    }
+    // Spots only hold candidate statements: their imports and definitions are
+    // partial, so ask only what they predict.
+    const q = spot
+      ? prediction(file, safe, rows)
+      : prediction(file, safe, rows) ||
+        directive(file, safe) ||
+        trace(file, safe) ||
+        declaration(file, safe);
+    if (!q) continue;
+    // The main code first; within it, what the code does before how it's wired.
+    const score = rank * 10 + q.priority + (acts(q) ? 15 : 0);
+    if (best && score <= best.score) continue;
+    const { row, ...rest } = q;
+    const item = { ...rest, p: file.p, line: row.now };
+    if (!exposes(item, file)) best = { item, score };
   }
-  return best;
+  return best?.item || null;
 }

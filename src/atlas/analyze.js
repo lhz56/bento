@@ -229,6 +229,8 @@ export function guessRole(filePath) {
   if (/migrations?/.test(lowerPath)) return 'A change to the database structure';
   if (/store|state/.test(lowerPath)) return 'Keeps track of data the app shares';
   if (/auth|login|session/.test(lowerPath)) return 'Handles logging in and who you are';
+  // (a file only a package script names starts that command, not the program)
+  if (filePath.runBy) return `Run by the project’s “${filePath.runBy}” script`;
   if (filePath.entry) return 'Where the program starts';
   // nothing in its name or place says what it does: say nothing rather than guess
   return '';

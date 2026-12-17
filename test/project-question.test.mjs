@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import core from '../electron/atlas-core.cjs';
 import { projectQuestion } from '../src/atlas/projectQuestion.js';
+import { sameLines } from '../src/atlas/sourceMatch.js';
 
 const cut = 'if (total >= 80) return 0;';
 const imports = "import { save } from './store.js';\nimport { validate } from './rules.js';";
@@ -168,17 +169,9 @@ test('every question on the pinned offline projects quotes a real line, even in 
     seen++;
     assert.equal(new Set(q.choices).size, q.choices.length);
     assert.ok(answer(q), full);
-    for (const ref of [q, q.other].filter(Boolean)) {
-      const lines = texts[q.p].split(/\r?\n/);
-      assert.equal(
-        lines
-          .slice(ref.line - 1, ref.line - 1 + ref.code.split('\n').length)
-          .join('\n')
-          .trim(),
-        ref.code,
-        full,
-      );
-    }
+    // (a statement is shown less the indentation its lines share)
+    for (const ref of [q, q.other].filter(Boolean))
+      assert.ok(sameLines(texts[q.p], ref.line, ref.code), full);
   }
   assert.ok(seen > 0);
 });

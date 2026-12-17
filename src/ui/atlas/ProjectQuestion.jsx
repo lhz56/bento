@@ -5,6 +5,7 @@ import { usedOnce, WEB } from '../../web.js';
 import { optionalPart } from '../../web/fresh.js';
 import Icon from '../Icons.jsx';
 import ChangePlay from './ChangePlay.jsx';
+import { AltRun, SampleVisual } from './BehaviorSample.jsx';
 import '../../styles/app/project-question.css';
 
 export function useProjectQuestion(atlas, onOpen) {
@@ -52,6 +53,7 @@ export function useProjectQuestion(atlas, onOpen) {
 function ProjectQuestion({ item, picked, countKey, onPick, onOpen }) {
   const root = useRef(null);
   const feedback = useRef(null);
+  const alt = useRef(null);
   const moved = useRef(false);
   const [exploring, setExploring] = useState(false);
   const solved = picked != null;
@@ -88,8 +90,17 @@ function ProjectQuestion({ item, picked, countKey, onPick, onOpen }) {
     feedback.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }, [solved]);
 
+  // A second run with one value changed opens below the answer. Move focus to it
+  // and bring its top into view, so what's read and what's seen stay together on
+  // a phone. Closing it leaves focus on the button that closed it.
+  const opened = useRef(false);
   useLayoutEffect(() => {
-    if (exploring) feedback.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    if (!exploring || !opened.current) return;
+    opened.current = false;
+    if (alt.current) {
+      alt.current.focus({ preventScroll: true });
+      alt.current.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    } else feedback.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }, [exploring]);
   return (
     <section ref={root} className="project-question" aria-labelledby="pq-prompt">
@@ -109,6 +120,7 @@ function ProjectQuestion({ item, picked, countKey, onPick, onOpen }) {
             <code>{code}</code>
           </div>
         ))}
+        {item.cases && <SampleVisual c={item.cases[0]} revealed={solved} caption />}
       </div>
       <div className="pq-body">
         <div className="pq-kicker">
@@ -142,18 +154,28 @@ function ProjectQuestion({ item, picked, countKey, onPick, onOpen }) {
               >
                 Open line {item.line} <span aria-hidden="true">→</span>
               </button>
-              {item.play && (
+              {(item.play || item.cases) && (
                 <button
                   type="button"
                   className="pq-try"
                   aria-expanded={exploring}
-                  onClick={() => setExploring((v) => !v)}
+                  onClick={() => {
+                    opened.current = !exploring && !!item.cases;
+                    setExploring((v) => !v);
+                  }}
                 >
-                  {exploring ? 'Hide input' : 'Try another input'}
+                  {exploring
+                    ? item.cases
+                      ? 'Hide this run'
+                      : 'Hide input'
+                    : item.cases
+                      ? `Try ${item.cases[1].label}`
+                      : 'Try another input'}
                 </button>
               )}
             </div>
-            {exploring && <ChangePlay play={item.play} />}
+            {exploring &&
+              (item.cases ? <AltRun boxRef={alt} item={item} /> : <ChangePlay play={item.play} />)}
           </div>
         ) : (
           <div className="pq-options" role="group" aria-labelledby="pq-prompt">

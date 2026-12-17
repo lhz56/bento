@@ -166,3 +166,180 @@ export async function checkProjectQuestion({
     }
   });
 }
+
+// A project whose main code checks a counter against a limit far below its
+// first lines, and whose benchmark (named by a package script) has its own
+// tempting check. The question must come from the main code, at its real line.
+export function limiterFiles() {
+  const helpers = Array.from(
+    { length: 80 },
+    (_, i) => `export const step${i} = (list) => list.slice(${i});`,
+  ).join('\n');
+  const queue = [
+    "import { step0 } from './steps.js';",
+    '',
+    helpers,
+    '',
+    'export function createQueue(limit) {',
+    '  let busy = 0;',
+    '  const pending = [];',
+    '  const pump = () => {',
+    '    if (busy < limit && pending.length > 0) {',
+    '      busy++;',
+    '      pending.shift().begin();',
+    '    }',
+    '  };',
+    '  return { add: (job) => (pending.push(job), pump()), step0 };',
+    '}',
+  ].join('\n');
+  return {
+    'package.json': JSON.stringify({
+      name: 'limiter',
+      main: 'index.js',
+      scripts: { bench: 'node bench.js' },
+    }),
+    'index.js': "export { createQueue } from './src/queue.js';\n",
+    'src/queue.js': queue,
+    'src/steps.js': 'export const step0 = (x) => x;\n',
+    'bench.js':
+      "import { createQueue } from './index.js';\nexport function run(rounds) {\n  if (typeof rounds !== 'number') {\n    throw new TypeError('rounds');\n  }\n  return createQueue(rounds);\n}\n",
+  };
+}
+
+export async function checkBehaviorQuestion({ page, device, step, base, counted, shots }) {
+  const choose = async (el) => (device.hasTouch ? el.tap() : el.press('Enter'));
+  const files = limiterFiles();
+  const guard = 'if (busy < limit && pending.length > 0) {';
+  const at = files['src/queue.js'].split('\n').indexOf('    ' + guard) + 1;
+  const ask =
+    'Two jobs are running, the limit is two, and one is waiting. Does this block start the next job?';
+  const shot = async (name) => {
+    if (!shots) return;
+    await page.evaluate(() => document.activeElement?.scrollIntoView?.({ block: 'center' }));
+    // Let a panel finish fading in.
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${shots}/${name}.png` });
+  };
+  await step(
+    'a queue checked against its limit: predict, see the sample, run it with one value changed, open the line',
+    async () => {
+      const since = counted.length;
+      await page.goto(base + '/try/?from=home#repo=me%2Flimiter');
+      const box = page.locator('.project-question');
+      await box.waitFor({ timeout: 20000 });
+      assert.equal(await box.locator('h2').innerText(), ask);
+      assert.match(await box.locator('.pq-file').innerText(), /queue\.js/);
+      assert.equal(
+        (await box.locator('.pq-sample code').first().innerText()).split('\n')[0],
+        guard,
+      );
+      // The sample shows every input, the waiting job included, and keeps the
+      // outcome back until an answer.
+      const vis = box.locator('.pq-sample .pq-vis');
+      assert.equal(
+        await vis.getAttribute('aria-label'),
+        'Made-up sample: busy 2, limit 2, pending.length 1. Outcome hidden until you answer.',
+      );
+      assert.equal(await vis.locator('.pq-slot.on').count(), 2);
+      assert.equal(await vis.locator('.pq-job').count(), 1);
+      assert.equal(await vis.locator('.pq-job').innerText(), '?');
+      assert.match(await vis.locator('.pq-key').innerText(), /pending\.length\s*1/);
+      assert.equal(await box.getByText('Made-up sample', { exact: true }).count(), 1);
+      assert.doesNotMatch(await box.innerText(), /becomes 2 < 2|goes from 2 to 3|Hide this run/);
+      await box.scrollIntoViewIfNeeded();
+      await shot(`${device.hasTouch ? 'phone' : 'desk'}-1-question`);
+      // A wrong answer on the computer, the right one on the phone.
+      const pick = box.getByRole('button', {
+        name: device.hasTouch ? 'Leaves it waiting' : 'Starts the next job',
+        exact: true,
+      });
+      await choose(pick);
+      assert.equal(await box.locator('#pq-result strong').innerText(), 'Leaves it waiting');
+      assert.equal(
+        await box.locator('#pq-why').innerText(),
+        'busy < limit becomes 2 < 2, which is false, so the block is skipped.',
+      );
+      assert(await page.evaluate(() => document.activeElement.matches('.pq-feedback')));
+      assert.match(await vis.getAttribute('aria-label'), /Outcome: Leaves it waiting\.$/);
+      assert.equal(await vis.locator('.pq-job.held').count(), 1);
+      // The outcome is said once, not again inside the picture.
+      assert.equal(await box.getByText('Leaves it waiting', { exact: true }).count(), 1);
+      // The second run is separate from the answer above it, and takes focus.
+      await choose(box.getByRole('button', { name: 'Try limit 3' }));
+      const tryIt = box.locator('.pq-try');
+      assert.equal(await tryIt.getAttribute('aria-expanded'), 'true');
+      assert.equal(await tryIt.innerText(), 'Hide this run');
+      const alt = box.locator('.pq-alt');
+      await alt.waitFor();
+      assert(await alt.evaluate((el) => el === document.activeElement));
+      assert(
+        await alt.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return r.top >= 0 && r.top < innerHeight - 120;
+        }),
+        'the second run starts in view',
+      );
+      assert.equal(await alt.locator('h3').innerText(), 'What if limit is 3?');
+      assert.equal(await alt.locator('.pq-alt-out strong').innerText(), 'Starts the next job');
+      // What's on screen, less what only a screen reader hears.
+      const steps = await alt.locator('.pq-steps li').evaluateAll((items) =>
+        items.map((li) => {
+          const copy = li.cloneNode(true);
+          copy.querySelectorAll('.sr-only').forEach((el) => el.remove());
+          return copy.textContent.replace(/\s+/g, ' ').trim();
+        }),
+      );
+      assert.deepEqual(steps, [
+        'busy < limit → 2 < 3 is true',
+        'pending.length > 0 → 1 > 0 is true',
+        'busy++ → busy goes from 2 to 3',
+        'pending.shift().begin() → takes the waiting job from pending and calls .begin() on it',
+      ]);
+      assert.match(
+        await alt.locator('.pq-vis').getAttribute('aria-label'),
+        /^Made-up sample: busy 2, limit 3, pending\.length 1\. Outcome: Starts the next job\.$/,
+      );
+      assert.equal(await alt.locator('.pq-slot.new').count(), 1);
+      assert.equal(await box.locator('#pq-result strong').innerText(), 'Leaves it waiting');
+      await shot(`${device.hasTouch ? 'phone' : 'desk'}-2-compare`);
+      await choose(tryIt);
+      assert.equal(await box.locator('.pq-alt').count(), 0);
+      if (!device.hasTouch) assert(await tryIt.evaluate((el) => el === document.activeElement));
+      // The source opens at the guard and marks the whole statement.
+      const source = page.getByRole('button', { name: `Open line ${at} in src/queue.js` });
+      await choose(source);
+      const mark = page.locator('.drawer .cm-hl-step');
+      await mark.waitFor({ timeout: 15000 });
+      assert.equal((await mark.innerText()).trim(), guard);
+      assert.equal(await page.locator('.drawer .cm-hl-link').count(), 4);
+      await shot(`${device.hasTouch ? 'phone' : 'desk'}-3-source`);
+      if (device.hasTouch) await page.locator('.drawer .dr-x').tap();
+      else await page.keyboard.press('Escape');
+      await page.locator('.drawer').waitFor({ state: 'hidden' });
+      await page.waitForFunction(() => document.activeElement?.matches('.pq-source'));
+      // Only fixed counter names leave the page, never the code, the sample or the answer.
+      assert.doesNotMatch(
+        JSON.stringify(counted.slice(since)),
+        /busy|limit|pending|queue|waiting|Starts|begin|jobs?\b/,
+      );
+    },
+  );
+  if (!shots) return;
+  await step('the same question in dark mode with reduced motion (pictures only)', async () => {
+    const kind = device.hasTouch ? 'phone' : 'desk';
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    try {
+      await page.goto(base + '/try/?from=home#repo=me%2Flimiter');
+      const box = page.locator('.project-question');
+      await box.waitFor({ timeout: 20000 });
+      await box.scrollIntoViewIfNeeded();
+      await shot(`${kind}-4-dark-question`);
+      await choose(box.getByRole('button', { name: 'Leaves it waiting', exact: true }));
+      await choose(box.getByRole('button', { name: 'Try limit 3' }));
+      await box.locator('.pq-alt').waitFor();
+      await shot(`${kind}-5-dark-compare`);
+    } finally {
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+    }
+  });
+}

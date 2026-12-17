@@ -2333,9 +2333,17 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
     /^(index\.html|src\/(main|index|app)\.[cm]?[jt]sx?|src\/app\/(page|layout)\.[jt]sx?|app\/(page|layout)\.[jt]sx?|pages\/(index|_app)\.[jt]sx?|src\/pages\/(index|_app)\.[jt]sx?|main\.py|app\.py|manage\.py|bot\.py|server\.[cm]?[jt]s|index\.[cm]?[jt]s|main\.go|cmd\/[^/]+\/main\.go|src\/main\.rs|src\/lib\.rs|src\/App\.(vue|svelte|[jt]sx?)|electron\/main\.[cm]?[jt]s|src\/routes\/\+page\.svelte|src\/[\w-]+\/__main__\.py|[\w-]+\/__main__\.py)$/;
   const entries = new Set([...sig.mains, ...sig.bins].filter((p) => idx.has(p)));
   for (const f of files) if (ENTRY.test(f.p)) entries.add(f.p);
-  for (const s of Object.values(sig.scripts))
-    for (const m of String(s).matchAll(/([\w./-]+\.(?:[cm]?[jt]s|py))/g))
-      if (idx.has(m[1].replace(/^\.\//, ''))) entries.add(m[1].replace(/^\.\//, ''));
+  // A file that only a package script names is where that command starts (a benchmark, a release step), which
+  // says nothing about where the program itself starts. Remember the first script that names it.
+  /** @type {Map<string, string>} */
+  const runBy = new Map();
+  for (const [key, s] of Object.entries(sig.scripts))
+    for (const m of String(s).matchAll(/([\w./-]+\.(?:[cm]?[jt]s|py))/g)) {
+      const p = m[1].replace(/^\.\//, '');
+      if (!idx.has(p)) continue;
+      if (!entries.has(p)) runBy.set(p, key);
+      entries.add(p);
+    }
   files.forEach((f) => {
     if (entries.has(f.p)) f.entry = true;
   });
@@ -2390,6 +2398,11 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
     layersOk: { ui: uiOk, server: serverOk },
     partial: of > files.length,
   });
+  // (the top-ranked start keeps its place even when only a script names it: an app's "start" command)
+  const top = ranked.entries[0]?.p;
+  for (const [p, key] of runBy)
+    if (p !== top && /^[\w:.-]{1,24}$/.test(key)) files[idx.get(p)].runBy = key;
+  const spots = behaviorSpots({ files, idx, sig, top, heads });
 
   for (const f of files) delete f._t;
   return {
@@ -2401,6 +2414,7 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
     readme,
     readmeP,
     heads,
+    ...(spots.length ? { spots } : {}),
     cycles,
     assets,
     assetBytes,
@@ -2421,6 +2435,255 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
     // (a big project) how many files outside the sample had their imports followed, of how many there are
     ...(followed.read ? { followed: followed.read, followedOf: followed.of } : {}),
   };
+}
+
+// --------------------------------------------------------------------------- behavior spots
+// A few short excerpts of the project's own working code, from past the first lines a head keeps: an if that
+// compares two values, checks a type or returns early, or a default picked with || or ??. They are only
+// candidates: the question reader (src/atlas/projectQuestion.js) decides whether one makes a sound question.
+// Every excerpt starts on a line that begins in plain code, worked out by reading the whole file from the top;
+// the reading stops trusting a file at the first thing it can't follow. Nothing here is run or sent anywhere.
+const SPOT_KIND = {
+  JavaScript: 'js',
+  TypeScript: 'js',
+  Python: 'py',
+  Go: 'go',
+  C: 'c',
+  'C++': 'c',
+};
+const SPOT_IF = {
+  js: /^\s*if\s*\(/,
+  c: /^\s*if\s*\(/,
+  go: /^\s*if\s/,
+  py: /^\s*if\s/,
+};
+const SPOT_DEFAULT = {
+  js: /^\s*(?:(?:export\s+)?(?:const|let|var)\s+)?[\w$.]+\s*=\s*[\w$.]+\s*(?:\|\||\?\?)\s*(?:-?\d|true\b|false\b)/,
+  py: /^\s*[\w.]+\s*=\s*[\w.]+\s+or\s+-?\d/,
+};
+const JS_BEFORE_REGEX = new Set(
+  'return typeof case do else in of new delete void throw yield await instanceof'.split(' '),
+);
+
+/**
+ * For each line of a file, whether it begins in plain code: not inside a comment, a string, a template, a
+ * Python bracket or a continued line. After anything it can't follow, no later line counts.
+ * @param {string} text @param {'js' | 'py' | 'go' | 'c'} kind @returns {boolean[]}
+ */
+function codeStarts(text, kind) {
+  const starts = [true];
+  let state = 'code';
+  let quote = '';
+  let depth = 0; // Python brackets
+  const tpl = []; // JavaScript: open braces inside each template's ${ }
+  let prev = ''; // JavaScript: what came before a slash, to tell a regex from a division
+  let word = '';
+  let cls = false; // inside a regex [class]
+  const n = text.length;
+  let i = 0;
+  if (kind === 'js' && text.startsWith('#!')) state = 'line';
+  const line = (clean) => starts.push(clean);
+  for (; i < n; i++) {
+    const c = text[i];
+    const d = text[i + 1];
+    if (c === '\n') {
+      if (state === 'line') state = 'code';
+      if (state === 'str' || state === 'regex') break; // an unclosed quote: stop trusting the file
+      line(
+        state === 'code' &&
+          !tpl.length &&
+          (kind !== 'py' || depth === 0) &&
+          text[i - 1] !== '\\' &&
+          !(text[i - 1] === '\r' && text[i - 2] === '\\'),
+      );
+      if (kind === 'js' && word) ((prev = JS_BEFORE_REGEX.has(word) ? '(' : 'a'), (word = ''));
+      continue;
+    }
+    if (state === 'line') continue;
+    if (state === 'block') {
+      if (c === '*' && d === '/') ((state = 'code'), i++);
+      continue;
+    }
+    if (state === 'str' || state === 'tpl' || state === 'raw' || state === 'triple') {
+      if (c === '\\' && state !== 'raw') {
+        if (d === '\n') line(false);
+        i++;
+        continue;
+      }
+      if (state === 'triple') {
+        if (text.startsWith(quote, i)) ((state = 'code'), (i += 2), (prev = 'a'));
+        continue;
+      }
+      if (state === 'tpl' && c === '$' && d === '{') {
+        tpl.push(0);
+        state = 'code';
+        prev = '(';
+        i++;
+        continue;
+      }
+      if (c === quote) ((state = 'code'), (prev = 'a'));
+      continue;
+    }
+    if (state === 'regex') {
+      if (c === '\\') i++;
+      else if (c === '[') cls = true;
+      else if (c === ']') cls = false;
+      else if (c === '/' && !cls) ((state = 'code'), (prev = 'a'));
+      continue;
+    }
+    // plain code
+    if (/[\w$]/.test(c)) {
+      word += c;
+      continue;
+    }
+    if (word) ((prev = kind === 'js' && JS_BEFORE_REGEX.has(word) ? '(' : 'a'), (word = ''));
+    if (/\s/.test(c)) continue;
+    if (kind === 'py') {
+      if (c === '#') {
+        state = 'line';
+        continue;
+      }
+      if (c === '"' || c === "'") {
+        if (text.startsWith(c.repeat(3), i)) ((state = 'triple'), (quote = c.repeat(3)), (i += 2));
+        else ((state = 'str'), (quote = c));
+        continue;
+      }
+      if ('([{'.includes(c)) depth++;
+      else if (')]}'.includes(c)) depth = Math.max(0, depth - 1);
+      continue;
+    }
+    if (c === '/' && d === '/') {
+      state = 'line';
+      continue;
+    }
+    if (c === '/' && d === '*') {
+      state = 'block';
+      i++;
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      // a C++ raw string R"( … )" can hold anything: stop here
+      if (kind === 'c' && c === '"' && /R$/.test(text.slice(Math.max(0, i - 3), i))) break;
+      state = 'str';
+      quote = c;
+      continue;
+    }
+    if (c === '`') {
+      if (kind === 'js') ((state = 'tpl'), (quote = '`'));
+      else if (kind === 'go') ((state = 'raw'), (quote = '`'));
+      else break;
+      continue;
+    }
+    if (kind === 'js') {
+      if (c === '/') {
+        if (!prev || '(,=:[!&|?{};+-*%<>~^}'.includes(prev)) {
+          state = 'regex';
+          cls = false;
+          continue;
+        }
+      }
+      if (tpl.length) {
+        if (c === '{') tpl[tpl.length - 1]++;
+        else if (c === '}') {
+          if (tpl[tpl.length - 1] === 0) {
+            tpl.pop();
+            state = 'tpl';
+            quote = '`';
+            continue;
+          }
+          tpl[tpl.length - 1]--;
+        }
+      }
+    }
+    prev = c;
+  }
+  // every line after the point the reading stopped trusting
+  const total = text.split('\n').length;
+  while (starts.length < total) starts.push(false);
+  return starts.slice(0, total);
+}
+
+/**
+ * Candidate excerpts from the main code: the top-ranked start, the declared main and commands, and what they
+ * import (two steps at most). At most 6 files, 10 excerpts a file and 7 lines an excerpt: room for a short
+ * if, its closing line and the line after it, which tells whether an else follows.
+ */
+function behaviorSpots({ files, idx, sig, top, heads }) {
+  const roots = [top, ...sig.mains, ...sig.bins].filter((p) => p && idx.has(p));
+  /** @type {Map<number, number>} */
+  const depth = new Map();
+  let edge = roots.map((p) => idx.get(p));
+  for (const i of edge) depth.set(i, 0);
+  for (let d = 1; d <= 2 && edge.length; d++) {
+    const next = [];
+    for (const i of edge)
+      for (const j of files[i].imp || [])
+        if (!depth.has(j)) {
+          depth.set(j, d);
+          next.push(j);
+        }
+    edge = next;
+  }
+  const headLines = new Map(
+    heads.map((h) => [h.p, h.head.split('\n').length - (h.head.length >= 3200 ? 1 : 0)]),
+  );
+  const chosen = [...depth.entries()]
+    .map(([i, d]) => ({ f: files[i], d }))
+    .filter(
+      ({ f, d }) =>
+        f._t &&
+        SPOT_KIND[f.lang] &&
+        !/\.(jsx|tsx)$/.test(f.p) &&
+        !f.vendored &&
+        f.sub !== 'tests' &&
+        f.sub !== 'docs' &&
+        (d === 0 || f.layer !== 'support') &&
+        !TESTY.test(f.p) &&
+        !DOCSY.test(f.p),
+    )
+    .sort((a, b) => a.d - b.d || b.f.used - a.f.used || b.f.lines - a.f.lines)
+    .slice(0, 6);
+  const out = [];
+  let budget = 24000;
+  for (const { f } of chosen) {
+    const kind = SPOT_KIND[f.lang];
+    const lines = f._t.split('\n');
+    const clean = codeStarts(f._t, kind);
+    const skip = headLines.get(f.p) || 0;
+    const found = [];
+    for (let i = skip; i < lines.length; i++) {
+      const t = lines[i];
+      if (!clean[i] || t.length > 160) continue;
+      const cond = SPOT_IF[kind].test(t);
+      const fallback = SPOT_DEFAULT[kind]?.test(t);
+      if (!cond && !fallback) continue;
+      // conditions that compare, check a type, or end in return, throw or raise
+      const near = lines.slice(i, i + 2).join('\n');
+      const strong = /[^<>=-][<>]=?[^<>=]|typeof|isinstance/.test(t);
+      if (cond && !strong && !/\b(?:return|throw|raise)\b/.test(near)) continue;
+      /** @type {[number, string][]} */
+      const rows = [];
+      for (let j = i; j < Math.min(lines.length, i + 7); j++) {
+        if (j > i && !clean[j] && !/^\s*$/.test(lines[j])) break;
+        if (lines[j].length > 160) break;
+        rows.push([j + 1, lines[j].replace(/\r$/, '')]);
+      }
+      found.push({ at: i, weight: strong ? 2 : 1, rows });
+    }
+    const keep = found
+      .sort((a, b) => b.weight - a.weight || a.at - b.at)
+      .slice(0, 10)
+      .sort((a, b) => a.at - b.at);
+    /** @type {[number, string][]} */
+    const rows = [];
+    for (const w of keep)
+      for (const r of w.rows) if (!rows.length || rows[rows.length - 1][0] < r[0]) rows.push(r);
+    const size = rows.reduce((a, r) => a + r[1].length + 8, 0);
+    if (!rows.length || size > budget) continue;
+    budget -= size;
+    out.push({ p: f.p, rows });
+  }
+  return out;
 }
 
 // --------------------------------------------------------------------------- search, file lists, sizes

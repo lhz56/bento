@@ -15,7 +15,12 @@ import { fileURLToPath } from 'node:url';
 import { fakePrivatePull } from '../test/fixtures/private-pull.mjs';
 import { checkCheckout } from './web-checkout.mjs';
 import { checkHome } from './web-home.mjs';
-import { basketFiles, checkProjectQuestion } from './web-project-question.mjs';
+import {
+  basketFiles,
+  checkBehaviorQuestion,
+  checkProjectQuestion,
+  limiterFiles,
+} from './web-project-question.mjs';
 import { checkQuizJourney } from './web-quiz-journey.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -173,8 +178,15 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       'const rows = new Map();\nexport const save = (key, value) => rows.set(key, value);\nexport const load = (key) => rows.get(key);',
   };
   const basket = basketFiles();
+  const limiter = limiterFiles();
   const filesOf = (url) =>
-    /\bme\/shop\b/.test(url) ? SHOP : /\bme\/basket\b/.test(url) ? basket : FILES;
+    /\bme\/shop\b/.test(url)
+      ? SHOP
+      : /\bme\/basket\b/.test(url)
+        ? basket
+        : /\bme\/limiter\b/.test(url)
+          ? limiter
+          : FILES;
   const asked = [];
   let limited = false; // GitHub's hourly limit reached
   // a private repo of yours: GitHub answers only with your token, and only through its API
@@ -426,6 +438,10 @@ for (const { label, type, device, launch = {} } of browsers.filter(
             { filename: 'src/old.js', status: 'removed', additions: 0, deletions: 9 },
           ],
         }),
+      );
+    if (/\/repos\/me\/limiter\b/.test(url))
+      return route.fulfill(
+        json({ full_name: 'me/limiter', description: 'A job queue', private: false, owner: {} }),
       );
     if (/\/repos\/me\/basket\b/.test(url))
       return route.fulfill(
@@ -2141,6 +2157,8 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   await checkHome({ page, browser, device, step, base, counted });
   await checkQuizJourney({ page, device, step, root, base, counted, countedAction, asked });
   await checkProjectQuestion({ page, device, step, base, counted, countedAction, asked, basket });
+  // (PQ_SHOTS=folder keeps a picture of each state)
+  await checkBehaviorQuestion({ page, device, step, base, counted, shots: process.env.PQ_SHOTS });
   await checkCheckout({ page, device, step, base, counted, countedAction, asked });
 
   await step('/try opens again', async () => {

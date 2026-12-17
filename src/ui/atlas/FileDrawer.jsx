@@ -7,6 +7,7 @@ import { used } from '../../web.js';
 import Brand from '../Brand.jsx';
 import { useDialog } from '../a11y.js';
 import Editor from '../EditorLazy.jsx';
+import { sameLines } from '../../atlas/sourceMatch.js';
 import Md from '../Md.jsx';
 import { TourCard } from './Tour5.jsx';
 
@@ -206,14 +207,7 @@ export function Drawer({
   const splitTabs = phone || fromQuestion;
   const stale = useMemo(() => {
     if (!fromQuestion || text == null) return false;
-    const end = asked - 1 + proof.code.split('\n').length;
-    return (
-      text
-        .split(/\r?\n/, end)
-        .slice(asked - 1)
-        .join('\n')
-        .trim() !== proof.code
-    );
+    return !sameLines(text, asked, proof.code);
   }, [fromQuestion, asked, text, proof]);
   // the line to open at: the one asked for, or (a step of the 5-step walk) the one its code says matters
   const line = useMemo(
@@ -263,7 +257,14 @@ export function Drawer({
       : {};
   // the line an answer pointed at: scrolled to the middle and lit, once the code is in (the editor loads late)
   const editor = useRef(/** @type {any} */ (null));
-  const lineMarks = useMemo(() => (line ? { step: line } : undefined), [line]);
+  // A question's evidence can span a few lines: mark the whole statement, with
+  // its first line as the step.
+  const span = fromQuestion && line ? proof.code.split('\n').length : 1;
+  const lineMarks = useMemo(
+    () =>
+      line ? { step: line, ...(span > 1 ? { link: [line, line + span - 1] } : {}) } : undefined,
+    [line, span],
+  );
   useEffect(() => {
     if (!line || text == null) return undefined;
     let tries = 0;
@@ -336,7 +337,7 @@ export function Drawer({
           <span className="dr-layer" style={{ '--c': lcolor }}>
             {lname}
           </span>
-          {file.entry && (
+          {file.entry && !file.runBy && (
             <span className="dr-layer" style={{ '--c': 'var(--mint)' }}>
               starts here
             </span>
