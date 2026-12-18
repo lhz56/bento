@@ -1,5 +1,6 @@
 // Both paths use actual buttons. smoke-web intercepts analytics and the clipboard.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { returnStateFor } from './web-quiz-journey.mjs';
 
 export async function checkCheckout({ page, device, step, base, counted, countedAction, asked }) {
@@ -348,8 +349,11 @@ export async function checkCheckout({ page, device, step, base, counted, counted
             }),
           );
           await windows.goto(base + '/');
-          const dest =
-            'https://github.com/lhz56/bento-releases/releases/download/v0.3.15/Bento-0.3.15-x64.exe';
+          // (whichever release's installer site/main.js offers)
+          const dest = /const WINDOWS_BUILD =\s*'([^']+)'/.exec(
+            fs.readFileSync(new URL('../site/main.js', import.meta.url), 'utf8'),
+          )[1];
+          assert.match(dest, /\/releases\/download\/v[\d.]+\/Bento-[\d.]+-x64\.exe$/);
           assert.equal(await windows.locator('.hero [data-dl]').getAttribute('href'), dest);
           const links = await windows
             .locator('a[href$=".exe"]')

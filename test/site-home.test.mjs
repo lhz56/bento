@@ -2,7 +2,7 @@
 // badges above the title, the box for a project or pull request, the three projects, the React challenge and PR #3,
 // the original recording and the downloads, with the header's GitHub star count read live from GitHub (never written
 // into the page). The shipping quiz and the cutaway are gone while /check/ and its old links stay, the box keeps the
-// pasted project out of the request, the Windows build is 0.3.15, the anchors land, and every ?v= on the site's own
+// pasted project out of the request, every Windows link is one installer, the anchors land, and every ?v= on the site's own
 // files is the hash of what ships (so a changed file is never served from an old cache).
 // node test/site-home.test.mjs
 import crypto from 'node:crypto';
@@ -186,13 +186,14 @@ check(
     /count\('click', 'home-paste'\)/.test(main),
   'the pasted project travels in the fragment only, counted as a paste',
 );
-const exe =
-  'https://github.com/lhz56/bento-releases/releases/download/v0.3.15/Bento-0.3.15-x64.exe';
+// (the installer the site offers: WINDOWS_BUILD in site/main.js, moved to each release's build)
+const exe = /const WINDOWS_BUILD =\s*'([^']+)'/.exec(main)?.[1] || '(no WINDOWS_BUILD)';
 check(
   (home.match(/Bento-[\d.]+-x64\.exe/g) || []).length === 3 &&
     home.split(exe).length - 1 === 3 &&
-    main.includes(`'${exe}'`),
-  'every Windows link is the 0.3.15 installer',
+    main.includes(`'${exe}'`) &&
+    /\/releases\/download\/v([\d.]+)\/Bento-\1-x64\.exe$/.test(exe),
+  `every Windows link is the same installer (${exe.split('/').pop()})`,
 );
 check(
   (hero.match(/data-dl/g) || []).length >= 1 &&
