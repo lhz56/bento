@@ -13,6 +13,11 @@ const OPS = {
   analyze: (root, meta) => atlas.analyze(root, meta),
   search: (root, words) => atlas.search(root, words),
   codeFiles: (root) => atlas.codeFiles(root),
+  localChanges: (root, git, track) =>
+    require('./local-changes.cjs').readLocalChanges(root, git, null, track),
+  reviewLinks: (root, git, scan) =>
+    require('./local-changes.cjs').readReviewLinks(root, git, scan, scan.track),
+  lastCommit: (root, git, head) => require('./local-changes.cjs').readLastCommit(root, git, head),
   dirSize: (dir) => atlas.dirSize(dir),
   remove: (p) => fs.promises.rm(p, { recursive: true, force: true }).then(() => true),
   localClones: (names, fulls) => findproject.localClones(names, fulls),

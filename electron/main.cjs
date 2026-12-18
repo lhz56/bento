@@ -307,6 +307,18 @@ if (!MAC)
       }
     } catch {}
   });
+// Closing the last Mac window leaves the app and its agent socket alive.
+// A Dock click and a review request may arrive during the same disk read.
+async function reopenWindow() {
+  if (win && !win.isDestroyed()) return;
+  const place = OFFSCREEN
+    ? null
+    : await fsp
+        .readFile(WIN_FILE, 'utf8')
+        .then(JSON.parse)
+        .catch(() => null);
+  if (!win || win.isDestroyed()) createWindow(place);
+}
 function createWindow(saved) {
   if (OFFSCREEN && process.platform === 'darwin') app.setActivationPolicy?.('accessory');
   const place = OFFSCREEN
@@ -575,15 +587,7 @@ app.whenReady().then(async () => {
       if (win && !win.isDestroyed()) win.webContents.send('update:state', st);
     },
   });
-  app.on('activate', async () => {
-    if (BrowserWindow.getAllWindows().length === 0)
-      createWindow(
-        await fsp
-          .readFile(WIN_FILE, 'utf8')
-          .then(JSON.parse)
-          .catch(() => null),
-      );
-  });
+  app.on('activate', reopenWindow);
 });
 // For every page Bento ever has (the window, lesson pages in their frames): no webviews, no new windows (a link opens in
 // your browser instead), and the window itself never navigates or redirects away from Bento, where a website would
@@ -649,6 +653,7 @@ app.on('window-all-closed', () => {
 // What the IPC modules (./ipc) share with this file. Getters keep values live: a module always sees the current
 // window, the current settings and so on, however late they were set.
 const ctx = {
+  reopenWindow,
   get BadInput() {
     return BadInput;
   },
@@ -739,6 +744,7 @@ ctx.add(require('./ipc/ask.cjs')(ctx));
 ctx.add(require('./ipc/folders.cjs')(ctx));
 ctx.add(require('./ipc/github.cjs')(ctx));
 ctx.add(require('./ipc/files.cjs')(ctx));
+ctx.add(require('./ipc/examples.cjs')(ctx));
 ctx.add(require('./ipc/atlas.cjs')(ctx));
 ctx.add(require('./ipc/store.cjs')(ctx));
 ctx.add(require('./ipc/search.cjs')(ctx));

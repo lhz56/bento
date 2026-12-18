@@ -100,6 +100,7 @@ contextBridge.exposeInMainWorld('bento', {
             (e) => ipcRenderer.send('agent:reply', id, { error: String(e?.message || e) }),
           );
       ipcRenderer.on('agent:call', h);
+      ipcRenderer.send('agent:ready');
       return () => ipcRenderer.removeListener('agent:call', h);
     },
   },
@@ -156,6 +157,20 @@ contextBridge.exposeInMainWorld('bento', {
   },
   quick: (model, prompt) => call('quick', { model, prompt }),
   openFolder: () => call('folder:open'),
+  pickChanges: (root) => call('folder:pick-changes', root),
+  localChanges: (id) => call('folder:changes', id),
+  reviewPoint: (id, token, action) => call('folder:review-point', id, token, action),
+  reviewedAt: (root) => call('folder:reviewed-at', root),
+  reviewPointCount: () => call('folder:point-count'),
+  forgetReviewPoints: () => call('folder:forget-points'),
+  reviewLinks: (id, scope, stamp) => call('folder:review-links', id, scope, stamp),
+  lastCommit: (id, head) => call('folder:last-commit', id, head),
+  // a fixed, illustrative example chosen by id: never anything from the review itself
+  reviewExample: {
+    preview: (id) => call('example:preview', String(id)),
+    save: (id) => call('example:save', String(id)),
+    show: () => call('example:show'),
+  },
   readFile: (root, rel) => call('folder:read', root, rel),
   ghMe: () => call('gh:me'),
   ghRepos: () => call('gh:repos'),

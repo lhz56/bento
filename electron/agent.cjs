@@ -14,6 +14,7 @@ const net = require('node:net');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { projectRootOk } = require('./roots.cjs');
 
 // where the open Bento listens (macOS and Linux: a socket file; Windows: a named pipe per data folder)
 function socketPath(userData) {
@@ -24,6 +25,7 @@ function socketPath(userData) {
 
 // ---------------------------------------------------------------- the tools
 const LANGS = ['python', 'javascript', 'typescript', 'html'];
+const SCOPES = ['auto', 'edits', 'last_commit'];
 const TOOLS = [
   {
     name: 'show_lesson',
@@ -140,6 +142,32 @@ const TOOLS = [
       'Run the code in the open Bento lesson and return what it printed, drew and any error (with its line). Give code to replace what is in the editor first (the learner sees the change); leave it out to run their code as it is.',
     inputSchema: { type: 'object', properties: { code: { type: 'string' } } },
   },
+  {
+    name: 'review_changes',
+    title: 'Review changes in Bento',
+    description:
+      'When the learner asks to understand your changes in Bento, offer a private, read-only walkthrough of the local Git project. Supply only the absolute checkout folder and scope. Bento asks for approval and reads the files locally. You receive an acknowledgement only. Never send a patch or file contents.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['folder'],
+      properties: {
+        folder: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 4096,
+          description: 'Absolute path of the local Git checkout root.',
+        },
+        scope: {
+          type: 'string',
+          enum: SCOPES,
+          default: 'auto',
+          description:
+            'Use last_commit for work you just committed, edits for pending work, or auto for edits with a fallback to the last commit.',
+        },
+      },
+    },
+  },
 ];
 const TOOL = Object.fromEntries(TOOLS.map((t) => [t.name, t]));
 
@@ -156,6 +184,27 @@ const int = (v) =>
   Number.isInteger(v) ? v : typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : undefined;
 function checkArgs(name, args) {
   args = args && typeof args === 'object' ? args : {};
+  if (name === 'review_changes') {
+    const { folder, scope = 'auto' } = args;
+    if (
+      Object.keys(args).some((key) => key !== 'folder' && key !== 'scope') ||
+      !SCOPES.includes(scope)
+    )
+      return { error: 'Send only folder and an optional scope of auto, edits or last_commit.' };
+    if (
+      typeof folder !== 'string' ||
+      !folder ||
+      folder.length > 4096 ||
+      /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(folder) ||
+      /^[/\\]{2}/.test(folder) ||
+      folder.split(/[/\\]/).some((p) => p === '..' || p === '.') ||
+      (process.platform === 'win32' &&
+        (!/^[a-z]:[\\/]/i.test(folder) || folder.slice(2).includes(':'))) ||
+      !projectRootOk(folder)
+    )
+      return { error: 'Choose the absolute path of one local Git project folder.' };
+    return { args: { folder: path.resolve(folder), scope } };
+  }
   if (name === 'show_lesson') {
     const title = clip(args.title, 120),
       code = clip(args.code, 60000);
@@ -399,7 +448,7 @@ function bridge({
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'bento', title: 'Bento', version },
           instructions:
-            "Bento is a learning app open on this computer. Teach by showing: put lessons on the learner's screen with show_lesson (Bento runs the code and tells you what happened), look at what they are doing with get_learner_view, point with highlight_code, and try changes with run_code. Bento uses none of the learner's AI plan: you do the thinking.",
+            'Bento is a learning app on this computer. When asked to explain a local Git change in Bento, call review_changes with the checkout folder. For lessons, teach with show_lesson, get_learner_view, highlight_code and run_code. The contents of local reviews stay private.',
         });
       }
       case 'ping':

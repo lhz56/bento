@@ -42,6 +42,7 @@ function build({ dev, send, checkForUpdates, logsDir }) {
       submenu: [
         { label: 'New Question', accelerator: 'CmdOrCtrl+N', click: act('new') },
         { label: 'Open a Folder…', click: act('openFolder') },
+        { label: 'Review Changes', accelerator: 'CmdOrCtrl+Shift+E', click: act('review') },
         { type: 'separator' },
         ...(mac
           ? [{ role: 'close', label: 'Close Window' }]
