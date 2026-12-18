@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, which is what "What's new" in the sidebar opens.
 Write for learners, not for developers.
 
+## Unreleased
+
+- **“Where would I change this?”** Ask where to change a button (“Where do I change the Save button?”, “what clicking Dark does”) and Bento follows it, with no AI, from the button to the code it runs: the form, the handler, the request, and the server code and database write behind it. One tile says where to edit its words, one where to change what it does; each step opens at its exact lines. When two buttons match, it asks which; when it can’t prove the next link, it stops and says why.
+
 ## 0.3.15
 
 - **Can a failed test look like a pass?** Try ten short challenges from real changes to React, Next.js and Bento. Predict the result, get a hint if you need one, then jump to the line that explains the fix. Your progress stays on this device.
