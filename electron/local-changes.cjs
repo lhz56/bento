@@ -54,6 +54,8 @@ async function inspect(abs) {
 }
 
 // Never traverse a link, including an intermediate folder replaced by one.
+const SECOND = 1_000_000_000n;
+
 function diskVersions(root, fileMode) {
   const parents = new Map();
   return async (p, index) => {
@@ -71,12 +73,16 @@ function diskVersions(root, fileMode) {
     if (!st.isFile()) return { skip: true };
     const mode = !fileMode && index ? index.mode : st.mode & 0o100n ? '100755' : '100644';
     const stamp = index?.stamp;
+    // Git for Windows keeps whole seconds (no nanoseconds) and its own idea of ctime. There, match as Git does:
+    // the size and the second it was written. A file too big to read would otherwise always look edited.
+    const coarse = !!stamp && stamp.mtime % SECOND === 0n && stamp.ctime % SECOND === 0n;
     if (
       stamp &&
       index.mode === mode &&
       stamp.size === st.size &&
-      stamp.mtime === st.mtimeNs &&
-      stamp.ctime === st.ctimeNs
+      (coarse
+        ? stamp.mtime / SECOND === st.mtimeNs / SECOND
+        : stamp.mtime === st.mtimeNs && stamp.ctime === st.ctimeNs)
     )
       return index;
     return { mode, st };
