@@ -11,11 +11,13 @@ import { fileURLToPath } from 'node:url';
 // (git reads no settings from the computer it runs on; an empty file, since Windows' git can't read \\.\nul)
 const EMPTY_GITCONFIG = path.join(os.tmpdir(), 'bento-test-empty.gitconfig');
 fs.writeFileSync(EMPTY_GITCONFIG, '');
+// (on Windows the temp folder is inside AppData, which Bento never opens as a project: test projects go in home)
+const TEST_BASE = process.platform === 'win32' ? os.homedir() : os.tmpdir();
 
 const require = createRequire(import.meta.url);
 const axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const temp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-return-')));
+const temp = fs.realpathSync.native(fs.mkdtempSync(path.join(TEST_BASE, 'bento-return-')));
 const profile = path.join(temp, 'user');
 const folder = path.join(temp, 'corner-store');
 const dir = path.join(profile, 'review-points');

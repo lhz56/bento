@@ -41,6 +41,15 @@ if (!exe || !fs.existsSync(exe)) {
 
 // a little project to open: one real file, a link to a file outside it, a linked folder leading outside it
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-guards-'));
+// (the review checks read their test projects the way the app reads a picked folder: on Windows the temp folder is
+// inside AppData, which Bento never opens as a project, so there they go in the home folder)
+const reviewTmp =
+  process.platform === 'win32'
+    ? fs.realpathSync.native(fs.mkdtempSync(path.join(os.homedir(), 'bento-guards-review-')))
+    : tmp;
+// (GitHub's Linux virtual screen runs hidden windows with a stopped animation clock: motion can't be judged there,
+// and the same check runs on the Mac and Windows)
+const motionJudged = !(process.env.CI && process.platform === 'linux');
 const proj = path.join(tmp, 'proj'),
   outside = path.join(tmp, 'outside');
 fs.mkdirSync(path.join(proj, 'src'), { recursive: true });
@@ -99,15 +108,18 @@ const call = (fn, arg) =>
 
 const REFUSED = /didn’t look right/; // what Bento says to a request that isn't allowed
 await step('review real local Git edits, check an answer and refresh without saving the diff', () =>
-  checkLocalReview(app, p, tmp),
+  checkLocalReview(app, p, reviewTmp),
 );
 await step(
   'open a review on a test’s steps, follow up on exact lines and share only a fixed example',
-  () => checkReviewStory(app, p, tmp),
+  () => checkReviewStory(app, p, reviewTmp),
 );
 await step(
   'review motion stays brief, keeps a recheck in place and rests with reduced motion',
-  () => checkReviewMotion(app, p, tmp),
+  () =>
+    motionJudged
+      ? checkReviewMotion(app, p, reviewTmp)
+      : console.log('  (skipped on the Linux virtual screen: its animation clock doesn’t run)'),
 );
 await step('a project folder opens and its own files read', async () => {
   // "Open a folder…", with the dialog answered for it (a person would pick the folder)
@@ -414,5 +426,6 @@ await step('a crashed page comes back by itself, and the crash is logged', async
 
 await app.close();
 fs.rmSync(tmp, { recursive: true, force: true });
+if (reviewTmp !== tmp) fs.rmSync(reviewTmp, { recursive: true, force: true });
 console.log(fail ? `\n${fail} guard${fail > 1 ? 's' : ''} failed.` : '\nThe guard rails hold.');
 process.exit(fail ? 1 : 0);
