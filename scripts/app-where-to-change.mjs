@@ -10,7 +10,9 @@ import { signupFiles } from './web-where-to-change.mjs';
 
 /** A throwaway copy of the sign-up project, opened as your own folder. Returns its path. */
 export async function openSignupFolder(app, p) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-where-'));
+  // (on Windows the temp folder is inside AppData, which Bento never opens as a project: there it goes in home)
+  const base = process.platform === 'win32' ? os.homedir() : os.tmpdir();
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(base, 'bento-where-')));
   for (const [file, text] of Object.entries(signupFiles())) {
     fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
     fs.writeFileSync(path.join(dir, file), text);
@@ -20,7 +22,8 @@ export async function openSignupFolder(app, p) {
   }, dir);
   await p.click('.side nav button:has-text("Explore")');
   await p.click('.gtabs button:has-text("Code")');
-  await p.click('button:has-text("Open a folder on this Mac")');
+  // (Windows says "PC" where the Mac app says "Mac": src/winwords.js)
+  await p.click('button:text-matches("Open a folder on this (Mac|PC)")');
   await p.waitForSelector('.ab-nav', { timeout: 30000 });
   await p.locator('.where-change').waitFor({ timeout: 10000 });
   return dir;
