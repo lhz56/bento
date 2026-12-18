@@ -19,7 +19,7 @@ const EMPTY_GITCONFIG = path.join(os.tmpdir(), 'bento-test-empty.gitconfig');
 fs.writeFileSync(EMPTY_GITCONFIG, '');
 
 function repo(t, name) {
-  const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-fixture-')));
+  const temp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-fixture-')));
   t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 3 }));
   const root = path.join(temp, name);
   fs.mkdirSync(root);

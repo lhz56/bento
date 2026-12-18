@@ -15,7 +15,7 @@ fs.writeFileSync(EMPTY_GITCONFIG, '');
 const require = createRequire(import.meta.url);
 const axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-return-')));
+const temp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-return-')));
 const profile = path.join(temp, 'user');
 const folder = path.join(temp, 'corner-store');
 const dir = path.join(profile, 'review-points');
