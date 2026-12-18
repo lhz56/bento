@@ -7,6 +7,9 @@
 import { _electron as electron } from 'playwright-core';
 import fs from 'node:fs';
 import { fakePrivatePull } from '../test/fixtures/private-pull.mjs';
+import { checkLocalReview } from './check-local-review.mjs';
+import { checkReviewStory } from './check-review-story.mjs';
+import { checkReviewMotion } from './check-review-motion.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,6 +98,17 @@ const call = (fn, arg) =>
   );
 
 const REFUSED = /didn’t look right/; // what Bento says to a request that isn't allowed
+await step('review real local Git edits, check an answer and refresh without saving the diff', () =>
+  checkLocalReview(app, p, tmp),
+);
+await step(
+  'open a review on a test’s steps, follow up on exact lines and share only a fixed example',
+  () => checkReviewStory(app, p, tmp),
+);
+await step(
+  'review motion stays brief, keeps a recheck in place and rests with reduced motion',
+  () => checkReviewMotion(app, p, tmp),
+);
 await step('a project folder opens and its own files read', async () => {
   // "Open a folder…", with the dialog answered for it (a person would pick the folder)
   await app.evaluate(({ dialog }, dir) => {

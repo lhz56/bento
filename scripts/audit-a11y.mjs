@@ -1,4 +1,5 @@
-// Every main screen, in light and dark, checked with axe-core (WCAG AA, contrast included): Home, the path, Explore,
+// Every main screen, in light and dark, checked with axe-core (WCAG AA, contrast included): Home, a local review with
+// its follow-ups and example preview, the path, Explore,
 // clever ideas, puzzles, the playgrounds, the map, words, a project's Atlas, the Snake question, a PR, a lesson, settings, ⌘K, the model picker,
 // and the sidebar closed. It sets up what it needs itself (a pretend AI writes the lesson), so it costs nothing.
 //
@@ -116,6 +117,53 @@ const nav = async (group, tab) => {
 const pass = async (theme) => {
   await nav('Learn');
   await audit('home', theme);
+  await p.getByRole('button', { name: 'Connect your coding agent', exact: true }).click();
+  await p.waitForSelector('.agent-setup .cmd');
+  await audit('connect an agent', theme);
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.agent-setup', { state: 'detached' });
+  // The offline sample review: its opening, after a prediction, an answer to a
+  // follow-up and the example preview.
+  await p.getByRole('button', { name: 'Try an example', exact: true }).click();
+  await p.waitForSelector('.quick-review .pull-quiz');
+  await audit('local review', theme);
+  const action = (name) => p.getByRole('button', { name, exact: true }).click();
+  await action('Check my prompt');
+  await action('Compare');
+  // Opening immediately after Compare must keep focus inside the dialog.
+  await p.getByRole('button', { name: 'Draft fix prompt', exact: true }).press('Enter');
+  await p.waitForSelector('.fix-sheet textarea:focus');
+  await audit('fix prompt', theme);
+  for (const [key, control] of [
+    ['Shift+Tab', '.ib'],
+    ['Shift+Tab', '.btn:last-child'],
+    ['Tab', '.ib'],
+    ['Tab', 'textarea'],
+  ]) {
+    await p.keyboard.press(key);
+    await p.waitForSelector('.fix-sheet ' + control + ':focus', { timeout: 3000 });
+  }
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.check-next button:focus');
+  await p.waitForSelector('.review-need.is-disagree');
+  await audit('request comparison', theme);
+  await action('Try sample fix');
+  await p.waitForSelector('.need-state:has-text("Test now agrees")');
+  await audit('rechecked requests', theme);
+  await action('Reset sample');
+  await p.waitForSelector('.review-need.is-disagree');
+  await action('60-second review');
+  await p.locator('.quick-review .pull-quiz button:text-is("5")').click();
+  await p.waitForSelector('.quick-review .followup-asks');
+  await p.getByRole('button', { name: 'What was it before?', exact: true }).click();
+  await p.waitForSelector('.followup-answer');
+  await audit('review follow-up', theme);
+  await p.getByRole('button', { name: 'Share an example', exact: true }).click();
+  await p.waitForSelector('.share-sheet iframe');
+  await audit('share an example', theme);
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.share-sheet', { state: 'detached' });
+  await p.getByRole('button', { name: 'Back to previous screen', exact: true }).click();
   await nav('Path');
   await audit('path', theme);
   await nav('Explore', 'Code');

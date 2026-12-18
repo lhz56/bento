@@ -1588,10 +1588,38 @@ if (process.platform !== 'win32') {
   const { lessonFromAgent, describeRun, describeView, agentCommand, agentName } =
     await import('../src/agent.js');
   check(
-    TOOLS.map((t) => t.name).join() === 'show_lesson,get_learner_view,highlight_code,run_code' &&
+    TOOLS.map((t) => t.name).join() ===
+      'show_lesson,get_learner_view,highlight_code,run_code,review_changes' &&
       TOOLS.every((t) => t.inputSchema?.type === 'object' && t.description.length > 40),
-    'four tools, each with a schema and a description',
+    'five tools, each with a schema and a description',
     TOOLS.map((t) => t.name).join(),
+  );
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const folder = path.join(os.homedir(), 'Projects', 'Study folder');
+  const request = (args) => checkArgs('review_changes', args);
+  check(
+    request({ folder }).args?.scope === 'auto' &&
+      ['auto', 'edits', 'last_commit'].every(
+        (scope) => request({ folder, scope }).args?.scope === scope,
+      ) &&
+      [{}, { folder, scope: 'HEAD^' }, { folder, scope: null }, { folder, patch: 'private' }].every(
+        (args) => request(args).error,
+      ) &&
+      [
+        '.',
+        'app',
+        'https://example.org',
+        '//server/project',
+        os.homedir(),
+        path.parse(folder).root,
+        path.join(os.homedir(), '.ssh'),
+        folder + '/../test',
+        folder + '\nlabel',
+        folder + '\u202e',
+        folder + 'x'.repeat(4096),
+      ].every((p) => request({ folder: p }).error),
+    'review_changes permits one absolute project folder and a known scope only',
   );
   check(
     /language must be/.test(
@@ -1669,6 +1697,12 @@ if (process.platform !== 'win32') {
     v,
   );
   const cmd = ['/Applications/My Apps/Bento.app/Contents/MacOS/Bento', '--mcp'];
+  check(
+    agentCommand('t3', cmd).includes(JSON.stringify(cmd[0])) &&
+      agentCommand('t3', cmd).includes('["--mcp"]') &&
+      agentCommand('t3', cmd).includes('review_changes'),
+    'T3 Code gets a setup request with separate command and arguments',
+  );
   check(
     agentCommand('claude', cmd) ===
       'claude mcp add bento --scope user -- "/Applications/My Apps/Bento.app/Contents/MacOS/Bento" --mcp',

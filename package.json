@@ -32,12 +32,12 @@
     "dist:linux": "vite build && electron-builder --linux AppImage",
     "release": "node scripts/release.mjs",
     "smoke:extension": "npm run build:web && node scripts/smoke-extension.mjs",
-    "smoke:web": "npm run build:web && node scripts/smoke-web.mjs",
+    "smoke:web": "npm run build:web && node scripts/smoke-web.mjs && node scripts/check-review-examples.mjs",
     "smoke:phone": "vite build && node scripts/smoke-phone.mjs && node scripts/smoke-phone.mjs --ipad",
     "verify-release": "node scripts/verify-mac-release.mjs",
     "pages": "node scripts/build-pages.mjs",
     "preflight": "node scripts/check-release.mjs",
-    "smoke": "vite build && node scripts/smoke-app.mjs && node scripts/smoke-tour.mjs && node scripts/smoke-stream.mjs && node scripts/smoke-ais.mjs && node scripts/smoke-local.mjs && node scripts/smoke-guards.mjs && node scripts/smoke-failures.mjs && node scripts/smoke-agent.mjs",
+    "smoke": "vite build && node scripts/smoke-app.mjs && node scripts/smoke-tour.mjs && node scripts/smoke-stream.mjs && node scripts/smoke-ais.mjs && node scripts/smoke-local.mjs && node scripts/smoke-guards.mjs && node scripts/smoke-failures.mjs && node scripts/smoke-agent.mjs && node scripts/smoke-review-point.mjs",
     "audit": "vite build && node scripts/audit-a11y.mjs && node scripts/audit-keyboard.mjs"
   },
   "build": {

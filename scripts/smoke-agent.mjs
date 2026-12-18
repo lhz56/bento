@@ -5,7 +5,7 @@
 //   npx vite build && node scripts/smoke-agent.mjs        the app from this folder
 //   node scripts/smoke-agent.mjs --packaged               the app electron-builder made (BENTO_RELEASE_DIR to point elsewhere)
 import { _electron as electron } from 'playwright-core';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -130,8 +130,9 @@ function agent(userData) {
   };
 }
 
+const reviewFolder = fs.realpathSync(fs.mkdtempSync(path.join(tmp, 'secret fixture ')));
 const A = agent(profile);
-await step('an agent connects: Bento answers MCP and lists its four tools', async () => {
+await step('an agent connects: Bento answers MCP and lists its five tools', async () => {
   const init = await A.rpc('initialize', {
     protocolVersion: '2025-06-18',
     capabilities: {},
@@ -144,7 +145,7 @@ await step('an agent connects: Bento answers MCP and lists its four tools', asyn
     .map((t) => t.name)
     .sort()
     .join(',');
-  must(names === 'get_learner_view,highlight_code,run_code,show_lesson', names);
+  must(names === 'get_learner_view,highlight_code,review_changes,run_code,show_lesson', names);
   return names;
 });
 await step('it sees the home page, and is told there is no lesson to point at yet', async () => {
@@ -253,6 +254,120 @@ await step('bad arguments get a sentence the agent can act on', async () => {
   must(u.error && /Unknown tool/.test(u.error.message), JSON.stringify(u));
 });
 await step(
+  'review_changes asks before opening, keeps code and answers private and separates edits from commits',
+  async () => {
+    const folder = reviewFolder;
+    const cleanEnv = Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+    );
+    const git = (...args) =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=Bento Test', '-c', 'user.email=test@example.invalid', ...args],
+        {
+          cwd: folder,
+          stdio: 'pipe',
+          env: { ...cleanEnv, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: os.devNull },
+        },
+      );
+    const edit = (n) =>
+      fs.writeFileSync(path.join(folder, 'private.js'), `if (internalCost >= ${n}) return;\n`);
+    git('init', '-q', '-b', 'main');
+    edit(10);
+    git('add', '.');
+    git('commit', '-qm', 'Private fixture message');
+    const consent = (response) =>
+      app.evaluate(({ dialog }, response) => {
+        dialog.showMessageBox = async (_win, options) => {
+          dialog.showMessageBox.last = options;
+          return { response };
+        };
+      }, response);
+    const sheet = () => app.evaluate(({ dialog }) => dialog.showMessageBox.last);
+    const visible = async (text) =>
+      p
+        .locator('.local-review')
+        .getByText(text, { exact: false })
+        .first()
+        .waitFor({ timeout: 7000 });
+    await consent(1);
+    const bad = await A.tool('review_changes', { folder, patch: 'private' });
+    must(bad.isError && !(await sheet()), 'an invalid request reached the dialog');
+    const cancel = await A.tool('review_changes', { folder });
+    const dialog = await sheet();
+    must(
+      !cancel.isError && /cancelled/.test(cancel.text) && !cancel.text.includes(folder),
+      cancel.text,
+    );
+    must(
+      dialog?.cancelId === 1 && dialog.defaultId === 1 && dialog.detail.includes(folder),
+      'missing path or unsafe default',
+    );
+    must((await p.locator('.local-review').count()) === 0, 'cancelling opened the review');
+    await consent(0);
+    const missing = await A.tool('review_changes', { folder: path.join(folder, 'missing') });
+    must(
+      missing.isError && !missing.text.includes(folder) && !/ENOENT/.test(missing.text),
+      missing.text,
+    );
+    if (process.platform !== 'win32') {
+      const link = path.join(path.dirname(folder), 'redirect');
+      fs.symlinkSync(folder, link);
+      const linked = await A.tool('review_changes', { folder: link });
+      must(linked.isError && !linked.text.includes(link), 'unexpected symlink approval');
+    }
+    const review = async (client, scope = undefined) => {
+      await consent(0);
+      const reply = await client.tool('review_changes', { folder, scope });
+      must(!reply.isError && reply.text === 'Bento opened the private review screen.', reply.text);
+      must((await sheet())?.detail.includes(folder), 'a new request skipped approval');
+    };
+    await review(A);
+    await visible('Private fixture message');
+    await p.locator('.local-review .pull-quiz button').first().click({ timeout: 5000 });
+    const privateView = await A.tool('get_learner_view', {});
+    must(privateView.text === 'A private local review is open in Bento.', privateView.text);
+    must((await A.tool('run_code', {})).isError, 'local code was runnable');
+    must(
+      (await A.tool('highlight_code', { from: 1 })).isError,
+      'agent could target the local code',
+    );
+    await review(A, 'edits');
+    await visible('No edits to review');
+    edit(20);
+    for (const name of ['codex', 'T3 Code']) {
+      const client = agent(profile);
+      try {
+        await client.rpc('initialize', {
+          protocolVersion: '2025-06-18',
+          capabilities: {},
+          clientInfo: { name, version: 'test' },
+        });
+        client.notify('notifications/initialized');
+        await review(client);
+        await p.waitForSelector('.local-review .quick-source:has-text("internalCost >= 20")', {
+          timeout: 7000,
+        });
+        must(!(await p.locator('.local-commit').count()), 'auto chose history over pending edits');
+        await review(client, 'last_commit');
+        await visible('Private fixture message');
+        must(
+          !/internalCost >= 20/.test(await p.locator('.local-review').innerText()),
+          'later edits mixed into commit',
+        );
+        must(!client.stray.length, 'unexpected output from agent connection');
+      } finally {
+        client.close();
+      }
+    }
+    const stored = await p.evaluate(() => JSON.stringify([localStorage, history.state]));
+    must(
+      !/internalCost|Private fixture message|secret fixture|private\.js/.test(stored),
+      'saved a private review in history',
+    );
+  },
+);
+await step(
   'none of the learner’s AI plan was used, and nothing but MCP came out on standard output',
   async () => {
     const u = await p.evaluate(() => window.bento.usage());
@@ -287,6 +402,41 @@ await step('with Bento closed, the agent hears “open Bento” instead of hangi
   must(r.isError && /isn’t open/.test(r.text), r.text);
   B.close();
 });
+
+if (process.platform === 'darwin')
+  await step('a Mac review reopens the last window and waits for its new listener', async () => {
+    const client = agent(profile);
+    try {
+      await client.rpc('initialize', {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'T3 Code' },
+      });
+      client.notify('notifications/initialized');
+      await app.evaluate(({ BrowserWindow, dialog }) => {
+        dialog.showMessageBox = async () => ({ response: 0 });
+        BrowserWindow.getAllWindows()[0].destroy();
+      });
+      const [opened, answer] = await Promise.all([
+        app.waitForEvent('window', { timeout: 12000 }),
+        client.tool('review_changes', { folder: reviewFolder, scope: 'last_commit' }),
+      ]);
+      must(
+        !answer.isError && answer.text === 'Bento opened the private review screen.',
+        answer.text,
+      );
+      await opened.waitForSelector(
+        '.local-review .local-commit:has-text("Private fixture message")',
+        { timeout: 7000 },
+      );
+      must(
+        (await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)) === 1,
+        'duplicate window',
+      );
+    } finally {
+      client.close();
+    }
+  });
 
 await app.close();
 fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); // the agent bridge may still be closing its files
