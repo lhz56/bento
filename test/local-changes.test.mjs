@@ -924,7 +924,9 @@ test('a committed move counts once, unless the earlier draft had different conte
   git('mv', 'rules.js', 'shipping.js');
   commit();
   const moved = await revisit(root, clean);
-  assert.equal(moved.since.length, 1);
+  // (says what it saw instead, so a platform difference can be read from the log)
+  const seen = JSON.stringify(moved.since.map((f) => [f.p, f.status, f.from || null]));
+  assert.equal(moved.since.length, 1, seen);
   assert.equal(moved.since[0].status, 'renamed');
   assert.equal(moved.since[0].from, 'rules.js');
   assert.equal(moved.since[0].p, 'shipping.js');
