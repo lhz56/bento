@@ -72,7 +72,99 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
 let failures = 0;
+// Where a page error came from. The main page collects errors for the whole run, so a check near the end can
+// report one from much earlier. Each error and each failed load is noted with the step it came in and when, under a
+// fixed name for what was asked for (never its address, what was sent, or what came back). Printed when a check of
+// errors fails; SMOKE_TRAIL=1 prints it at the end of every browser.
+const KINDS = [
+  ['github-search', /api\.github\.com\/search\//],
+  ['github-api', /api\.github\.com\//],
+  ['py-worker', /\/try\/assets\/pyWorker-[^/\s]*\.js/],
+  ['pyodide', /\/try\/pyodide\//],
+  ['editor', /\/try\/assets\/Editor-[^/\s]*\.js/],
+  ['try-asset', /\/try\/assets\//],
+  ['jsdelivr', /(?:cdn|data)\.jsdelivr\.(?:net|com)\//],
+  ['raw-github', /raw\.githubusercontent\.com\//],
+  ['avatar', /avatars\.githubusercontent\.com\//],
+  ['counter', /supabase\.co\b/],
+  ['ai', /openrouter\.ai\//],
+  ['try-page', /127\.0\.0\.1:\d+\/try\b/],
+  ['site', /127\.0\.0\.1:\d+\//],
+];
+const kindOf = (text) => KINDS.find(([, re]) => re.test(String(text)))?.[0] || 'other';
+const whyOf = (text) => {
+  const t = String(text || '');
+  if (/access control/i.test(t)) return 'access-control';
+  if (/cancel/i.test(t)) return 'cancelled';
+  if (/abort/i.test(t)) return 'aborted';
+  if (/reset/i.test(t)) return 'reset';
+  if (/time[ds]? ?out/i.test(t)) return 'timed-out';
+  return t ? 'other' : 'none';
+};
+const trail = {
+  at: 0,
+  step: 'before the first step',
+  prev: '',
+  stepAt: 0,
+  notes: [],
+  dropped: 0,
+  quiet: {},
+  shown: false,
+};
+const TRAIL_MAX = 80;
+// (the counter and avatars are refused on purpose, every time: counted, not listed)
+const QUIET = new Set(['counter', 'avatar']);
+function note(what, kind, why = '', page = 'main') {
+  if (what === 'load failed' && QUIET.has(kind)) {
+    trail.quiet[kind] = (trail.quiet[kind] || 0) + 1;
+    return;
+  }
+  const now = Date.now();
+  // (the same thing again in the same step is counted on its note)
+  const same = trail.notes.findLast(
+    (n) =>
+      n.step === trail.step &&
+      n.what === what &&
+      n.kind === kind &&
+      n.why === why &&
+      n.page === page,
+  );
+  if (same) return void same.times++;
+  if (trail.notes.length >= TRAIL_MAX) {
+    // keep every page error: drop the oldest other note
+    const i = trail.notes.findIndex((n) => n.what !== 'page error');
+    if (i < 0) return void trail.dropped++;
+    trail.notes.splice(i, 1);
+    trail.dropped++;
+  }
+  trail.notes.push({
+    t: now - trail.at,
+    inStep: now - trail.stepAt,
+    step: trail.step,
+    after: trail.prev,
+    times: 1,
+    what,
+    kind,
+    why,
+    page,
+  });
+}
+function printTrail(title) {
+  trail.shown = true;
+  const s = (ms) => `${(ms / 1000).toFixed(1)}s`;
+  console.log(`   ${title}`);
+  for (const n of trail.notes)
+    console.log(
+      `   +${s(n.t)} [${n.page}] ${n.what}: ${n.kind}${n.why ? ` (${n.why})` : ''}${n.times > 1 ? ` ×${n.times}` : ''}, in “${n.step}” +${s(n.inStep)}${n.inStep < 2000 ? ` (after “${n.after}”)` : ''}`,
+    );
+  if (trail.dropped) console.log(`   (${trail.dropped} older notes not kept)`);
+  const quiet = Object.entries(trail.quiet).map(([k, n]) => `${k} ×${n}`);
+  if (quiet.length) console.log(`   refused on purpose: ${quiet.join(', ')}`);
+}
 async function step(name, run) {
+  trail.prev = trail.step;
+  trail.step = name;
+  trail.stepAt = Date.now();
   try {
     const detail = await run();
     console.log(`✓ ${name}${detail ? ` (${detail})` : ''}`);
@@ -541,7 +633,23 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   const page = await context.newPage();
   current = page;
   const errors = [];
-  page.on('pageerror', (err) => errors.push(err.message));
+  page.on('pageerror', (err) => {
+    errors.push(err.message);
+    note('page error', kindOf(err.message), whyOf(err.message));
+  });
+  // every load that fails, on this page or another of this browser (a load cut short when a page is left counts)
+  trail.at = Date.now();
+  trail.notes.length = trail.dropped = 0;
+  trail.quiet = {};
+  trail.shown = false;
+  trail.step = 'before the first step';
+  context.on('requestfailed', (r) => {
+    let tab = 'other';
+    try {
+      if (r.frame().page() === page) tab = 'main';
+    } catch {} // (a worker's own load may have no frame)
+    note('load failed', kindOf(r.url()), whyOf(r.failure()?.errorText), tab);
+  });
   missing.length = 0;
 
   await step('the site loads', async () => {
@@ -815,6 +923,10 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     if (await page.locator('.guide-card').count()) throw new Error('the tour is in the way');
     await page.evaluate(() => localStorage.setItem('bento.web.seen', '1'));
     await page.goto(`${base}/try/`);
+    // /try/ opens on Explore, whose first loads (a shelf's search, Python's worker) finish before the next step
+    // leaves: WebKit reports a load cut short by leaving the page as an error of the page
+    await page.locator('.ex-start-i').first().waitFor();
+    await page.waitForLoadState('networkidle');
   });
 
   await step('the home page’s box and examples open a project in /try, counted', async () => {
@@ -2203,7 +2315,10 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         .evaluate((el) => el.click());
       await page.waitForTimeout(400);
     }
-    if (errors.length) throw new Error(errors[0]);
+    if (errors.length) {
+      printTrail('where the page errors came from:');
+      throw new Error(errors[0]);
+    }
     return tabs.join(' · ');
   });
 
@@ -2240,8 +2355,12 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   });
 
   await step('no page errors', async () => {
-    if (errors.length) throw new Error(errors.join(' | '));
+    if (errors.length) {
+      if (!trail.shown) printTrail('where the page errors came from:');
+      throw new Error(errors.join(' | '));
+    }
   });
+  if (process.env.SMOKE_TRAIL) printTrail(`what failed to load (${label}):`);
   await browser.close();
 }
 

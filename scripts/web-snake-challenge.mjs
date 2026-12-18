@@ -439,6 +439,10 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
       for (const edit of [null, 'old']) {
         await stored(edit);
         await page.reload();
+        // (the reload opens /try/ on Explore: its first loads, a shelf's search and Python's worker, finish before
+        // this page is left, or WebKit reports them cut short as errors of the page)
+        await page.locator('.ex-start-i').first().waitFor();
+        await page.waitForLoadState('networkidle');
         if (edit === 'old' && !touch)
           await page
             .locator('.side')
