@@ -116,7 +116,8 @@ test('last commit ignores later staged and working content, including untracked 
   write('a.js', 'onDisk();\n');
   write('other.txt', 'new\n');
   const index = fs.readFileSync(file('.git/index'));
-  assert.equal((await read()).all.length, 2);
+  const now = (await read()).all;
+  assert.equal(now.length, 2, JSON.stringify(now.map((f) => [f.p, f.status, f.reason || ''])));
   assert.deepEqual(await last(), review);
   assert.deepEqual(fs.readFileSync(file('.git/index')), index);
   assert.equal(fs.readFileSync(file('a.js'), 'utf8'), 'onDisk();\n');
