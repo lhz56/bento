@@ -26,9 +26,14 @@ function project(t) {
   const root = path.join(temp, 'a project');
   fs.mkdirSync(root);
   const file = (p) => path.join(root, p);
+  // (each write gets its own time, 2 s after the last: Git for Windows compares file times to the second, and a test
+  // rewrites a file faster than any person, so a same-size edit could otherwise look untouched to Git)
+  let tick = Math.floor(Date.now() / 1000) + 5;
   const write = (p, value) => {
     fs.mkdirSync(path.dirname(file(p)), { recursive: true });
     fs.writeFileSync(file(p), value);
+    fs.utimesSync(file(p), tick, tick);
+    tick += 2;
   };
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
