@@ -8,6 +8,9 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+// (git reads no settings from the computer it runs on; an empty file, since Windows' git can't read \\.\nul)
+const EMPTY_GITCONFIG = path.join(os.tmpdir(), 'bento-test-empty.gitconfig');
+fs.writeFileSync(EMPTY_GITCONFIG, '');
 
 // Every animate() call and CSS animation the page starts, with what it moves.
 function record() {
@@ -56,7 +59,7 @@ export async function checkReviewMotion(app, p, tmp) {
       {
         cwd: repo,
         stdio: 'pipe',
-        env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: os.devNull },
+        env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: EMPTY_GITCONFIG },
       },
     );
   const write = (f, s) => {
@@ -119,7 +122,8 @@ export async function checkReviewMotion(app, p, tmp) {
       (out) => window.motionLog.some((e) => e.kind === 'sheet' && e.closing === out),
       closing,
       {
-        timeout: 3000,
+        // (a slow virtual screen on CI can take a few seconds to start a sheet's motion)
+        timeout: 10000,
       },
     );
   const focused = (s) =>

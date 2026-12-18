@@ -8,6 +8,9 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+// (git reads no settings from the computer it runs on; an empty file, since Windows' git can't read \\.\nul)
+const EMPTY_GITCONFIG = path.join(os.tmpdir(), 'bento-test-empty.gitconfig');
+fs.writeFileSync(EMPTY_GITCONFIG, '');
 
 const require = createRequire(import.meta.url);
 const examples = require('../electron/review-examples.cjs');
@@ -18,6 +21,16 @@ const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 async function accessible(p, label) {
   for (const colorScheme of ['light', 'dark']) {
     await p.emulateMedia({ colorScheme });
+    // (colors fade between themes: judge contrast once nothing is still moving)
+    await p
+      .waitForFunction(
+        () => document.getAnimations().every((a) => a.playState !== 'running'),
+        null,
+        {
+          timeout: 5000,
+        },
+      )
+      .catch(() => {});
     await p.waitForTimeout(250);
     if (!(await p.evaluate(() => !!window.axe))) await p.evaluate(AXE + '\n;0');
     const issues = await p.evaluate(async () =>
@@ -27,7 +40,7 @@ async function accessible(p, label) {
         })
       ).violations.map((v) => `${v.id}: ${v.nodes[0].target.join(' ')}`),
     );
-    assert.deepEqual(issues, [], `${label} in ${colorScheme}`);
+    assert.deepEqual(issues, [], `${label} in ${colorScheme}: ${issues.join('; ')}`);
   }
   await p.emulateMedia({ colorScheme: null });
 }
@@ -48,7 +61,7 @@ export async function checkReviewStory(app, p, tmp) {
       {
         cwd: repo,
         stdio: 'pipe',
-        env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: os.devNull },
+        env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: EMPTY_GITCONFIG },
       },
     );
   const write = (p, s) => {

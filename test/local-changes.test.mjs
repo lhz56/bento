@@ -14,6 +14,9 @@ import { quickReview } from '../src/atlas/quickReview.js';
 import { reviewIndex } from '../src/atlas/reviewEvidence.js';
 import { fixDraft, reviewAgain, snapshotOf } from '../src/atlas/reviewFix.js';
 import { impactList } from '../src/atlas/reviewImpact.js';
+// (git reads no settings from the computer it runs on; an empty file, since Windows' git can't read \\.\nul)
+const EMPTY_GITCONFIG = path.join(os.tmpdir(), 'bento-test-empty.gitconfig');
+fs.writeFileSync(EMPTY_GITCONFIG, '');
 
 function project(t) {
   const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-diff-')));
@@ -36,7 +39,7 @@ function project(t) {
         cwd: root,
         stdio: 'pipe',
         encoding: 'utf8',
-        env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: os.devNull },
+        env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: EMPTY_GITCONFIG },
       },
     ).trim();
   const commit = () => {

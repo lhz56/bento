@@ -14,6 +14,9 @@ import { quickReview } from '../src/atlas/quickReview.js';
 import { storyOf } from '../src/atlas/reviewStory.js';
 import { followUps } from '../src/atlas/reviewFollowups.js';
 import { held } from '../src/atlas/reviewPrivacy.js';
+// (git reads no settings from the computer it runs on; an empty file, since Windows' git can't read \\.\nul)
+const EMPTY_GITCONFIG = path.join(os.tmpdir(), 'bento-test-empty.gitconfig');
+fs.writeFileSync(EMPTY_GITCONFIG, '');
 
 function repo(t, name) {
   const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-fixture-')));
@@ -31,7 +34,7 @@ function repo(t, name) {
         cwd: root,
         stdio: 'pipe',
         encoding: 'utf8',
-        env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: os.devNull },
+        env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: EMPTY_GITCONFIG },
       },
     );
   const files = (map) => {
