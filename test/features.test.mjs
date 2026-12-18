@@ -2502,4 +2502,39 @@ if (process.platform !== 'win32') {
     'web questions: only fixed words are counted, short enough for the counter',
   );
 }
+// "Where would I change…?": the way a question is asked is not the control's name
+{
+  const { featureTerms } = await import('../src/atlas/featureTrace.js');
+  const label = (q) => featureTerms(q).label;
+  check(
+    label('Where do I change the Save button?') === 'save',
+    'a change question asks for the control itself',
+    label('Where do I change the Save button?'),
+  );
+  check(
+    label('Where do I rename the Menu button?') === 'menu',
+    'a rename question too',
+    label('Where do I rename the Menu button?'),
+  );
+  check(
+    label('Where do I change what clicking Dark does?') === 'dark',
+    '“what clicking X does” asks for X',
+    label('Where do I change what clicking Dark does?'),
+  );
+  check(
+    label('Where do I edit the text on the Pay button?') === 'pay',
+    '“the text on” is not part of the name',
+    label('Where do I edit the text on the Pay button?'),
+  );
+  check(
+    label('Where do I change the Change password button?') === 'change password',
+    'a control named with a verb keeps it',
+    label('Where do I change the Change password button?'),
+  );
+  check(
+    label('Where do I change “Update profile”?') === 'update profile',
+    'a quoted name is kept as written',
+    label('Where do I change “Update profile”?'),
+  );
+}
 process.exit(fail ? 1 : 0);

@@ -35,7 +35,16 @@ const skip = new Set(
 export function featureTerms(question) {
   const q = String(question).slice(0, 240);
   const quoted = /["“”‘’'`]([^"“”‘’`]{2,80})["“”‘’'`]/.exec(q)?.[1];
-  const raw = plain(quoted || q).replace(/\b(sign|log)s\s+(in|up|out)\b/g, '$1 $2');
+  // (the way the question is asked is not the control's name: "where do I change the Save button" asks for "Save",
+  // and "what clicking Dark does" for "Dark". Only the first verb goes, so a "Change password" button keeps its name)
+  const raw = plain(quoted || q)
+    .replace(/\b(sign|log)s\s+(in|up|out)\b/g, '$1 $2')
+    .replace(
+      quoted
+        ? /^$/
+        : /^(?:(?:where|how)\s+(?:do|would|can|should|could)\s+(?:i|we|you)\s+)?(?:change|rename|edit|modify|update|tweak|alter|reword|fix|move)\s+(?:the\s+)?(?:(?:words|text|label|caption|wording|title|name)\s+(?:on|of|for|in)\s+)?/,
+      '',
+    );
   // Keep the object of a known phrase even if it is usually a stop word.
   // Otherwise “sign in” collapses to “sign” and can start at “Sign up”.
   const terms = raw
