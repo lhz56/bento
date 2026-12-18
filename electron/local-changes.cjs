@@ -2,6 +2,7 @@
 // staged, and index → disk is unstaged. Only bounded patches and review metadata leave this worker.
 const { constants, promises: fs } = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const { structuredPatch } = require('diff');
 const { fileKind, skipName } = require('./atlas-core.cjs');
 const { snapshot, commitPair, MOVED, TOO_BIG } = require('./local-git.cjs');
@@ -224,15 +225,26 @@ function change(p, before, after, blobs, disk, budget) {
 
 // Match only unambiguous, byte-identical moves between two trees. Two empty files
 // or many copies of one template aren't evidence of which file became which.
+// A file read from disk has no Git ID when its times don't match the index (always so with Git for Windows, which
+// keeps coarser times): name its bytes the way Git would, so a byte-identical move is still found.
+function gitId(bytes, sha256) {
+  return createHash(sha256 ? 'sha256' : 'sha1')
+    .update('blob ' + bytes.length + '\0')
+    .update(bytes)
+    .digest('hex');
+}
+
 function exactMoves(candidates, blobs) {
   const removed = new Map(),
     added = new Map();
+  const sha256 = candidates.some((c) => (c.base?.oid || c.index?.oid)?.length === 64);
   for (const candidate of candidates) {
     const { base, index, conflict } = candidate;
     if (conflict || !!base === !!index) continue;
-    const { mode, oid } = base || index;
-    if (!blobs.get(oid)?.length) continue;
-    const key = mode + oid;
+    const side = base || index;
+    const oid = side.oid || (side.bytes?.length ? gitId(side.bytes, sha256) : null);
+    if (!oid || !(side.oid ? blobs.get(oid)?.length : side.bytes.length)) continue;
+    const key = side.mode + oid;
     const paths = base ? removed : added;
     paths.set(key, paths.has(key) ? null : candidate);
   }

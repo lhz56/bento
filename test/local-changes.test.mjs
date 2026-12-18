@@ -940,6 +940,23 @@ test('a committed move counts once, unless the earlier draft had different conte
   assert(!changed.since.some((f) => f.status === 'renamed'));
 });
 
+test('a committed move counts once even when the file\u2019s times no longer match Git\u2019s', async (t) => {
+  // (Git for Windows keeps coarser file times, so a committed file on disk never matches its index times there)
+  const { root, write, git, commit, file } = project(t);
+  write('rules.js', 'export const fee = 5;\n');
+  commit();
+  const clean = (await revisit(root)).point;
+  git('mv', 'rules.js', 'shipping.js');
+  commit();
+  const later = new Date(Date.now() + 60_000);
+  fs.utimesSync(file('shipping.js'), later, later);
+  const moved = await revisit(root, clean);
+  const seen = JSON.stringify(moved.since.map((f) => [f.p, f.status, f.from || null]));
+  assert.equal(moved.since.length, 1, seen);
+  assert.equal(moved.since[0].status, 'renamed', seen);
+  assert.equal(moved.since[0].from, 'rules.js');
+});
+
 test('the same local work is not new when staged or committed, and edits made twice are labelled', async (t) => {
   const { root, write, commit, git, file } = project(t);
   write('changed.js', 'old\n');
