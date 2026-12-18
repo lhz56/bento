@@ -2,7 +2,7 @@
 // and part ordering, including for people who skip the prediction entirely.
 import { cleanName, isTest, wordsOf } from './reviewEvidence.js';
 import { exposes, guardChange, held } from './reviewPrivacy.js';
-import { inactive, sensitive } from './changeTests.js';
+import { inactive, sensitive } from './testStory.js';
 import { tierOf } from './pullWalk.js';
 
 const auxiliary =

@@ -502,7 +502,7 @@ test('language-specific lessons only explain the operator in the language being 
   }
 });
 
-test('unrecognized conditions keep the entire GitHub walkthrough readable', () => {
+test('unrecognized conditions keep the entire GitHub and local walkthrough readable', () => {
   const cases = [
     ['Rust', 'flag.rs', 'let ready = paid && active;'],
     ['Go', 'flag.go', 'ready := paid && active'],
@@ -519,17 +519,18 @@ test('unrecognized conditions keep the entire GitHub walkthrough readable', () =
     minus: 0,
     patch: `@@ -8,0 +9 @@\n+${line}`,
   }));
-  const { steps } = walkthrough(files);
-  assert.equal(steps.length, cases.length);
-  for (const { file, note } of steps) {
-    assert.equal(
-      note.what,
-      file.lang ? `Adds a condition in ${file.p}.` : 'Adds 1 line in flag.txt.',
-    );
-    assert.equal(note.line, 9);
-    assert.equal(note.quiz, null);
+  for (const local of [false, true]) {
+    const { steps } = walkthrough(files, { local });
+    assert.equal(steps.length, cases.length);
+    for (const { file, note } of steps) {
+      assert.equal(
+        note.what,
+        file.lang ? `Adds a condition in ${file.p}.` : 'Adds 1 line in flag.txt.',
+      );
+      assert.equal(note.line, 9);
+      assert.equal(note.quiz, null);
+    }
   }
-
   assert.match(noteFor('if ready:', '', 'flag.py', 'Python').what, /“ready”/);
   assert.match(
     noteFor('if let Some(x) = read() {', '', 'flag.rs', 'Rust').what,

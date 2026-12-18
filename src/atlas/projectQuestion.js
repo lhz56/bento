@@ -7,7 +7,7 @@
 // has no question.
 import { behavior } from './projectBehavior.js';
 import { questionFor } from './changeQuestions.js';
-import { testPath } from './reviewEvidence.js';
+import { testPath } from './testEvidence.js';
 import { credential, exposes, guardChange, held } from './reviewPrivacy.js';
 import { hiddenRows } from './reviewSource.js';
 

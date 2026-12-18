@@ -140,6 +140,8 @@ test('a cited prediction can lead from a later file without moving shared links 
     assert.equal(pullOpening({ ...receipt, private: visibility }, review), null);
   assert.deepEqual(pullOpening(receipt, review, { fromCheckout: true }), opening);
   assert.equal(JSON.stringify(review), before);
+  // A PR-only question must not replace the local review's own citations.
+  assert.equal(walkthrough([delivery], { local: true }).steps[0].note.quiz, null);
 });
 
 test('only a complete, newly added block can ask about the call inside it', () => {

@@ -1,12 +1,21 @@
 // Turn a GitHub patch into a reading order, exact before/after line numbers and a review question tied to the code.
 // All inferences here are local. The author's description stays separate from what Bento can verify in the diff.
+import { testEvidence } from './testEvidence.js';
+import { bindTests } from '../../electron/review-bindings.cjs';
 import { hiddenKind, hiddenRows } from './reviewSource.js';
-import { held } from './reviewPrivacy.js';
+import { exposes, guardChange, guardFile, held } from './reviewPrivacy.js';
 import { boundaryTrial, questionFor } from './changeQuestions.js';
-import { eventQuestion } from './changeEvents.js';
-import { codeFinder, declaration, markupChange } from './changeText.js';
-import { inactive } from './changeTests.js';
-import { testPath } from './reviewEvidence.js';
+import { dialogQuestion, eventQuestion } from './changeEvents.js';
+import {
+  codeFinder,
+  copyChange,
+  declaration,
+  headingQuestion,
+  markupChange,
+  screenOf,
+} from './changeText.js';
+import { inactive, sensitive } from './testStory.js';
+import { testPath } from './testEvidence.js';
 
 export const AREAS = {
   ui: ['Interface', 'screen', 'accent'],
@@ -21,6 +30,8 @@ export const AREAS = {
 };
 export const STATUS = {
   added: 'Added',
+  untracked: 'Untracked',
+  conflict: 'Conflict',
   removed: 'Deleted',
   renamed: 'Renamed',
   copied: 'Copied',
@@ -151,6 +162,10 @@ function difference(row, removed) {
       ? `Adds “${added}” to this line.`
       : `Changes “${gone}” to “${added}” in this line.`;
 }
+// The opening of a local review prefers the most direct evidence of an
+// effect: 1 a changed expectation, 2 a scenario or stated expectation in a
+// test, 3 visible text, 4 a changed limit, key or value, 5 any other graded
+// question and 6 an open prompt.
 export function tierOf(note) {
   if (!note) return 7;
   if (note.tier) return note.tier;
@@ -162,6 +177,75 @@ export function tierOf(note) {
   if (note.trial || (note.concept === 'Boundary conditions' && note.priority >= 9)) return 4;
   if (note.concept === 'Storage keys' || note.concept === 'Changing a value') return 4;
   return 5;
+}
+
+// Every removed line of a file, once, so a text that only moved isn't new.
+const removedCache = new WeakMap();
+const removedText = (hunks) => {
+  if (!removedCache.has(hunks))
+    removedCache.set(
+      hunks,
+      hunks.flatMap((h) => h.rows.filter((r) => r.sign === '-').map((r) => r.text)).join('\n'),
+    );
+  return removedCache.get(hunks);
+};
+// “the “Save” button”, but “a “The address…” field” reads as “the address field”.
+const article = (v) => (/^(?:the|a|an|your|my|our|this)\b/i.test(v) ? '' : 'the ');
+const ROLE_WORDS = {
+  heading: (v) => `“${v}”`,
+  text: (v) => `“${v}”`,
+  button: (v) => `${article(v)}“${v}” button`,
+  link: (v) => `${article(v)}“${v}” link`,
+  field: (v) => `${article(v)}“${v}” field`,
+  label: (v) => `the label “${v}”`,
+};
+const clipped = (s, n = 44) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+// Closing a dialog or going back says little about what a change adds.
+const GENERIC =
+  /^(?:(?:close|cancel|back|dismiss|skip)\b.*|ok|okay|done|not now|got it|no thanks|next|previous|×|x)$/i;
+// New words on screen: a heading, a button or a field a person can find, with
+// the exact line of each. It asks what a control should do and grades nothing:
+// the patch can't say when the part appears or what it looked like before.
+function screenNote(items, file, note) {
+  // A control is named by its own words. One whose words come partly from
+  // code (“Line …”) stays in the sketch but isn't named in the title.
+  const readable = (i) => !i.name.includes('…');
+  const control = (i) =>
+    ['button', 'link', 'field'].includes(i.role) && !GENERIC.test(i.name) && readable(i);
+  const lead =
+    items.find((i) => i.role === 'heading') ||
+    items.find(control) ||
+    items.find((i) => i.role !== 'text' && readable(i)) ||
+    items[0];
+  // A button or link says more about what a person can do than a field.
+  const act =
+    items.find((i) => i !== lead && control(i) && i.role !== 'field') ||
+    items.find((i) => i !== lead && control(i));
+  const say = (i) => ROLE_WORDS[i.role](clipped(i.name));
+  const press = items.find((i) => (i.role === 'button' || i.role === 'link') && control(i));
+  // Up to six: the two the title names, then controls and headings, then
+  // text, shown in the order they appear.
+  const shown = [
+    ...new Set([lead, act, ...items.filter((i) => i.role !== 'text'), ...items].filter(Boolean)),
+  ]
+    .slice(0, 6)
+    .sort((a, b) => a.row.now - b.row.now);
+  return {
+    ...note(
+      lead.row,
+      `New on screen: ${say(lead)}${act ? ` and ${say(act)}` : ''}`,
+      press
+        ? `What do you expect “${clipped(press.name)}” to do?`
+        : `Where would you expect to see “${clipped(lead.name)}”?`,
+      'Interface text',
+      'Bento read these words from the added lines. It didn’t run the app, so it can’t say when this part appears. Open the app, find the words and try the control.',
+      7,
+    ),
+    kind: 'screen',
+    screen: { items: shown, more: items.length - shown.length },
+    extra: act && act.row !== lead.row ? act.row.now : null,
+    tier: 3,
+  };
 }
 
 // Files whose comment markers (//, /*, #, <!--) are comments, so a line
@@ -213,6 +297,18 @@ const QUIET_LESSON = {
 };
 QUIET_LESSON.both = QUIET_LESSON.string;
 
+// Each note cites a real edit. Prefer a condition or result over imports and comments. Questions aren't findings.
+// In a local review, no part of a note repeats a value that may be a password, key or token.
+export function reviewOf(file, hunk, local = false, hunks = [hunk]) {
+  if (local) guardFile(file, hunks);
+  const note = readChange(file, hunk, local, hunks);
+  if (!local || !note || !exposes(note, file)) return note;
+  // A last check over every generated word: fall back to a plain description.
+  const side = note.side === 'before' ? 'old' : 'now';
+  const row = hunk.rows.find((r) => r[side] === note.line);
+  return plainNote(file, hunk, row);
+}
+
 // A description that quotes nothing from the patch, for a part whose lines
 // may hold a secret.
 function plainNote(file, hunk, row) {
@@ -255,14 +351,14 @@ const INACTIVE = {
   ],
 };
 
-export function reviewOf(file, hunk) {
+function readChange(file, hunk, local, hunks) {
   // Don't run language heuristics over a whole minified bundle. The diff still contains the original text.
   const hidden = hiddenRows(file, hunk);
   const markup = markupComments(file, hunk);
   const clip = (r) => (r.text.length > 512 ? { ...r, text: r.text.slice(0, 512) } : r);
   const all = hunk.rows.filter(change);
   // Code a person can read in the edit: not a comment, blank line or text
-  // inside a string.
+  // inside a string, and in a local review not a line that may hold a secret.
   const visible = (r) => !hidden.has(r) && !markup.has(r) && source(r);
   const open = (r) => visible(r) && !held(r);
   const edits = all.map(clip);
@@ -329,20 +425,71 @@ export function reviewOf(file, hunk) {
         : 'Changes';
   if (file.lang === 'HTML' || /\.x?html?$/i.test(file.p)) {
     const part = markupChange(rows, removed, verb, base(file.p));
+    const quiz = local && headingQuestion(hunk, part.row);
+    if (quiz)
+      return {
+        ...note(part.row, part.what, part.check, 'Page structure', part.lesson, 3, quiz),
+        play: { page: quiz.evidence ? quiz.choices : ['My article', 'My site'] },
+      };
     return note(part.row, part.what, part.check, 'Page structure', part.lesson);
+  }
+  if (local) {
+    const test = testEvidence(file, hunk, hunks);
+    if (test) return test;
+    // Visible words changed and nothing else on the line did. The name of a
+    // control leads a review. Other text waits behind questions about code.
+    const copy = file.area !== 'tests' && !file.lock && copyChange(file, removed, added);
+    if (copy && !sensitive(copy.before) && !sensitive(copy.after))
+      return {
+        ...note(
+          copy.row,
+          copy.label === 'text'
+            ? 'Changes words people read on screen.'
+            : `Changes the words on a ${copy.label}.`,
+          'What will people read there now?',
+          'Interface text',
+          'Interface text is part of what a change does: it tells people what a control will do. Read the line marked + and compare it with the one marked −.',
+          copy.label === 'text' ? 6 : 8,
+          {
+            ask: `Which words does this ${copy.label === 'text' ? 'line' : copy.label} show now?`,
+            choices: [`“${copy.before}”`, `“${copy.after}”`],
+            correct: 1,
+            hint: 'The line marked + is the new version.',
+            why: `Line ${copy.row.now} now reads “${copy.after}”. Before, line ${copy.prior.old} read “${copy.before}”.`,
+          },
+        ),
+        copy: {
+          label: copy.label,
+          before: { line: copy.prior.old, value: `“${copy.before}”` },
+          after: { line: copy.row.now, value: `“${copy.after}”` },
+        },
+        priorLine: copy.prior.old,
+        tier: copy.label === 'text' ? 5 : 3,
+      };
+    // A new part of a screen: show what a person will find there.
+    const screen =
+      file.area !== 'tests' &&
+      !file.lock &&
+      !testPath(file.p) &&
+      screenOf(file, hunk, new Set([...hidden, ...hunk.rows.filter(held)]), removedText(hunks));
+    const safe = screen ? screen.filter((i) => !sensitive(i.value)) : null;
+    if (safe?.some((i) => i.role !== 'text')) return screenNote(safe, file, note);
   }
   const events =
     !hidden.size &&
     !hunk.rows.some(held) &&
     ['JavaScript', 'TypeScript'].includes(file.lang) &&
     file.area !== 'tests' &&
-    eventQuestion(hunk);
+    ((local && dialogQuestion(hunk)) || eventQuestion(hunk));
+  // A check in a skipped, conditional or expected-to-fail test describes no
+  // behavior, and in a private review neither does one that names a secret.
+  // The older readers follow the same rule as testEvidence.
   const tests = file.area === 'tests';
   const current = tests ? hunk.rows.filter((r) => r.now != null) : [];
-  const runs = (r) => !tests || !inactive(current, r);
+  const runs = (r) => !tests || (!inactive(current, r) && !(local && sensitive(r.text)));
   const graded = tests ? all.filter((r) => r.sign === '+' && open(r) && runs(r)).map(clip) : added;
   const exact =
-    !file.lock && file.area !== 'docs' && (events || questionFor(file, graded, removed));
+    !file.lock && file.area !== 'docs' && (events || questionFor(file, graded, removed, local));
   const same = exact && sameDetail(exact, removed);
   const edit = same && difference(exact.row, removed);
   if (edit) {
@@ -671,29 +818,73 @@ export function overview(files) {
 
 // Each edited region is one stop. Lead with the strongest review question in each file. The position in
 // the original patch (part) stays stable for links even if the reading order changes.
-export function walkthrough(raw) {
-  const files = orderFiles(raw);
+export function walkthrough(raw, { local = false } = {}) {
+  let files = orderFiles(raw);
   const groups = new Map();
   const steps = [];
-  for (const file of files) {
-    if (!groups.has(file.area)) groups.set(file.area, []);
-    groups.get(file.area).push(file);
-    file.start = steps.length;
-    const hunks = hunksOf(file.patch);
+  const parsed = files.map((file) => hunksOf(file.patch));
+  // A value private in one file is private wherever the change repeats it.
+  if (local) {
+    // Local Git files already carry bindings (including an empty set for
+    // unverified calls). The offline example supplies self-contained patches.
+    const parts = new Map(files.map((f, i) => [f.p, parsed[i]]));
+    files = bindTests(files, (p) => {
+      const hunks = parts.get(p);
+      if (hunks.length !== 1) return;
+      const after = hunks[0].rows.filter((r) => r.now != null);
+      if (after[0]?.now === 1 && after.length === hunks[0].newEnd - 1)
+        return after.map((r) => r.text).join('\n');
+    });
+    guardChange(files, parsed);
+  }
+  const sections = files.map((file, k) => {
+    const hunks = parsed[k];
     file.parts = hunks.length;
     file.incomplete =
       file.clipped ||
       (hunks.length > 0 &&
         (hunks.reduce((n, h) => n + h.plus, 0) !== file.plus ||
           hunks.reduce((n, h) => n + h.minus, 0) !== file.minus));
-    const parts = hunks.map((h, i) => ({ file, part: i + 1, hunk: h, note: reviewOf(file, h) }));
-    if (!parts.length) steps.push({ file, part: 1, hunk: null, note: null });
-    else {
-      const best = parts.reduce((a, b) => (b.note.priority > a.note.priority ? b : a));
-      steps.push(best, ...parts.filter((s) => s !== best));
+    const parts = hunks.map((h, i) => {
+      const note = reviewOf(file, h, local, hunks);
+      if (note && local) note.tier = tierOf(note);
+      return { file, part: i + 1, hunk: h, note };
+    });
+    if (!parts.length) return [{ file, part: 1, hunk: null, note: null }];
+    const score = (s) => s.note.priority + (local && s.note.quiz ? 10 : 0);
+    const best = parts.reduce((a, b) => (score(b) > score(a) ? b : a));
+    return [best, ...parts.filter((s) => s !== best)];
+  });
+  // Keep GitHub links in their existing order. A local review starts with the
+  // most concrete prediction, even when a much larger lockfile also changed.
+  if (local) {
+    // Prefer a change someone will see over a supporting build script in the same commit.
+    const rank = ([s]) =>
+      s.note?.quiz
+        ? Math.max(
+            1,
+            s.note.priority - (s.file.area === 'setup' || /^scripts\//.test(s.file.p) ? 7 : 0),
+          )
+        : 0;
+    sections.sort((a, b) => rank(b) - rank(a));
+  }
+  const seen = new Set();
+  for (const section of sections) {
+    const { file } = section[0];
+    if (!groups.has(file.area)) groups.set(file.area, []);
+    groups.get(file.area).push(file);
+    file.start = steps.length;
+    for (const step of section) {
+      const quiz = step.note?.quiz;
+      if (local && quiz) {
+        const key = JSON.stringify([quiz.ask, quiz.choices, quiz.correct]);
+        if (seen.has(key)) step.note.quiz = null;
+        else seen.add(key);
+      }
+      steps.push(step);
     }
   }
-  return { files, groups: [...groups], steps };
+  return { files: sections.map(([s]) => s.file), groups: [...groups], steps };
 }
 
 // A shared link names the path and original hunk, never a numbered position in an evolving list.

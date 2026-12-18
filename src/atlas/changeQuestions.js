@@ -1,5 +1,5 @@
 // Predict a consequence only when the entire relevant expression is understood. Parse
-// source as data, never run a patch.
+// source as data, never run a patch. Both local changes and GitHub use these rules.
 import { parse } from 'acorn';
 
 function statement(text) {
@@ -593,6 +593,86 @@ function blockQuestion(rows, i) {
   ]);
 }
 
+// A complete expression such as "unread: !read.includes(pr.number)," tells us how
+// membership becomes a flag. Use a tiny example array, never a project's own data.
+function membership(expr, label) {
+  const invert = expr?.type === 'UnaryExpression' && expr.operator === '!';
+  const check = invert ? expr.argument : expr;
+  if (
+    check?.type !== 'CallExpression' ||
+    check.arguments.length !== 1 ||
+    check.callee.type !== 'MemberExpression' ||
+    check.callee.computed ||
+    check.callee.property.name !== 'includes'
+  )
+    return;
+  const list = name(check.callee.object),
+    item = name(check.arguments[0]);
+  if (!list || !item || list === item || list.length + item.length > 50 || label.length > 32)
+    return;
+  const output = (n) => String([3, 4].includes(n) !== invert);
+  const unread = invert && /^unread$/i.test(label) && /(?:^|\.)read(?:Ids)?$/i.test(list);
+  return outcome(
+    'List membership',
+    unread ? 'Which items still look unread?' : `Checks whether ${item} belongs to ${list}.`,
+    'What happens to a new item that wasn’t in the list?',
+    `includes checks for the exact value in the list.${invert ? ' The ! reverses that answer.' : ''}`,
+    unread
+      ? 'You read items 3 and 4. Item 5 arrives. Will it show as unread?'
+      : `Suppose ${list} is [3, 4]. If ${item} is 5, what is ${label}?`,
+    unread ? yesNo : ['true', 'false'],
+    invert ? 0 : 1,
+    `Is 5 already in [3, 4]?${invert ? ' Then apply the !.' : ''}`,
+    `5 is missing, so includes gives false. ${invert ? 'The ! turns it into true.' : 'The flag stays false.'}`,
+    10,
+    unread
+      ? range('Read 3 and 4 · Try item', 1, 6, 5, (n) =>
+          output(n) === 'true' ? 'Unread · missing from the list' : 'Read · already in the list',
+        )
+      : range(`${list} = [3, 4] · ${item}`, 1, 6, 5, (n) => `${label} = ${output(n)}`),
+  );
+}
+
+// Model a rejection only for a direct catch with a literal recovery value. In
+// particular, synchronous throws, other callbacks and the original call are opaque.
+function recovery(expr) {
+  const call = expr?.type === 'AwaitExpression' ? expr.argument : expr;
+  if (
+    call?.type !== 'CallExpression' ||
+    call.arguments.length !== 1 ||
+    call.callee.type !== 'MemberExpression' ||
+    call.callee.computed ||
+    call.callee.property.name !== 'catch'
+  )
+    return;
+  const fn = call.arguments[0];
+  if (fn.type !== 'ArrowFunctionExpression' || fn.async || fn.params.length) return;
+  const b = fn.body;
+  const backup =
+    b.type === 'ArrayExpression' && !b.elements.length
+      ? '[]'
+      : b.type === 'Literal' && !b.regex && !b.bigint && b.raw.length <= 22
+        ? b.raw
+        : '';
+  if (!backup) return;
+  return outcome(
+    'Handling failures',
+    'Gives a failed promise a fallback.',
+    'What reaches the next step when the promise rejects?',
+    'A catch handler can recover by returning a value. A successful promise skips the handler.',
+    'If the input promise rejects, how does this catch settle?',
+    ['It stays rejected', `It resolves to ${backup}`],
+    1,
+    'Read the value returned by the arrow after catch.',
+    `The handler returns ${backup} without throwing, so the next step receives that value.`,
+    9,
+    options('Input promise', [
+      ['Succeeds with 7', 'Resolves to 7'],
+      ['Fails', `Resolves to ${backup}`],
+    ]),
+  );
+}
+
 function valueQuestion(expr) {
   if (
     expr?.type === 'ConditionalExpression' &&
@@ -858,7 +938,46 @@ function testQuestion(expr, text) {
   );
 }
 
-function script(text, tests) {
+// A short circuit can stop a second check from running even when its value
+// is unknowable. Ask only about evaluation, never what a called function does.
+function shortCircuit(expr) {
+  if (expr?.type !== 'LogicalExpression' || !['&&', '||'].includes(expr.operator)) return;
+  const negated = expr.left.type === 'UnaryExpression' && expr.left.operator === '!';
+  const left = name(negated ? expr.left.argument : expr.left);
+  const call = expr.right.type === 'CallExpression';
+  const right = name(call ? expr.right.callee : expr.right);
+  if (!left || !right || left === right || left.length + right.length > 48) return;
+  const either = expr.operator === '||';
+  const condition = negated ? !either : either;
+  return outcome(
+    'Short circuits',
+    `Checks ${left} before ${call ? 'calling' : 'reading'} ${right}.`,
+    'Can the first check decide the whole expression?',
+    'With ||, a true first check is enough. With &&, a false first check is enough. JavaScript skips the second check in either case.',
+    `If ${left} counts as ${condition}, does this expression ${call ? 'call' : 'read'} ${right}?`,
+    yesNo,
+    1,
+    `Find the value on the left of ${expr.operator}${negated ? ' after applying !' : ''}.`,
+    `The left side counts as ${either}. That decides the result of ${expr.operator}, so JavaScript skips ${right}.`,
+    7,
+    options(
+      left,
+      [false, true].map((v) => [
+        v ? 'True' : 'False',
+        v === condition ? `Skips ${right}` : `${call ? 'Calls' : 'Reads'} ${right}`,
+      ]),
+    ),
+  );
+}
+
+function script(text, tests, local) {
+  if (!tests && local && text.includes('.includes(')) {
+    const property = /^([$\w]+)\s*:\s*(.+),$/.exec(text);
+    if (property && /^[$a-zA-Z_]/.test(property[1])) {
+      const matched = membership(expressionOf(statement('(' + property[2] + ')')), property[1]);
+      if (matched) return withTerm(matched, [property[2]]);
+    }
+  }
   if (!tests && text.includes('&&')) {
     const jsx = renderGuard(text);
     if (jsx) return jsx;
@@ -872,12 +991,36 @@ function script(text, tests) {
   const item = statement(text);
   if (!item) return;
   if (tests) return testQuestion(expressionOf(item), text);
+  if (local && item.type === 'IfStatement') {
+    const check = shortCircuit(item.test);
+    if (check) return withTerm(check, [source(text, item.test)]);
+  }
   if (item.type === 'IfStatement' && item.consequent.type === 'ReturnStatement')
     return withTerm(earlyReturn(item.test, item.consequent.argument), [
       source(text, item.test),
       source(text, item.consequent),
     ]);
+  if (local && item.type === 'IfStatement' && !item.alternate) {
+    const body = item.consequent;
+    const only = body.type === 'BlockStatement' && body.body.length === 1 ? body.body[0] : body;
+    const expr = only.type === 'ExpressionStatement' ? only.expression : null;
+    const inner = expr?.type === 'AwaitExpression' ? expr.argument : expr;
+    const call = inner?.type === 'CallExpression' ? inner : null;
+    const guarded = call && guardedCall(item.test, call);
+    if (guarded) return withTerm(guarded, [source(text, item.test), source(text, call.callee)]);
+  }
   const decl = item.type === 'ExportNamedDeclaration' ? item.declaration : item;
+  if (local) {
+    const binding =
+      decl?.type === 'VariableDeclaration' && decl.declarations.length === 1
+        ? decl.declarations[0]
+        : null;
+    const expr =
+      binding?.init || (item.type === 'ReturnStatement' ? item.argument : expressionOf(item));
+    const play =
+      recovery(expr) || (binding?.id?.type === 'Identifier' && membership(expr, binding.id.name));
+    if (play) return withTerm(play, [source(text, expr)]);
+  }
   if (decl?.type === 'VariableDeclaration' && decl.declarations.length === 1) {
     const init = decl.declarations[0].init;
     return withTerm(valueQuestion(init), [source(text, init)]);
@@ -889,7 +1032,39 @@ function script(text, tests) {
   return withTerm(valueQuestion(value), [source(text, value)]);
 }
 
-function media(text) {
+function media(text, local) {
+  if (local && /^position:\s*relative\s*;$/i.test(text))
+    return outcome(
+      'Page layout',
+      'Makes this box movable from its normal position.',
+      'What happens to the space it started in?',
+      'A relative offset moves the visible box while keeping its original space in the layout.',
+      'If you move this box down 10 pixels with top, do the following boxes move down too?',
+      yesNo,
+      1,
+      'Think about the original space the box occupies.',
+      'The layout still uses the original position. The moved box can overlap the next one.',
+      6,
+      range('Move the box down (px)', 0, 30, 10, (n) => `Box moves ${n}px · Next box stays put`),
+    );
+  if (local && /^border:\s*[1-9]\d?px\s+solid\s+transparent\s*;$/i.test(text))
+    return outcome(
+      'Box size',
+      'Gives this box a transparent border.',
+      'How far does the clickable area reach?',
+      'A border can take up space even when you cannot see it.',
+      'On a clickable button with this rule, does a tap on the transparent border count?',
+      yesNo,
+      0,
+      'The border is inside the edge of the button.',
+      'The border is part of the button’s box. Transparency changes its appearance, and taps can still reach it.',
+      6,
+      options('Tap a plain button', [
+        ['Inside', 'Hits the button'],
+        ['On the border', 'Hits the button'],
+        ['Outside', 'Misses the button'],
+      ]),
+    );
   if (/^pointer-events:\s*none\s*;$/i.test(text))
     return outcome(
       'Pointer events',
@@ -978,7 +1153,14 @@ function boundaryPattern(file) {
         : null;
 }
 
-export function questionFor(file, added, removed) {
+// Use exactly the same supported operators and language syntax in the
+// request checklist and the interactive boundary exercise.
+export function boundaryOf(file, text) {
+  const pattern = boundaryPattern(file);
+  return pattern && readTest(pattern, text);
+}
+
+export function questionFor(file, added, removed, local = false) {
   const js = isScript(file);
   const css = file.lang === 'CSS';
   const tests = file.area === 'tests';
@@ -993,16 +1175,18 @@ export function questionFor(file, added, removed) {
     const text = row.text.trim();
     if (row.text.length >= 512 || before.has(text)) continue;
     let q = null;
-    if (css) q = media(text);
+    if (css) q = media(text, local);
     else if (!tests) q = boundary(text, prior, pattern) || (python && pythonValue(text));
-    if (!q && js && !tests) q = blockQuestion(added, i);
+    // The private review already selects a storyboard and its follow-ups.
+    // A public prediction must never displace one of those citations.
+    if (!q && js && !local && !tests) q = blockQuestion(added, i);
     if (
       !q &&
       js &&
       (/[?!<>=|]|\breturn\b|\.setItem\(|\.slice\(|\.includes\(|assert\.|expect\(/.test(text) ||
-        /^if\s*\(/.test(text))
+        (!local && /^if\s*\(/.test(text)))
     )
-      q = script(text, tests);
+      q = script(text, tests, local);
     if (q && (!best || q.priority > best.priority)) best = { row, ...q };
   }
   return best;

@@ -1,6 +1,15 @@
-// Preview a changed line only when it contains no obvious credential and
-// repeats no sign-in or payment secret from another part of the same PR.
-// This heuristic reads text only. The underlying GitHub diff stays intact.
+// Values the automatic part of a private review never repeats: a password
+// typed into a field, a key or token, an authorization header, what a sign-in
+// or password check is given, and every other place the same value appears in
+// the change. The patch stays exact. The full diff shows every line after a
+// deliberate click. Titles, questions, steps, proof lines and citations leave
+// these lines out, or show where they are without their text. A line that only
+// names such a field (a selector, a label, a length check) is shown as usual.
+// This reads text and runs nothing. It can't recognize every secret.
+
+/** What a citation shows instead of a line that may hold a secret. */
+export const PRIVATE_LINE = 'Hidden here: may hold a password or key';
+
 const HELD = new WeakMap(); // row → true when its text holds a private value
 const FILES = new WeakMap(); // file → { values, aliases, rows }
 

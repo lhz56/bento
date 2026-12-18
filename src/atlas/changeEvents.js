@@ -165,3 +165,117 @@ export function eventQuestion(hunk) {
     if (++attempts === 4) break;
   }
 }
+
+// A native dialog returns the index of the chosen button. Only join the two
+// lines when the guard reads that exact result, with no intervening statements.
+export function dialogQuestion(hunk) {
+  const rows = hunk.rows.filter((r) => r.now != null);
+  const begin = rows.findIndex(
+    (r) =>
+      r.text.length < 512 &&
+      /^\s*const\s*\{\s*response\s*\}\s*=\s*await\s+dialog\.showMessageBox\(/.test(r.text),
+  );
+  if (begin < 0) return;
+  const block = rows.slice(begin, begin + 18);
+  const end = block.findIndex((r) =>
+    /^\s*if\s*\(\s*response\s*!==\s*[01]\s*\)\s*return(?:\s+null)?;?\s*$/.test(r.text),
+  );
+  if (end < 1 || block[end].sign !== '+') return;
+  const text = block
+    .slice(0, end + 1)
+    .map((r) => r.text)
+    .join('\n');
+  if (text.length > 4096) return;
+  let body;
+  try {
+    body = parse(text, {
+      ecmaVersion: 2024,
+      sourceType: 'module',
+      allowReturnOutsideFunction: true,
+      locations: true,
+    }).body;
+  } catch {
+    return;
+  }
+  const [declaration, guard] = body;
+  if (
+    body.length !== 2 ||
+    declaration.type !== 'VariableDeclaration' ||
+    declaration.declarations.length !== 1 ||
+    guard.type !== 'IfStatement' ||
+    guard.loc.start.line !== end + 1 ||
+    guard.test.type !== 'BinaryExpression' ||
+    guard.test.right.type !== 'Literal' ||
+    typeof guard.test.right.value !== 'number'
+  )
+    return;
+  const init = declaration.declarations[0].init;
+  if (init?.type !== 'AwaitExpression') return;
+  const call = init.argument;
+  if (
+    call?.type !== 'CallExpression' ||
+    method(call.callee) !== 'dialog.showMessageBox' ||
+    ![1, 2].includes(call.arguments.length)
+  )
+    return;
+  return dialogChoice(call.arguments.at(-1), block, end, guard.test.right.value);
+}
+
+function dialogChoice(options, block, end, correct) {
+  if (
+    options.type !== 'ObjectExpression' ||
+    options.properties.some((p) => p.type !== 'Property' || p.computed || p.kind !== 'init')
+  )
+    return;
+  const named = (key) => options.properties.filter((p) => (p.key.name ?? p.key.value) === key);
+  const buttons = named('buttons');
+  const array = buttons[0]?.value;
+  if (
+    buttons.length !== 1 ||
+    array.type !== 'ArrayExpression' ||
+    array.elements.length !== 2 ||
+    array.loc.start.line !== array.loc.end.line
+  )
+    return;
+  const choices = array.elements.map((el) => el?.type === 'Literal' && el.value);
+  if (
+    choices.some(
+      (s) => typeof s !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N} .…'-]{0,35}$/u.test(s),
+    ) ||
+    choices[0].trim() === choices[1].trim()
+  )
+    return;
+  const message = named('message')[0]?.value;
+  const title =
+    named('message').length === 1 &&
+    message?.type === 'Literal' &&
+    typeof message.value === 'string' &&
+    /^[^\n\r]{2,68}$/.test(message.value)
+      ? message.value
+      : '';
+  const ask = 'Which button lets the function continue past this check?';
+  return {
+    row: block[end],
+    what: title ? `Asks “${title}”` : 'Checks your choice in a confirmation dialog.',
+    concept: 'Confirmation dialogs',
+    check: ask,
+    lesson:
+      'The first button has index 0. Follow the chosen index into the return statement to see whether the next line can run.',
+    priority: 12,
+    play: {
+      field: 'Choose a button',
+      cases: choices.map((s, i) => [
+        s,
+        `response = ${i} · ${i === correct ? 'Continue' : 'Return early'}`,
+      ]),
+    },
+    quiz: {
+      ask,
+      choices,
+      correct,
+      evidence: block[array.loc.start.line - 1].now,
+      hint: 'The first button is 0. The second is 1. Read !== as “is different from”.',
+      why: `“${choices[correct]}” is button ${correct}, so it skips the return. “${choices[1 - correct]}” ends the function here.`,
+    },
+  };
+}
