@@ -1,0 +1,129 @@
+/* Show one prediction beside its exact evidence before opening the whole map. */
+.quick-path,
+.quick-context {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.quick-path svg {
+  color: var(--violet-ink);
+}
+.quick-review {
+  --pad: clamp(20px, 2.65cqw, 32px);
+  display: grid;
+  grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.02fr);
+  gap: var(--pad);
+  background: var(--panel);
+  border-radius: 22px;
+  border: 1px solid var(--line-2);
+  padding: var(--pad);
+  box-shadow: var(--shadow-1);
+  scroll-margin-top: 64px;
+  font-family: var(--round);
+}
+.quick-concept {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 600;
+}
+.quick-review h2 {
+  margin: 8px 0 20px;
+  font: 700 clamp(21px, 2.6cqw, 29px)/1.18 var(--round);
+  letter-spacing: -0.026em;
+  text-wrap: pretty;
+}
+.local-review .quick-review .pull-quiz,
+.quick-reflect {
+  margin: 0;
+  background: var(--violet-soft);
+  padding: 18px;
+  font: 16px/1.45 var(--round);
+  border-radius: 15px;
+}
+.local-review .quick-review .pull-quiz button {
+  min-height: 40px;
+}
+.quick-reflect summary {
+  cursor: pointer;
+  color: var(--violet-ink);
+  margin-top: 10px;
+  font: 620 14px/1.5 var(--round);
+}
+.quick-reflect p {
+  margin-top: 7px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.quick-source {
+  background: var(--bg);
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.quick-path {
+  padding: 14px 16px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.quick-path code {
+  font: 550 13px/1.45 var(--mono);
+}
+.quick-lines {
+  max-height: min(40vh, 360px);
+  overflow: auto;
+}
+.quick-lines:focus-visible {
+  outline-offset: -3px;
+}
+.quick-line {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 9px;
+  padding: 12px 15px;
+  font: 550 13px/1.6 var(--mono);
+  --tint: var(--ink-3);
+}
+.quick-line code {
+  font: inherit;
+  white-space: pre-wrap;
+  tab-size: 2;
+  user-select: text;
+}
+.quick-line span {
+  color: var(--tint);
+}
+.quick-line.is-add {
+  background: var(--mint-soft);
+  --tint: var(--mint-ink);
+}
+.quick-line.is-del {
+  background: var(--rose-soft);
+  --tint: var(--rose-ink);
+}
+.quick-line mark {
+  color: inherit;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--tint) 15%, transparent);
+  border-radius: 3px;
+}
+.quick-context:hover {
+  background: var(--violet-soft);
+}
+.quick-context {
+  min-height: 36px;
+  color: var(--violet-ink);
+  font: 650 13.5px var(--round);
+  padding: 5px 10px;
+  border-radius: 9px;
+  margin: 4px 6px;
+}
+@container pull (max-width: 720px) {
+  .quick-review {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    --pad: 18px;
+  }
+  .quick-review h2 {
+    margin-bottom: 12px;
+  }
+}

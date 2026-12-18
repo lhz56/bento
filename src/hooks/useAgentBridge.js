@@ -11,6 +11,8 @@ export default function useAgentBridge({
   openLesson,
   patch,
   runs,
+  showChanges,
+  setOnb,
   setLinkRange,
   setPal,
   setShowSettings,
@@ -19,7 +21,7 @@ export default function useAgentBridge({
   const [noteFlash, setNoteFlash] = useState(null); // { from, at }: a note your agent just pinned, shown open
   const runWaits = useRef([]); // tool calls waiting for a lesson's code to finish running
   const agentNow = useRef(/** @type {Record<string, any>} */ ({}));
-  agentNow.current = { view, current, runs, openLesson, patch, atlasKey };
+  agentNow.current = { view, current, runs, openLesson, patch, atlasKey, showChanges };
   useEffect(
     () =>
       api.agent?.on(async (tool, args, client) => {
@@ -35,6 +37,13 @@ export default function useAgentBridge({
           });
         const later =
           'It is still running (Python takes a few seconds the first time). Call get_learner_view in a moment to see what it did.';
+        if (tool === 'review_changes') {
+          now.showChanges({ id: args.id, name: args.name }, args.scope);
+          setShowSettings(false);
+          setPal(false);
+          setOnb(null);
+          return 'Opened.';
+        }
         if (tool === 'show_lesson') {
           const lesson = lessonFromAgent(args, client);
           const done = ran(lesson.id, 30000);
@@ -44,6 +53,12 @@ export default function useAgentBridge({
           const result = await done;
           return `Bento is showing "${lesson.title}" to the learner.\n\nWhen its code ran:\n${result ? describeRun(result.r) : later}`;
         }
+        if (
+          tool === 'get_learner_view' &&
+          now.view === 'atlas' &&
+          now.atlasKey?.startsWith('changes:')
+        )
+          return 'A private local review is open in Bento.';
         if (tool === 'get_learner_view')
           return describeView({
             view: now.view,
@@ -84,7 +99,7 @@ export default function useAgentBridge({
         }
         throw new Error(`Bento has no tool called ${tool}.`);
       }),
-    [desk, setLinkRange, setPal, setShowSettings],
+    [desk, setLinkRange, setOnb, setPal, setShowSettings],
   );
   return { noteFlash, runWaits };
 }

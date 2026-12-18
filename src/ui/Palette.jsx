@@ -7,6 +7,7 @@ import Brand from './Brand.jsx';
 import { useDialog } from './a11y.js';
 import { IS_MAC, TOUCH } from '../platform.js';
 import Icon from './Icons.jsx';
+import { reviewCommand } from './LocalChangesButton.jsx';
 import { coverScore, projectNames, namesALesson } from '../findProject.js';
 
 // A lesson's own words, plain and lowercased once (searching them on every keystroke stays fast)
@@ -87,7 +88,13 @@ export default function Palette({
         hint: 'how this website is built',
         run: () => onOpenSite(site),
       });
-    actions.filter((a) => matches(a.label)).forEach((a) => out.push({ g: 'Go to', ...a }));
+    const review = reviewCommand(needle);
+    const local =
+      review &&
+      actions.find((a) => typeof a.label === 'string' && reviewCommand(a.label) === review);
+    actions
+      .filter((a) => a === local || matches(a.label))
+      .forEach((a) => out.push({ g: 'Go to', ...a }));
     projects
       .filter((p) => matches(p.name))
       .slice(0, 5)
@@ -204,7 +211,10 @@ export default function Palette({
             run: () => onWord(w),
           }),
         );
-    if (needle && !repo && !parseSite(query)) {
+    // A verbatim command (for example "Explain my changes") should not
+    // also be offered as an identical-looking AI request.
+    const command = local || actions.some((a) => String(a.label).toLowerCase() === needle);
+    if (needle && !command && !repo && !parseSite(query)) {
       const ask = {
         g: 'Ask',
         icon: '✦',

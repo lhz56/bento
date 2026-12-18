@@ -369,6 +369,7 @@ export default function Settings({
           </div>
         )}
         {!REMOTE && window.bento?.agent && <AgentRow />}
+        {!REMOTE && window.bento?.reviewPointCount && <ReviewPointsRow />}
         {!REMOTE && usage?.count > 0 && (
           <div className="set-row">
             <div>
@@ -406,6 +407,52 @@ export default function Settings({
           <span className="muted small">Bento · MIT license</span>
         </div>
       </div>
+    </div>
+  );
+}
+
+// Saved review points: only times and fingerprints, and one way to forget them all
+function ReviewPointsRow() {
+  const [count, setCount] = useState(0);
+  const [status, setStatus] = useState('');
+  useEffect(() => {
+    window.bento.reviewPointCount().then(setCount, () => setStatus('unavailable'));
+  }, []);
+  if (!count && !status) return null;
+  const done = status === 'done';
+  async function forget() {
+    if (done || status === 'pending') return;
+    setStatus('pending');
+    try {
+      const cleared = await window.bento.forgetReviewPoints();
+      setStatus(cleared ? 'done' : '');
+      if (cleared) window.dispatchEvent(new Event('bento:points-cleared'));
+    } catch {
+      setStatus('failed');
+    }
+  }
+  return (
+    <div className="set-row">
+      <div>
+        <b>Saved review points</b>
+        {done ? (
+          <span role="status">Review points cleared on this device.</span>
+        ) : status === 'unavailable' ? (
+          <span role="alert">Couldn’t read review points on this device.</span>
+        ) : status === 'failed' ? (
+          <span role="alert">Some points couldn’t be cleared. Try again.</span>
+        ) : (
+          <span>
+            {count} {count === 1 ? 'folder' : 'folders'} · Only times and fingerprints are saved on
+            this device.
+          </span>
+        )}
+      </div>
+      {status !== 'unavailable' && (
+        <button className="btn ghost" aria-disabled={done || status === 'pending'} onClick={forget}>
+          {done ? 'Cleared' : 'Forget all points'}
+        </button>
+      )}
     </div>
   );
 }
@@ -702,59 +749,123 @@ function UpdatesRow() {
 const AGENTS = [
   ['claude', 'Claude Code'],
   ['codex', 'Codex'],
+  ['t3', 'T3 Code'],
   ['gemini', 'Gemini'],
   ['copilot', 'Copilot'],
   ['json', 'Other'],
 ];
-function AgentRow() {
+// The home shortcut opens just this task, with a visible close button, even
+// when setup takes several lines. Settings keeps the same controls inline.
+export function AgentSetup({ model, providers, onClose }) {
+  const box = useDialog(onClose);
+  const selected = String(model || '').split(':')[0];
+  const supported = AGENTS.map(([id]) => id);
+  const first =
+    supported.includes(selected) && providers?.[selected]
+      ? selected
+      : supported.find((id) => providers?.[id]) ||
+        (supported.includes(selected) ? selected : 'claude');
+  return (
+    <div className="pal-veil agent-veil" onMouseDown={onClose}>
+      <div
+        className="settings agent-setup"
+        ref={box}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="agent-setup-title"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="set-h">
+          <h2 id="agent-setup-title" data-autofocus tabIndex={-1}>
+            Connect your coding agent
+          </h2>
+          <button className="ib" aria-label="Close" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+        <AgentRow standalone initialAgent={first} />
+      </div>
+    </div>
+  );
+}
+
+function AgentRow({ standalone = false, initialAgent = 'claude' }) {
   const [info, setInfo] = useState(null);
-  const [which, setWhich] = useState('claude');
-  const [copied, setCopied] = useState(false);
+  const [which, setWhich] = useState(initialAgent);
+  const [copyState, setCopyState] = useState('');
   useEffect(() => {
-    window.bento.agent.info().then(setInfo, () => {});
+    window.bento.agent.info().then(setInfo, () => setInfo({ error: true }));
   }, []);
-  if (!info) return null;
+  if (!info) return standalone ? <p role="status">Finding Bento on this computer…</p> : null;
+  if (info.error)
+    return (
+      <div className="set-row">
+        <b role="alert">Couldn’t find the agent connection. Reopen Bento and try again.</b>
+      </div>
+    );
   const text = agentCommand(which, info.cmd);
-  const copy = () => {
-    navigator.clipboard?.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1400);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyState('copied');
+      setTimeout(() => setCopyState(''), 1400);
+    } catch {
+      setCopyState('manual');
+    }
   };
   return (
     <div className="set-row col agent-row">
-      <div>
-        <b>{t('Use Bento from your AI agent')}</b>
-        <span>
-          {t(
-            'Ask Claude Code, Codex or another agent to “show me in Bento”: it writes the lesson and Bento shows it, runs the code and lets it see what you’re doing. Your agent’s plan does the thinking; Bento uses none of yours.',
-          )}
-        </span>
-      </div>
+      {!standalone && (
+        <div>
+          <b>{t('Use Bento from your AI agent')}</b>
+          <span>
+            {t(
+              'Ask “Review my changes in Bento” after coding. Approve the folder in Bento to see your edits or last commit. The review stays on this device.',
+            )}
+          </span>
+        </div>
+      )}
       <Seg
         value={which}
         options={AGENTS}
         onChange={(v) => {
           setWhich(v);
-          setCopied(false);
+          setCopyState('');
         }}
       />
-      <button
-        className={`cmd ${which === 'json' ? 'json' : ''}`}
-        onClick={copy}
-        title={t('Copy')}
-        aria-label={`${t('Copy')}: ${text}`}
-      >
-        {which !== 'json' && <span className="cmd-p">$</span>}
+      <button className="cmd" onClick={copy} title={t('Copy')}>
+        {which !== 'json' && which !== 't3' && <span className="cmd-p">$</span>}
         <span className="cmd-t">{text}</span>
-        <span className="cmd-c">{copied ? 'copied ✓' : 'copy'}</span>
+        <span className="cmd-c" aria-live="polite">
+          {copyState === 'copied' ? 'copied ✓' : 'copy'}
+        </span>
       </button>
+      {copyState === 'manual' && (
+        <span role="status">{t('Select the text above and copy it manually.')}</span>
+      )}
       <span>
-        {which === 'json'
-          ? t(
-              'Add this to your agent’s MCP settings (Cursor, VS Code, Windsurf and others use this shape).',
-            )
+        {which === 't3'
+          ? t('Copy this request into a T3 Code chat to connect Bento.')
+          : which === 'json'
+            ? t(
+                'Add this to your agent’s MCP settings (Cursor, VS Code, Windsurf and others use this shape).',
+              )
+            : t(
+                'Run it once in Terminal, then start a new chat with your agent. Bento opens by itself when the agent needs it.',
+              )}
+      </span>
+      {standalone ? (
+        <div className="agent-try">
+          <b>After your next edit</b>
+          <p>“Review my changes in Bento”</p>
+          <span>Approve the folder in Bento. The review stays on this device.</span>
+        </div>
+      ) : null}
+      <span>
+        {standalone
+          ? 'Connecting also lets your agent open lessons and see their code and results. Your private reviews stay hidden.'
           : t(
-              'Run it once in Terminal, then start a new chat with your agent. Bento opens by itself when the agent needs it.',
+              'For a lesson, ask “Show me in Bento.” Your agent can see the lesson’s code and results.',
             )}
       </span>
     </div>

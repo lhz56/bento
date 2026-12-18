@@ -33,6 +33,20 @@
     display: none;
   }
 }
+/* The return date is new information, even when static labels are hidden. */
+.ab-act .chip.has-point {
+  background: var(--violet-soft);
+  color: var(--violet-ink);
+  white-space: nowrap;
+}
+.ab-act .chip.has-point:hover {
+  box-shadow: inset 0 0 0 1px var(--violet-ink);
+}
+@container atlas (min-width: 720px) {
+  .atlas .ab-act .chip.has-point .lbl {
+    display: inline;
+  }
+}
 .set-row.col {
   flex-direction: column;
   align-items: stretch;

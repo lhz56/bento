@@ -381,9 +381,18 @@
 }
 
 /* Settings → Use Bento from your AI agent: the command to add Bento, one tap to copy */
+.agent-row .seg {
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.agent-row .seg button {
+  flex: 1 0 auto;
+  height: 30px;
+}
 .agent-row .cmd {
   margin-top: 0;
   align-self: flex-start;
+  align-items: flex-start;
   max-width: 100%;
   text-align: left;
   cursor: pointer;
@@ -394,18 +403,66 @@
   font-size: inherit;
 }
 .agent-row .cmd .cmd-t {
-  white-space: nowrap;
-}
-.agent-row .cmd.json {
-  align-items: flex-start;
-}
-.agent-row .cmd.json .cmd-t {
-  white-space: pre;
+  user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   line-height: 1.5;
 }
 .agent-row .cmd .cmd-c {
   font: 650 10.5px var(--round);
   flex: none;
+}
+/* Connect your coding agent, opened on its own from Home or the palette */
+.pal-veil.agent-veil {
+  padding-top: 0;
+}
+.agent-setup.settings {
+  align-self: center;
+  padding: 12px 24px 10px;
+  max-height: calc(100vh - 60px);
+}
+.agent-setup .set-h {
+  padding-bottom: 16px;
+}
+.agent-setup .set-h h2 {
+  font-size: 26px;
+}
+.agent-setup .set-row {
+  border: 0;
+  padding-top: 0;
+}
+.agent-setup .agent-row .cmd {
+  width: 100%;
+  padding: 13px;
+  font-size: 13px;
+}
+.agent-setup .agent-row > .seg {
+  flex-direction: row;
+}
+.agent-setup .agent-row .seg button {
+  min-height: 34px;
+}
+.agent-setup .cmd-c {
+  margin-inline-start: auto;
+}
+.agent-setup .agent-row > span,
+.agent-try span {
+  line-height: 1.5;
+  font-size: 13px;
+}
+.agent-try {
+  background: var(--violet-soft);
+  border-radius: 12px;
+  padding: 15px;
+  margin: 6px 0;
+}
+.agent-try b {
+  color: var(--violet-ink);
+  font-size: 13px;
+}
+.agent-try p {
+  font: 600 17px/1.45 var(--round);
+  margin: 4px 0;
 }
 
 /* ⌘F: find on this page */
@@ -776,4 +833,26 @@ body.web .side-foot {
 .conns.ai4.found .conn.s-off {
   grid-column: 1 / -1;
   padding: 14px 20px;
+}
+
+/* Local review and a sample are available without waiting for a provider. */
+.onb-routes {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.onb-review {
+  height: 46px;
+  padding: 0 20px;
+  font: 680 15px var(--round);
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: var(--shadow-1);
+}
+.onb-review:hover {
+  background: var(--violet-soft);
+  border-color: var(--violet-ink);
 }

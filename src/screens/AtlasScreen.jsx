@@ -16,6 +16,7 @@ import Atlas from '../ui/Atlas.jsx';
 import { modelLabel } from '../ui/Side.jsx';
 
 const PullScreen = lazy(() => import('./PullScreen.jsx'));
+const LocalChangesScreen = lazy(() => import('./LocalChangesScreen.jsx'));
 
 export default function AtlasScreen({
   api,
@@ -36,6 +37,7 @@ export default function AtlasScreen({
   openRepoAt,
   onSetup,
   openCompare,
+  openChanges,
   pendingFile,
   phone,
   providers,
@@ -46,6 +48,23 @@ export default function AtlasScreen({
   stopReading,
 }) {
   const atlas = atlases[atlasKey];
+  if (atlas.src.kind === 'changes' && openChanges)
+    return (
+      <Suspense
+        fallback={
+          <div className="pull-wait" role="status">
+            Reading changes…
+          </div>
+        }
+      >
+        <LocalChangesScreen
+          key={atlas.src.serial}
+          api={api}
+          src={atlas.src}
+          choose={() => openChanges(undefined, atlas.src.example ? 'auto' : 'edits')}
+        />
+      </Suspense>
+    );
   if (atlas.src.kind === 'pull')
     return (
       <Suspense
@@ -78,6 +97,11 @@ export default function AtlasScreen({
     <Atlas
       key={atlasKey}
       atlas={atlas}
+      onChanges={
+        atlas.src.kind === 'local' && openChanges
+          ? (resume) => openChanges(atlas.src.root, resume ? 'auto' : 'edits')
+          : null
+      }
       asked={atlasQ?.key === atlas.key ? atlasQ : null}
       onAskedDone={() => setAtlasQ(null)}
       onIdeaInstead={(q) => {

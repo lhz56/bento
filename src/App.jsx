@@ -72,7 +72,7 @@ import Path from './ui/Path.jsx';
 import { useNarrow, TopBar, TabBar, isRoot, noteScroll } from './ui/Phone.jsx';
 import Playgrounds from './ui/Playgrounds.jsx';
 import Puzzles from './ui/Puzzles.jsx';
-import Settings from './ui/Settings.jsx';
+import Settings, { AgentSetup } from './ui/Settings.jsx';
 import { Sidebar, groupOf, rememberTab } from './ui/Side.jsx';
 import Site from './ui/Site.jsx';
 import SkillMap from './ui/SkillMap.jsx';
@@ -139,7 +139,7 @@ export default function App() {
   const [drawer, setDrawer] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [pane, setPane] = useState('story'); // a lesson on a phone: its story, or its code and what it does
-  const [showSettings, setShowSettings] = useState(false);
+  const [showSettings, setShowSettings] = useState(/** @type {boolean | 'agent'} */ (false));
   const [showKeys, setShowKeys] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const { fellBack, setFellBack } = useFallbackNotice();
@@ -199,6 +199,7 @@ export default function App() {
     openRepoAt,
     openSite,
     openFolderAtlas,
+    openChanges,
     openProject,
     showAtlas,
     setProject,
@@ -445,6 +446,14 @@ export default function App() {
   useShortcuts({
     desk,
     openFolderAtlas,
+    reviewChanges: openChanges
+      ? () => {
+          if (document.querySelector('[aria-modal="true"]')) return;
+          const refresh = document.getElementById('refresh-review');
+          if (refresh) refresh.click();
+          else lib.reviewAgain();
+        }
+      : null,
     setFindOpen,
     setLinkRange,
     setOnb,
@@ -490,6 +499,8 @@ export default function App() {
     atlasKey,
     current,
     desk,
+    showChanges: lib.showChanges,
+    setOnb,
     openLesson,
     patch,
     runs,
@@ -634,7 +645,14 @@ export default function App() {
         </div>
       )}
       {findOpen && <FindBar onClose={() => setFindOpen(false)} />}
-      {showSettings && (
+      {showSettings === 'agent' && (
+        <AgentSetup
+          model={settings.model}
+          providers={providers}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+      {showSettings === true && (
         <Settings
           onForget={() => setProgress((p) => ({ ...p, learner: {} }))}
           settings={settings}
@@ -709,6 +727,41 @@ export default function App() {
                 icon: <Icon name="folder" size={15} />,
                 run: openFolderAtlas,
               },
+              ...(openChanges
+                ? [
+                    {
+                      label: 'Explain my changes',
+                      icon: <Icon name="pull" size={15} />,
+                      run: () => openChanges(),
+                    },
+                    {
+                      label: 'Review last commit',
+                      icon: <Icon name="merge" size={15} />,
+                      run: () => openChanges(undefined, 'last_commit'),
+                    },
+                    ...(lib.recentReview
+                      ? [
+                          {
+                            label: `Review again · ${lib.recentReview.name}`,
+                            icon: <Icon name="refresh" size={15} />,
+                            run: () => {
+                              lib.reviewAgain();
+                            },
+                          },
+                        ]
+                      : []),
+                    {
+                      label: 'Try a sample review',
+                      icon: <Icon name="pull" size={15} />,
+                      run: lib.reviewExample,
+                    },
+                    {
+                      label: 'Connect your coding agent',
+                      icon: <Icon name="gear" size={15} />,
+                      run: () => setShowSettings('agent'),
+                    },
+                  ]
+                : []),
               { label: 'Compare two apps', icon: '⇄', run: () => openCompare() },
               { label: 'Scratchpad: write your own code', icon: '✎', run: () => newScratch() },
             ])
@@ -733,6 +786,16 @@ export default function App() {
             settings={settings}
             setSettings={setSettings}
             startAt={onb}
+            onReview={
+              openChanges
+                ? async (example) => {
+                    if (example) lib.reviewExample();
+                    else if (!(await openChanges(undefined, 'auto'))) return;
+                    setSettings({ onboarded: true });
+                    setOnb(null);
+                  }
+                : null
+            }
             onDone={(go) => {
               setOnb(null);
               if (go === 'sample')
@@ -843,6 +906,12 @@ export default function App() {
         )}
         {view === 'home' && !WEB && (
           <Home
+            reviewOptions={{
+              recent: lib.recentReview,
+              again: lib.reviewAgain,
+              example: lib.reviewExample,
+              agent: api.agent ? () => setShowSettings('agent') : null,
+            }}
             builtins={builtins}
             skyDots={skyDots}
             about={recentProject}
@@ -870,6 +939,7 @@ export default function App() {
             project={project}
             setProject={setProject}
             onPickFolder={() => setProject('folder')}
+            onChanges={openChanges}
             onPickRepo={(r) => setProject({ repo: r })}
             repos={repos}
             loadRepos={loadRepos}
@@ -1103,6 +1173,7 @@ export default function App() {
             onOpenRepo={openRepo}
             onOpenYours={openYours}
             onOpenFolder={openFolderAtlas}
+            onChanges={openChanges}
             projects={projects}
             onOpenProject={openProject}
             repos={repos}
@@ -1125,6 +1196,7 @@ export default function App() {
               makePath,
               narrate,
               reopenAtlas,
+              openChanges,
               openRepo,
               openRepoAt,
               remember: lib.remember,

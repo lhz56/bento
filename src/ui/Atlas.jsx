@@ -22,6 +22,7 @@ import Changed from './atlas/Changed.jsx';
 import { onTop } from './atlas/phone/kit.jsx';
 import BigPicture, { fallbackFlow, nodeOf } from './BigPicture.jsx';
 import Brand from './Brand.jsx';
+import Icon from './Icons.jsx';
 import City from './City.jsx';
 import Contribute from './Contribute.jsx';
 import Grow from './Grow.jsx';
@@ -70,7 +71,50 @@ const ago = (date) => {
   return `${count} ${unit[1]}${count > 1 ? 's' : ''} ago`;
 };
 
+// Show only when the user has opened this local folder in the current
+// session. The comparison itself is requested only when they choose it.
+function ChangesButton({ root, open }) {
+  const [at, setAt] = useState(null);
+  useEffect(() => {
+    if (!window.bento?.reviewedAt) return;
+    let live = true;
+    const clear = () => {
+      live = false;
+      setAt(null);
+    };
+    window.addEventListener('bento:points-cleared', clear);
+    window.bento.reviewedAt(root).then(
+      (saved) => {
+        if (live) setAt(saved);
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+      window.removeEventListener('bento:points-cleared', clear);
+    };
+  }, [root]);
+  const relative = at ? dayWord(at) : '';
+  const day =
+    relative === 'earlier today'
+      ? new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+      : relative;
+  const action = day ? 'Explain my changes since ' + day : 'Explain my changes';
+  return (
+    <button
+      className={at ? 'chip has-point' : 'chip'}
+      onClick={() => open(!!at)}
+      title={action}
+      aria-label={action}
+    >
+      <Icon name={at ? 'clock' : 'pull'} size={15} />
+      <span className="lbl">{at ? ' Since ' + day : ' Changes'}</span>
+    </button>
+  );
+}
+
 export default function Atlas({
+  onChanges,
   asked,
   onAskedDone,
   onIdeaInstead,
@@ -658,6 +702,7 @@ export default function Atlas({
                     </button>
                   </>
                 )}
+                {onChanges && <ChangesButton root={atlas.src.root} open={onChanges} />}
                 <button
                   className="chip"
                   onClick={onCompare}

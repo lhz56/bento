@@ -73,7 +73,14 @@ const INTERESTS = [
   ['systems', 'How big apps scale', '🏙'],
 ];
 
-export default function Onboarding({ api, settings, setSettings, onDone, startAt = 0 }) {
+export default function Onboarding({
+  api,
+  settings,
+  setSettings,
+  onDone,
+  startAt = 0,
+  onReview = null,
+}) {
   const [step, setStep] = useState(startAt);
   const [scan, setScan] = useState(null);
   const [scanFailed, setScanFailed] = useState(false);
@@ -292,10 +299,22 @@ export default function Onboarding({ api, settings, setSettings, onDone, startAt
               <span>Your AI plan. No account.</span>
             </div>
           </div>
-          <button className="onb-go" onClick={() => setStep(1)} autoFocus>
-            Get started <span>→</span>
-          </button>
+          <div className="onb-routes">
+            <button className="onb-go" onClick={() => setStep(1)} autoFocus>
+              Get started <span>→</span>
+            </button>
+            {onReview && (
+              <button className="onb-review" onClick={() => onReview(false)}>
+                Review my changes
+              </button>
+            )}
+          </div>
           <div className="onb-peek">
+            {onReview && (
+              <button className="link" onClick={() => onReview(true)}>
+                Try a sample review
+              </button>
+            )}
             <button
               className="link"
               onClick={() => {

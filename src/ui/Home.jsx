@@ -17,6 +17,7 @@ import { fmtStars, bestBuiltin, projectNames, namesALesson } from '../findProjec
 import { invalidPull, parsePull, parseRepo, PULL_HELP } from '../atlas/githubLinks.js';
 import Icon from './Icons.jsx';
 import Updates from './Updates.jsx';
+import LocalChangesButton, { reviewCommand } from './LocalChangesButton.jsx';
 import IdeaFlow from './IdeaFlow.jsx';
 import { mod, TOUCH } from '../platform.js';
 import { REGIONS } from '../skills.js';
@@ -65,6 +66,8 @@ export default function Home({
   project,
   setProject,
   onPickFolder,
+  onChanges,
+  reviewOptions = null,
   onPickRepo,
   repos,
   loadRepos,
@@ -159,6 +162,7 @@ export default function Home({
   const name = user?.name?.split(' ')[0] || user?.login || '';
   const pull = mode === 'explain' && parsePull(question);
   const badPull = mode === 'explain' && invalidPull(question);
+  const localReview = mode === 'explain' && onChanges && reviewCommand(question);
   const repoLink = pull
     ? pull.key
     : mode === 'explain' && /github\.com\//i.test(question)
@@ -166,6 +170,11 @@ export default function Home({
       : null;
   const submit = () => {
     if (badPull) return;
+    if (localReview) {
+      setQuestion('');
+      onChanges(undefined, localReview);
+      return;
+    }
     if (repoLink) {
       onOpenRepo(repoLink);
       setQuestion('');
@@ -432,16 +441,24 @@ export default function Home({
                 className="send round"
                 onClick={submit}
                 aria-label={
-                  repoLink ? `Take apart ${repoLink}` : mode === 'challenge' ? t('Start') : t('Ask')
+                  localReview
+                    ? 'Choose Git folder'
+                    : repoLink
+                      ? `Take apart ${repoLink}`
+                      : mode === 'challenge'
+                        ? t('Start')
+                        : t('Ask')
                 }
                 disabled={
                   badPull ||
-                  (noModel && !repoLink) ||
+                  (noModel && !repoLink && !localReview) ||
                   (mode === 'feature' && (!project || project.loading)) ||
                   (mode !== 'challenge' && !question.trim() && !repoLink)
                 }
               >
-                {repoLink ? (
+                {localReview ? (
+                  'Choose Git folder'
+                ) : repoLink ? (
                   <>
                     Take apart <b>{pull ? `#${pull.number}` : repoLink.split('/')[1]}</b>
                   </>
@@ -487,7 +504,7 @@ export default function Home({
                 Checking your AI connections…
               </div>
             )}
-            {!checking && noModel && !repoLink && !badPull && (
+            {!checking && noModel && !repoLink && !badPull && !localReview && (
               <div className="warn">
                 {providers.scanFailed
                   ? 'Bento couldn’t check your AI connections.'
@@ -544,6 +561,9 @@ export default function Home({
           )}
           {choice && <ProjectChoice choice={choice} onChoose={onChoose} />}
 
+          {onChanges && !question && !choice && !finding && mode === 'explain' && (
+            <LocalChangesButton open={onChanges} options={reviewOptions} />
+          )}
           <Updates onOpen={onOpenRepo} onConnect={onSetup} compact />
           <IdeaFlow
             samples={samples}
@@ -724,7 +744,12 @@ export function Seg({ value, options, onChange, small }) {
   return (
     <div className={`seg ${small ? 'small' : ''}`}>
       {options.map(([k, l]) => (
-        <button key={k} className={value === k ? 'on' : ''} onClick={() => onChange(k)}>
+        <button
+          key={k}
+          className={value === k ? 'on' : ''}
+          aria-pressed={value === k}
+          onClick={() => onChange(k)}
+        >
           {l}
         </button>
       ))}

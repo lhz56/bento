@@ -15,7 +15,7 @@ import { detectSite, buildSitePrompt } from '../atlas/site.js';
 import { load, save, cleanErr } from '../store.js';
 import FEATURED from '../atlas-featured.json';
 import { altOf, noAI } from '../ai.js';
-import { failKind, reopened, usedOnce } from '../web.js';
+import { failKind, reopened, usedOnce, WEB } from '../web.js';
 export { FEATURED };
 
 export default function useLibrary({
@@ -426,6 +426,47 @@ export default function useLibrary({
     const r = await api.openFolder();
     if (r) openAtlas({ kind: 'local', root: r.root, name: r.name });
   };
+  // Keep only an opaque, session-scoped handle. The diff belongs to the
+  // mounted screen, never the project library, a lesson prompt or an Atlas cache.
+  const reviewSerial = useRef(0);
+  const [recentReview, setRecentReview] = useState(null);
+  const picking = useRef(false);
+  const showChanges = (src, scope = 'edits') => {
+    const key = `changes:${src.id || (src.example ? 'example' : 'choose')}`;
+    if (src.id) setRecentReview({ id: src.id, name: src.name });
+    const serial = ++reviewSerial.current;
+    setAtlases((m) => ({
+      ...m,
+      [key]: { key, name: src.name, src: { ...src, kind: 'changes', scope, serial } },
+    }));
+    setAtlasKey(key);
+    setViewRaw('atlas');
+  };
+  const openChanges =
+    !WEB && !api.remote && api.pickChanges && api.localChanges
+      ? async (root = undefined, scope = 'edits') => {
+          if (picking.current) return false;
+          picking.current = true;
+          const before = reviewSerial.current;
+          let src;
+          try {
+            src = await api.pickChanges(root);
+            if (!src) return false;
+          } catch (error) {
+            src = { name: 'Local changes', error: cleanErr(error) };
+          } finally {
+            picking.current = false;
+          }
+          if (reviewSerial.current !== before) return false;
+          showChanges(src, scope);
+          return true;
+        }
+      : null;
+  // Reopening is an explicit action using an existing permission. No path is
+  // stored, and restarting Bento always requires a new choice.
+  const reviewAgain = () =>
+    recentReview ? showChanges(recentReview, 'auto') : openChanges?.(undefined, 'auto');
+  const reviewExample = () => showChanges({ example: true, name: 'Sample checkout' });
   const openProject = (p) =>
     p.kind === 'pull'
       ? openRepo(p.key)
@@ -519,6 +560,11 @@ export default function useLibrary({
     openRepoAt,
     openSite,
     openFolderAtlas,
+    openChanges,
+    recentReview,
+    reviewAgain,
+    reviewExample,
+    showChanges,
     openProject,
     showAtlas,
     setProject,

@@ -171,6 +171,8 @@ const shellQuote = (x) => (/^[\w@%+=:,./-]+$/.test(x) ? x : `"${x.replace(/(["\\
 export function agentCommand(which, cmd) {
   const [bin, ...args] = cmd;
   const run = [bin, ...args].map(shellQuote).join(' ');
+  if (which === 't3')
+    return `Connect Bento to T3 Code as an MCP server named "bento". Use command ${JSON.stringify(bin)} with args ${JSON.stringify(args)}. Then check that review_changes is available.`;
   if (which === 'claude') return `claude mcp add bento --scope user -- ${run}`;
   if (which === 'codex') return `codex mcp add bento -- ${run}`;
   if (which === 'gemini') return `gemini mcp add --scope user bento ${run}`;

@@ -6,6 +6,7 @@ import { mod, TOUCH } from '../platform.js';
 export default function useShortcuts({
   desk,
   openFolderAtlas,
+  reviewChanges,
   setFindOpen,
   setLinkRange,
   setOnb,
@@ -17,8 +18,17 @@ export default function useShortcuts({
   setViewRaw,
   view,
 }) {
+  const menuActs = useRef(/** @type {Record<string, () => void>} */ ({}));
+  menuActs.current = { openFolderAtlas, reviewChanges };
+  const reviewKey = useRef(0);
   useEffect(() => {
     const onKey = (e) => {
+      if (mod(e) && e.shiftKey && e.key.toLowerCase() === 'e' && menuActs.current.reviewChanges) {
+        e.preventDefault();
+        reviewKey.current = Date.now();
+        if (!e.repeat) menuActs.current.reviewChanges();
+        return;
+      }
       if (mod(e) && e.key === 'n') {
         e.preventDefault();
         setViewRaw('home');
@@ -103,8 +113,6 @@ export default function useShortcuts({
     setViewRaw,
   ]);
   // The menu bar sends the same commands. If you just pressed that shortcut, the page has already done it.
-  const menuActs = useRef(/** @type {Record<string, () => void>} */ ({}));
-  menuActs.current = { openFolderAtlas };
   useEffect(() => {
     let lastMod = 0;
     const noteMod = (e) => {
@@ -112,6 +120,10 @@ export default function useShortcuts({
     };
     addEventListener('keydown', noteMod, true);
     const off = api.onMenu?.((action) => {
+      if (action === 'review') {
+        if (Date.now() - reviewKey.current > 500) menuActs.current.reviewChanges?.();
+        return;
+      }
       const keyed = Date.now() - lastMod < 500;
       if (action === 'openFolder') return menuActs.current.openFolderAtlas?.();
       if (action === 'setup') return setOnb(1);

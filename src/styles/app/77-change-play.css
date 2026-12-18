@@ -28,6 +28,9 @@
 .pull-lesson .change-sim {
   margin-inline: 0;
 }
+.quick-evidence > .change-sim {
+  margin-bottom: 0;
+}
 .change-sim-title {
   font-weight: 700;
   font-size: 16px;
@@ -79,6 +82,35 @@
   min-height: 32px;
   cursor: pointer;
   accent-color: var(--violet-ink);
+}
+.change-page input {
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  height: 42px;
+  border-radius: 9px;
+  font: 400 16px var(--sans);
+  padding: 7px 9px;
+  margin: 7px 0 12px;
+}
+.change-page output {
+  display: block;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  overflow: hidden;
+}
+.change-page output > span {
+  display: block;
+  color: var(--ink-2);
+  background: var(--bg-2);
+  font-size: 12px;
+  padding: 8px 12px;
+}
+.change-page output > b {
+  display: block;
+  font: 600 20px/1.3 var(--serif);
+  padding: 12px;
 }
 @media (pointer: coarse) {
   .change-sim-options button,

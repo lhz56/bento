@@ -1,5 +1,17 @@
 // One small set of drawn icons (1.6px strokes, rounded) so the sidebar and buttons read as one family.
 const PATHS = {
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 6.5V12l3.5 2.2" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+      <path d="M7.5 3v4M16.5 3v4M4 10h16M8 15l2.5 2.5 5-5" />
+    </>
+  ),
   learn: (
     <>
       <path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z" />

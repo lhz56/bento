@@ -6,6 +6,7 @@ import { invalidPull, parsePull, parseRepo, PULL_HELP } from '../atlas/githubLin
 import Yours, { yoursOf } from './Yours.jsx';
 import Updates from './Updates.jsx';
 import ChallengePick from './ChallengePick.jsx';
+import LocalChangesButton from './LocalChangesButton.jsx';
 import { forProjects } from '../atlas/changeChallenges.js';
 import { useFollowing } from '../hooks/useFollowing.js';
 import { TOUCH } from '../platform.js';
@@ -72,6 +73,7 @@ export default function Explore({
   onOpenRepo,
   onOpenYours,
   onOpenFolder,
+  onChanges,
   projects,
   onOpenProject,
   repos,
@@ -216,6 +218,7 @@ export default function Explore({
           </p>
         )}
 
+        {!query && onChanges && <LocalChangesButton open={onChanges} />}
         {!query && !forProjects(list).length && <ChallengePick onOpen={onOpenRepo} />}
         {!WEB && (
           <div className="site-try">

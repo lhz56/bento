@@ -1,0 +1,113 @@
+/* The same entry point on Learn and Explore, available only on desktop. */
+.changes-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  text-align: left;
+  padding: 12px 15px;
+  margin: 14px 0 0;
+  width: 100%;
+  border: 1px solid var(--line-2);
+  border-radius: 15px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.changes-shortcut:hover {
+  border-color: var(--violet);
+  box-shadow: var(--shadow-1);
+}
+.changes-shortcut svg {
+  flex: none;
+}
+.changes-shortcut > span {
+  flex: 1;
+}
+.changes-shortcut b {
+  font: 670 15px/1.35 var(--round);
+}
+.changes-shortcut small {
+  display: block;
+  color: var(--ink-2);
+  font: 450 13px/1.45 var(--round);
+}
+.changes-shortcut > .icon {
+  color: var(--ink-3);
+}
+
+/* Keep the action available under the question box. The recent folder
+   lives only in the running desktop app. */
+.review-start {
+  margin: 16px 0 0;
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  border-radius: 17px;
+  overflow: clip;
+}
+.review-start .changes-shortcut {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  padding: 14px 17px;
+}
+.review-start .changes-shortcut:hover {
+  box-shadow: none;
+  background: var(--violet-soft);
+}
+.review-start button:focus-visible {
+  outline-offset: -3px;
+}
+.review-start > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 0 15px;
+}
+.review-start > div button {
+  font: 600 13px/1.4 var(--round);
+  color: var(--violet-ink);
+  padding: 9px 4px;
+  text-align: left;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.review-start > div button:hover {
+  text-decoration: underline;
+}
+.review-start > div button:last-child {
+  color: var(--ink-2);
+  flex: none;
+}
+.review-again {
+  min-width: 0;
+}
+.review-again span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.review-again svg,
+.review-again kbd {
+  flex: none;
+}
+.review-example {
+  font: 500 15px/1.6 var(--round);
+  color: var(--ink-2);
+  margin: 0 0 12px;
+}
+.local-review .pull-actions .example-choose {
+  background: var(--violet-soft);
+  color: var(--violet-ink);
+}
+@container (max-width: 460px) {
+  .review-start > div {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .review-again kbd {
+    display: none;
+  }
+}

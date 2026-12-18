@@ -5,6 +5,9 @@ import { keys } from '../platform.js';
 const KEYS = [
   ['⌘K', 'Search everything, ask, or paste a repo'],
   ['⌘N', 'New question'],
+  ...(window.bento?.pickChanges && !window.bentoRemote
+    ? [['⌘⇧E', 'Review changes in the last folder or choose one']]
+    : []),
   ['⌘[ / ⌘]', 'Back / forward'],
   ['⌘F', 'Find on this page'],
   ['⌘\\', 'Show or hide the sidebar'],
