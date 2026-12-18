@@ -5,6 +5,7 @@ Write for learners, not for developers.
 
 ## Unreleased
 
+- **Review what your AI built.** After Claude Code, Codex or any agent edits a project, choose **Explain my changes** (or press ⌘⇧E) and pick the Git folder. Bento shows what changed in 60 seconds, asks one question about it and opens the exact lines. **Check my prompt** compares what you asked for with what was done, **What could break?** points to the tests to run, and **Draft fix prompt** writes the next request for you to send. It all stays on your Mac and works without an AI. Your agent can open the review too: ask it to “review my changes in Bento”.
 - **“Where would I change this?”** Ask where to change a button (“Where do I change the Save button?”, “what clicking Dark does”) and Bento follows it, with no AI, from the button to the code it runs: the form, the handler, the request, and the server code and database write behind it. One tile says where to edit its words, one where to change what it does; each step opens at its exact lines. When two buttons match, it asks which; when it can’t prove the next link, it stops and says why.
 
 ## 0.3.15
