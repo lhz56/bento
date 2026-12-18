@@ -62,7 +62,7 @@ const IDENT = /^[A-Za-z_$][\w$]*$/;
 // A password length, a token URL or a pin count only mentions one.
 const SAME =
   /^(?:confirm|confirmation|again|repeat|value|plain|raw|text|string|encoded|b64|base64|hex)$/;
-const endsInCredential = (s) => {
+export const endsInCredential = (s) => {
   const list = nameWords(s);
   const n = list.length - 1;
   const ident = IDENT.test(s);

@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { openSignupFolder } from './app-where-to-change.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const packaged = process.argv.includes('--packaged');
@@ -267,6 +268,36 @@ await p.keyboard.press('Enter');
 await p.waitForSelector('aside.drawer', { timeout: 10000 }).catch(() => {});
 check((await p.locator('aside.drawer').count()) === 1, 'Enter opens that file');
 await p.keyboard.press('Escape');
+
+// “Where would I change…?”: open, ask, walk the path and open a step, and come back to it
+{
+  const dir = await openSignupFolder(app, p);
+  const focused = (sel) => p.evaluate((s) => !!document.activeElement?.closest(s), sel);
+  await p.locator('.wc-head').focus();
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('.wc-ask input');
+  check(
+    await focused('.wc-ask input'),
+    'Enter opens “Where would I change…?” with the cursor in it',
+  );
+  await p.keyboard.type('the Create account button');
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('.wc-summary', { timeout: 15000 });
+  check(await focused('.wc-summary'), 'the answer’s first line takes the focus');
+  let onStep = false;
+  for (let i = 0; i < 8 && !onStep; i++) {
+    await p.keyboard.press('Tab');
+    onStep = await focused('.wc-node');
+  }
+  check(onStep, 'Tab reaches the first step of the path');
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('.drawer .dr-trace', { timeout: 10000 }).catch(() => {});
+  check(await focused('.drawer'), 'Enter opens that step, and the focus goes with it');
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(300);
+  check(await focused('.wc-node'), 'Escape comes back to the same step');
+  fs.rmSync(dir, { recursive: true, force: true });
+}
 
 // Running code is announced
 await p.click('.side nav button:has-text("Learn")');

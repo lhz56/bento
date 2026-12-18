@@ -25,6 +25,7 @@ import {
 } from './web-project-question.mjs';
 import { checkQuizJourney } from './web-quiz-journey.mjs';
 import { checkLateEditor, checkSnakeChallenge, snakeFiles } from './web-snake-challenge.mjs';
+import { checkWhereToChange, signupFiles } from './web-where-to-change.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB_BUILD = path.join(root, 'dist-web');
@@ -276,18 +277,21 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   const limiter = limiterFiles();
   const wrapped = wrappedFiles();
   const snake = snakeFiles();
+  const signup = signupFiles();
   const filesOf = (url) =>
     /\/HungryTurtleCode\/multiplayerSnake\b/.test(url)
       ? snake
-      : /\bme\/shop\b/.test(url)
-        ? SHOP
-        : /\bme\/basket\b/.test(url)
-          ? basket
-          : /\bme\/(?:limiter|vault)\b/.test(url)
-            ? limiter
-            : /\bme\/wrapped\b/.test(url)
-              ? wrapped
-              : FILES;
+      : /\bme\/signup\b/.test(url)
+        ? signup
+        : /\bme\/shop\b/.test(url)
+          ? SHOP
+          : /\bme\/basket\b/.test(url)
+            ? basket
+            : /\bme\/(?:limiter|vault)\b/.test(url)
+              ? limiter
+              : /\bme\/wrapped\b/.test(url)
+                ? wrapped
+                : FILES;
   const asked = [];
   let limited = false; // GitHub's hourly limit reached
   // a private repo of yours: GitHub answers only with your token, and only through its API
@@ -558,6 +562,10 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     if (/\/repos\/me\/limiter\b/.test(url))
       return route.fulfill(
         json({ full_name: 'me/limiter', description: 'A job queue', private: false, owner: {} }),
+      );
+    if (/\/repos\/me\/signup\b/.test(url))
+      return route.fulfill(
+        json({ full_name: 'me/signup', description: 'A sign-up form', private: false, owner: {} }),
       );
     if (/\/repos\/me\/basket\b/.test(url))
       return route.fulfill(
@@ -2299,6 +2307,17 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   // (SQ_SHOTS=folder keeps a picture of each state)
   await checkSnakeChallenge({ page, device, step, base, counted, shots: process.env.SQ_SHOTS });
   await checkLateEditor({ context, device, step, base });
+  // (WC_SHOTS=folder keeps a picture of each state)
+  await checkWhereToChange({
+    page,
+    context,
+    device,
+    step,
+    base,
+    counted,
+    asked,
+    shots: process.env.WC_SHOTS,
+  });
   await checkCheckout({ page, device, step, base, counted, countedAction, asked });
 
   await step('/try opens again', async () => {

@@ -2,6 +2,7 @@
 // that brought you here from elsewhere.
 import { useState, useEffect, useRef } from 'react';
 import { fmtN } from '../../atlas/analyze.js';
+import { asksWhereToChange } from '../../atlas/whereAsk.js';
 import { t } from '../../i18n.js';
 import { keys, mod } from '../../platform.js';
 import { save } from '../../store.js';
@@ -111,7 +112,17 @@ const saveThread = (k, th) => {
   } catch {}
 }; // also mirrored to disk
 
-export function AskBar({ name, threadKey, onAsk, onQuick, onNeedAI, onOpen, initial, onFeature }) {
+export function AskBar({
+  name,
+  threadKey,
+  onAsk,
+  onQuick,
+  onNeedAI,
+  onOpen,
+  initial,
+  onFeature,
+  onWhere,
+}) {
   const [value, setValue] = useState('');
   const [thread, setThread] = useState(() => loadThread(threadKey)); // [{ id, q, loading, a, files }]
   useEffect(() => {
@@ -155,6 +166,13 @@ export function AskBar({ name, threadKey, onAsk, onQuick, onNeedAI, onOpen, init
     const q = value.trim();
     if (!q) return;
     setValue('');
+    // “Where do I change the login button?” opens the map's path finder instead. It reads the
+    // project here, so the question is never sent to an AI or kept in the conversation.
+    if (!full && onWhere && asksWhereToChange(q)) {
+      if (thread.length) setMin(true);
+      onWhere(q);
+      return;
+    }
     ask(q, full);
   };
   // the question you came with is asked for you, once, as soon as the code is here

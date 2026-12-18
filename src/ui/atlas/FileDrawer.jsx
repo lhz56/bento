@@ -207,16 +207,22 @@ export function Drawer({
   const fromQuestion = proof && proof.p === p && proof.line === asked;
   const dialog = useDialog(onClose);
   const splitTabs = phone || fromQuestion;
+  // Which file the text on hand is from. Moving to another file (a next step) keeps the
+  // last file's text for a moment: never judge the new lines against it.
+  const [textFor, setTextFor] = useState(/** @type {string | null} */ (null));
+  const mine = textFor === p;
   const stale = useMemo(() => {
-    if (!fromQuestion || text == null || unread) return false;
+    if (!fromQuestion || text == null || unread || !mine) return false;
     return !sameLines(text, asked, proof.code);
-  }, [fromQuestion, asked, text, unread, proof]);
+  }, [fromQuestion, asked, text, unread, proof, mine]);
   // the line to open at: the one asked for, or (a step of the 5-step walk) the one its code says matters
   const line = useMemo(
     () => (stale || unread ? null : asked || (find && text ? defLine(text, p, find) : null)),
     [stale, unread, asked, find, text, p],
   );
   const five = !!tour?.five;
+  // a step of a “Where would I change…?” path: its sentence, and the steps before and after
+  const tracing = !!tour?.trace;
   // with no AI (the web version before one is connected), "Explain it line by line" pins notes read from the code
   // itself to its lines (atlas/walk.js), and offers an AI for the rest
   const [walking, setWalking] = useState(false);
@@ -299,11 +305,13 @@ export function Drawer({
       .then((t) => {
         if (!on) return;
         textOf.current = p;
+        setTextFor(p);
         setText(t);
       })
       .catch((e) => {
         if (!on) return;
         textOf.current = p;
+        setTextFor(p);
         setUnread(true);
         setText(`// ${e.message}`);
       });
@@ -323,6 +331,8 @@ export function Drawer({
     [walking, text, file?.lang],
   );
   const reading = walkNotes.find((n) => n.from === noteAt) || null;
+  // (a step found deep in a long file: show enough of it to reach that step)
+  const cap = fromQuestion && tracing ? 140000 : 60000;
   if (!file) return null;
   const idx = pathIdx.get(p);
   // who uses it: the files on the map, then (a big project) the first few from outside the map's sample
@@ -334,10 +344,12 @@ export function Drawer({
   const uses = file.imp.map((j) => facts.files[j]);
   const tools = stack.filter((s) => s.used.includes(idx));
   const [, lname, , lcolor] = LAYER[file.layer];
+  // a dialog for a question's line or a path's step (a section may be one; a side panel may not)
+  const Box = fromQuestion ? 'section' : 'aside';
   return (
     <>
       <div className="drawer-veil" onClick={onClose} />
-      <aside
+      <Box
         className={`drawer ${phone ? `tab-${tab}` : ''} ${five ? 'five' : ''}`}
         data-question={fromQuestion || undefined}
         ref={fromQuestion ? dialog : null}
@@ -362,28 +374,41 @@ export function Drawer({
         </div>
         {five && <TourCard i={tour.i} steps={tour.steps} go={tour.go} facts={facts} full={full} />}
         {tour && !five && (
-          <div className="dr-tour">
+          <div className={`dr-tour${tracing ? ' dr-trace' : ''}`}>
             <span className="tour-n">{tour.i + 1}</span>
             <div>
               <div className="mini-h" style={{ margin: 0 }}>
-                reading tour · {tour.i + 1} of {tour.steps.length}
+                {tracing ? 'where to change' : 'reading tour'} · {tour.i + 1} of {tour.steps.length}
               </div>
-              <div className="dr-tour-w">
-                <Md text={tour.steps[tour.i]?.why} />
+              <div className="dr-tour-w" aria-live={tracing ? 'polite' : undefined}>
+                {tracing ? tour.steps[tour.i]?.title : <Md text={tour.steps[tour.i]?.why} />}
               </div>
             </div>
-            <button className="ib" disabled={tour.i === 0} onClick={() => tour.go(tour.i - 1)}>
+            <button
+              className="ib"
+              aria-label={tracing ? 'Previous step' : 'Previous file'}
+              disabled={tour.i === 0}
+              onClick={() => tour.go(tour.i - 1)}
+            >
               ◀
             </button>
             <button className="btn tiny" onClick={() => tour.go(tour.i + 1)}>
-              {tour.i + 1 < tour.steps.length ? 'Next file →' : 'Finish ✓'}
+              {tour.i + 1 < tour.steps.length
+                ? tracing
+                  ? 'Next step →'
+                  : 'Next file →'
+                : tracing
+                  ? 'Back to the path'
+                  : 'Finish ✓'}
             </button>
           </div>
         )}
         <div className="dr-path">{p}</div>
         {stale && (
           <p role="status" className="pq-stale">
-            This line no longer matches the question. Refresh the project to check the latest code.
+            {tracing
+              ? 'These lines changed since Bento found them. Search again to see the latest code.'
+              : 'This line no longer matches the question. Refresh the project to check the latest code.'}
           </p>
         )}
         {role(p) && <h3 className="dr-role">{role(p)}</h3>}
@@ -525,7 +550,7 @@ export function Drawer({
         )}
         {(!splitTabs || tab === 'code') && (
           <div className="dr-code">
-            {text == null ? (
+            {text == null || !mine ? (
               <div className="pad">
                 <div className="shimmer" />
                 <div className="shimmer short" />
@@ -533,7 +558,7 @@ export function Drawer({
             ) : (
               <Editor
                 ref={editor}
-                value={text.length > 60000 ? text.slice(0, 60000) + '\n// …' : text}
+                value={text.length > cap ? text.slice(0, cap) + '\n// …' : text}
                 lang={edLang(file.lang)}
                 readOnly
                 marks={lineMarks}
@@ -573,7 +598,7 @@ export function Drawer({
             </button>
           )}
         </form>
-      </aside>
+      </Box>
     </>
   );
 }

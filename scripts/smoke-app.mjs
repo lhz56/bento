@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { checkWhereToChangeApp } from './app-where-to-change.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RELEASE = process.argv.includes('--app')
@@ -385,6 +386,8 @@ await step('a featured project stays on screen once it’s open', async () => {
   );
   if (back) throw new Error('the loading steps came back after the project was on screen');
 });
+// “Where would I change…?” on a folder of your own (a release build can't fake the folder dialog)
+if (!RELEASE) await checkWhereToChangeApp({ app, p, step });
 // your own AI agent (electron/agent.cjs): this very app started with --mcp, the way Claude Code or Codex starts it
 await step('an AI agent can use Bento: --mcp answers, shows its lesson and runs it', async () => {
   // the same switches as the window above (on Linux CI, --no-sandbox)

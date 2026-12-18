@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { fakePrivatePull } from '../test/fixtures/private-pull.mjs';
+import { openSignupFolder } from './app-where-to-change.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -156,6 +157,24 @@ const pass = async (theme) => {
   await p.click('.snake-q .sq-swap');
   await p.waitForSelector('.snake-q.sq-whatif[data-phase="done"]');
   await audit('Snake what-if', theme);
+  // “Where would I change…?” on a folder of your own: a path, then one of its steps
+  {
+    const dir = await openSignupFolder(app, p);
+    await p.click('.wc-head');
+    await p.click('.wc-chip:has-text("Create account")');
+    await p.waitForSelector('.wc-node');
+    await audit('where to change', theme);
+    await p.click('.wc-node.wc-r-handler button');
+    await p.waitForSelector('.drawer .dr-trace');
+    await audit('where to change, a step', theme);
+    await p.keyboard.press('Escape');
+    const box = p.locator('.wc-ask input');
+    await box.fill('the save button');
+    await box.press('Enter');
+    await p.waitForSelector('.wc-choice');
+    await audit('where to change, choices', theme);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
   if (theme === 'light') await app.evaluate(fakePrivatePull);
   await app.evaluate(({ BrowserWindow }) => {
     const url = 'bento://open?u=' + encodeURIComponent('https://github.com/bento-test/shop/pull/4');

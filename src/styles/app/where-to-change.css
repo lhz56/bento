@@ -1,0 +1,525 @@
+/* “Where would I change…?” One quiet row on the map that opens into a path: what someone
+   presses, the code that decides what happens, and what that touches. A solid line is a
+   call, an import, an id or a form; a dashed line is a match by name or address only. */
+.where-change {
+  container: wc / inline-size;
+  margin: 0 0 22px;
+  scroll-margin: 92px 0 130px;
+  border: 1px solid var(--line-2);
+  border-radius: 19px;
+  background: var(--panel);
+  box-shadow: var(--shadow-1);
+  color: var(--ink);
+  font: 500 14px/1.45 var(--round);
+  overflow-wrap: anywhere;
+}
+.ph-where {
+  margin: 14px 17px 0;
+}
+.ph-where .where-change {
+  margin: 0;
+  scroll-margin-top: 66px;
+}
+.wc-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 16px 8px 9px;
+  border-radius: 18px;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+.wc-head:hover,
+.wc-head[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--mint-soft) 70%, transparent);
+}
+.where-change.open .wc-head {
+  border-radius: 18px 18px 0 0;
+}
+.wc-head > .icon:last-child {
+  margin-left: auto;
+  flex: none;
+  color: var(--ink-3);
+}
+.wc-head[aria-expanded='true'] > .icon:last-child {
+  transform: rotate(180deg);
+}
+.wc-head-text {
+  min-width: 0;
+}
+.wc-head-text b,
+.wc-head-text small {
+  display: block;
+}
+.wc-head-text b {
+  font-size: 15px;
+  font-weight: 680;
+}
+.wc-head-text small,
+.wc-muted,
+.wc-place {
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.wc-ic,
+.wc-dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 12px;
+  color: var(--mint-ink);
+  background: var(--mint-soft);
+}
+.wc-ic {
+  width: 38px;
+  height: 38px;
+}
+.wc-head:focus-visible,
+.where-change button:focus-visible,
+.wc-summary:focus-visible {
+  outline: 2px solid var(--violet-ink);
+  outline-offset: 2px;
+}
+.wc-body {
+  border-top: 1px solid var(--line);
+  padding: 16px 18px 18px;
+}
+.wc-ask {
+  display: flex;
+  gap: 8px;
+}
+.wc-ask input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 16px var(--round);
+}
+.wc-ask input::placeholder {
+  color: var(--ink-3);
+}
+.wc-ask input:focus-visible {
+  outline: 2px solid var(--violet-ink);
+  outline-offset: 1px;
+}
+.wc-ask .btn {
+  min-height: 44px;
+  flex: none;
+}
+.wc-try {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+}
+.wc-chip {
+  min-height: 36px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--bg-2);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  font: 600 13.5px/1.3 var(--round);
+  cursor: pointer;
+}
+.wc-chip:hover {
+  background: var(--mint-soft);
+}
+.wc-chip.wc-ask-instead {
+  background: transparent;
+}
+.wc-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--ink-2);
+  font: 400 14px/1.5 var(--sans);
+}
+.wc-spin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--mint-soft);
+  border-top-color: var(--mint-ink);
+  animation: wc-turn 0.9s linear infinite;
+}
+@keyframes wc-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.wc-result {
+  margin-top: 14px;
+}
+.wc-summary {
+  scroll-margin: 96px 0 150px;
+  margin: 0 0 12px;
+  color: var(--ink);
+  font: 650 15px/1.4 var(--round);
+  text-wrap: balance;
+  border-radius: 6px;
+}
+
+/* the two answers: where the words live, and where the behavior is decided */
+.wc-edit {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.wc-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px 8px 9px;
+  border-radius: 14px;
+  text-align: left;
+  color: var(--ink);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  cursor: pointer;
+}
+.wc-tile b,
+.wc-tile .wc-place {
+  display: block;
+}
+.wc-tile b {
+  font-size: 14px;
+  font-weight: 680;
+}
+.wc-tile.wc-words .wc-ic {
+  color: var(--violet-ink);
+  background: var(--violet-soft);
+}
+.wc-tile:not(:disabled):hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mint) 45%, var(--line-2));
+}
+.wc-tile:disabled {
+  cursor: default;
+  opacity: 0.72;
+}
+
+/* the picture: one rail, a dot per step */
+.wc-rail {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wc-node {
+  position: relative;
+  padding-left: 0;
+}
+.wc-node + .wc-node::before {
+  content: '';
+  position: absolute;
+  left: 21px;
+  top: -9px;
+  height: 18px;
+  border-left: 2px solid color-mix(in srgb, var(--mint) 55%, var(--line-2));
+}
+.wc-node.wc-by-name::before,
+.wc-node.wc-r-stop::before {
+  border-left-style: dashed !important;
+  border-left-color: var(--ink-3) !important;
+}
+.wc-node > button,
+.wc-stop,
+.wc-choice {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 50px;
+  margin: 0 0 9px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 14px;
+  text-align: left;
+  color: var(--ink);
+}
+.wc-node > button,
+.wc-choice {
+  cursor: pointer;
+}
+.wc-node > button:hover,
+.wc-choice:hover {
+  background: var(--bg-2);
+}
+.wc-node > button > .icon:last-child,
+.wc-choice > .icon:last-child {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-3);
+}
+.wc-dot {
+  width: 32px;
+  height: 32px;
+  margin-left: 5px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--panel);
+}
+.wc-node.wc-r-control .wc-dot,
+.wc-choice .wc-dot {
+  color: var(--violet-ink);
+  background: var(--violet-soft);
+}
+.wc-node.wc-r-effect .wc-dot,
+.wc-node.wc-r-server .wc-dot {
+  color: var(--sky-ink);
+  background: color-mix(in srgb, var(--sky) 14%, var(--panel));
+}
+.wc-node.wc-r-lookup .wc-dot,
+.wc-node.wc-r-link .wc-dot,
+.wc-node.wc-r-step .wc-dot {
+  width: 22px;
+  height: 22px;
+  margin: 0 5px 0 10px;
+  color: var(--ink-3);
+  background: var(--bg-2);
+}
+.wc-node.wc-r-lookup .wc-dot .icon,
+.wc-node.wc-r-link .wc-dot .icon,
+.wc-node.wc-r-step .wc-dot .icon {
+  width: 13px;
+  height: 13px;
+}
+.wc-node.wc-r-stop .wc-dot {
+  color: var(--butter-ink);
+  background: var(--butter-soft);
+}
+.wc-text {
+  min-width: 0;
+  flex: 1;
+}
+.wc-text b,
+.wc-text .wc-place {
+  display: block;
+}
+.wc-text b {
+  font-size: 14px;
+  font-weight: 640;
+  line-height: 1.35;
+}
+.wc-node.wc-r-lookup .wc-text b,
+.wc-node.wc-r-link .wc-text b,
+.wc-node.wc-r-step .wc-text b {
+  font-weight: 550;
+  color: var(--ink-2);
+}
+.wc-place bdi {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.wc-by {
+  position: absolute;
+  left: 32px;
+  top: -9px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink-3);
+  font: 600 11px/18px var(--round);
+  pointer-events: none;
+}
+.wc-tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: 700 11.5px/1.4 var(--round);
+}
+.wc-tag.wc-words {
+  color: var(--violet-ink);
+  background: var(--violet-soft);
+}
+.wc-tag.wc-does {
+  color: var(--mint-ink);
+  background: var(--mint-soft);
+}
+.wc-stop {
+  min-height: 44px;
+  margin-bottom: 4px;
+}
+.wc-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 3px;
+}
+.wc-places .link,
+.wc-after .link {
+  min-height: 32px;
+  font-size: 13px;
+}
+
+/* several places match: one row each, with a tiny preview of its path */
+.wc-choices {
+  display: grid;
+  gap: 4px;
+}
+.wc-choice {
+  margin: 0;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.wc-mini {
+  display: flex;
+  gap: 3px;
+  flex: none;
+}
+.wc-mini i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--line-2);
+}
+.wc-mini i.wc-r-control {
+  background: var(--violet);
+}
+.wc-mini i.wc-r-handler {
+  background: var(--mint);
+}
+.wc-mini i.wc-r-effect,
+.wc-mini i.wc-r-server {
+  background: var(--sky);
+}
+.wc-back {
+  display: inline-flex;
+  min-height: 36px;
+  margin: 0 0 8px;
+}
+
+/* afterwards: what is proven to be connected, and what to try by hand */
+.wc-after {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.wc-after h3 {
+  margin: 0 0 6px;
+  color: var(--ink-3);
+  font: 700 11.5px/1.3 var(--round);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+.wc-after ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  color: var(--ink-2);
+  font: 400 13.5px/1.45 var(--sans);
+}
+.wc-after li > .link {
+  margin-left: 6px;
+}
+.wc-checks li {
+  display: flex;
+  gap: 7px;
+}
+.wc-checks .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--mint-ink);
+}
+.wc-mentions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.wc-mentions button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 12px;
+  text-align: left;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+.wc-mentions code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font: 500 12.5px var(--mono);
+}
+
+@container wc (max-width: 520px) {
+  .wc-edit,
+  .wc-after {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wc-body {
+    padding: 14px 12px 14px;
+  }
+  .wc-tag {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wc-result .wc-node {
+    animation: wc-in 0.28s ease-out both;
+    animation-delay: calc(var(--i, 0) * 45ms);
+  }
+  @keyframes wc-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wc-spin {
+    animation: none;
+    border-color: var(--mint-ink);
+  }
+}
+
+/* a step of the path in the file drawer: its sentence first, then back and next */
+.dr-trace {
+  flex-wrap: wrap;
+}
+.dr-trace .dr-tour-w {
+  font: 620 14.5px/1.35 var(--round);
+}
+.wc-summary:focus {
+  outline: none;
+}
+@media (max-width: 520px) {
+  .dr-trace {
+    margin: 8px 12px 0;
+  }
+  .dr-trace .tour-n {
+    display: none;
+  }
+  .drawer .dr-tour.dr-trace > div {
+    flex-basis: 100%;
+  }
+  .dr-trace .ib {
+    margin-left: auto;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .dr-trace .btn {
+    min-height: 44px;
+  }
+}

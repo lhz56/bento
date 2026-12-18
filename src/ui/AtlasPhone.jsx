@@ -185,6 +185,7 @@ export default function PhoneAtlas(props) {
         {slots.question && walk}
       </Hero>
       {!slots.question && walk}
+      {slots.where && <div className="ph-where">{slots.where}</div>}
       {slots.afterHero}
       <section className="asec" id="sec-how">
         <Head

@@ -377,6 +377,39 @@ if (!IPAD)
       );
     },
   );
+await step(
+  'where to change a button: asked on the device, read on the Mac, opened at its line',
+  async () => {
+    if (await p.locator('.drawer').count()) {
+      await p.tap('.drawer .dr-x');
+      await p.waitForTimeout(500);
+    }
+    const panel = p.locator('.where-change');
+    await panel.scrollIntoViewIfNeeded();
+    await panel.locator('.wc-head').tap();
+    const ask = p.locator('#atlas-ask');
+    await ask.fill('Where do I change the New post button?');
+    await ask.press('Enter');
+    await panel.locator('.wc-summary').waitFor({ timeout: 60000 });
+    must(!(await p.locator('.aq-dock, .aq-pill').count()), 'a conversation was started');
+    // (the project's newest code may have moved on: then one of its own buttons is tried instead)
+    if (!(await panel.locator('.wc-node button, .wc-choice').count())) {
+      await panel.locator('.wc-try .wc-chip').first().tap();
+      await panel.locator('.wc-node button, .wc-choice').first().waitFor({ timeout: 60000 });
+    }
+    const summary = await panel.locator('.wc-summary').innerText();
+    if (await panel.locator('.wc-choice').count()) await panel.locator('.wc-choice').first().tap();
+    const node = panel.locator('.wc-node button').first();
+    await node.scrollIntoViewIfNeeded();
+    await node.tap();
+    await p.waitForSelector('.drawer .dr-trace', { timeout: 10000 });
+    await p.waitForSelector('.drawer .cm-hl-step', { timeout: 60000 });
+    must(!(await p.locator('.drawer .pq-stale').count()), 'its line was called stale');
+    await p.tap('.drawer .dr-x');
+    await p.waitForTimeout(500);
+    return summary;
+  },
+);
 if (!IPAD)
   await step('a swipe from the left edge goes back, and the page is whole after', async () => {
     await swipe(4, 420, 330, 425, 220);

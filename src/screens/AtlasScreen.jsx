@@ -96,6 +96,9 @@ export default function AtlasScreen({
       initialFile={pendingFile?.key === atlas.key ? pendingFile.path : null}
       initialLine={pendingFile?.key === atlas.key ? pendingFile.line : null}
       initialStep={pendingFile?.key === atlas.key ? pendingFile.step : null}
+      searchFiles={(words) =>
+        atlas.src.root ? api.atlasSearch(atlas.src.root, words) : Promise.resolve([])
+      }
       onInitialFileShown={() => setPendingFile(null)}
       modelLabel={modelLabel(settings.model)}
       readFile={(filePath) =>

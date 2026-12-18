@@ -901,6 +901,8 @@ const Editor = forwardRef(function Editor(/** @type {EditorProps} */ props, ref)
           marksDeco,
           numberPlugin,
           EditorView.contentAttributes.of({
+            // (code that can only be read still takes the focus, so its scrolling area can be reached by keyboard)
+            ...(readOnly ? { tabindex: '0' } : {}),
             'aria-label':
               props.label ||
               (readOnly

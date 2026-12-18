@@ -32,6 +32,7 @@ import { Detective } from './atlas/Detective.jsx';
 import { Drawer } from './atlas/FileDrawer.jsx';
 import { useProjectQuestion } from './atlas/ProjectQuestion.jsx';
 import { useSnakeChallenge } from './atlas/SnakeChallenge.jsx';
+import WhereToChange from './atlas/WhereToChange.jsx';
 import { FileList } from './atlas/FileExplorer.jsx';
 import { Donut, Language, Hotspots } from './atlas/Overview.jsx';
 import { Study } from './atlas/Study.jsx';
@@ -84,6 +85,7 @@ export default function Atlas({
   initialFile,
   initialLine,
   initialStep,
+  searchFiles,
   onInitialFileShown,
   onBuild,
   onCompare,
@@ -104,6 +106,13 @@ export default function Atlas({
   const meta = atlas.meta || {};
   const scroller = useRef(null);
   const [drawer, setDrawer] = useState(null);
+  // “Where would I change…?”: open or not, a question routed from the ask box, and the step
+  // of its path open in the drawer. Kept here only: never in a link, storage or a count.
+  const [whereOpen, setWhereOpen] = useState(false);
+  const [whereAsked, setWhereAsked] = useState(
+    /** @type {{ q: string, at: number } | null} */ (null),
+  );
+  const [walk, setWalk] = useState(/** @type {{ steps: any[], i: number } | null} */ (null));
   // The web version with no AI connected: a question about this project (a suggested one, or asked about a file) is
   // answered by searching the code, in the ask box, instead of a sheet asking for an AI first. The answer offers one.
   const [found, setFound] = useState(
@@ -161,11 +170,59 @@ export default function Atlas({
     ) {
       setDrawer(p);
       setDrawerProof(null);
+      setWalk(null);
       setDrawerLine(typeof line === 'number' && line > 0 ? line : null);
       setDrawerFind(find || null);
       // (any other file opened ends the 5-step walk)
       if (!find) setFiveAt(null);
     }
+  };
+  // A path found by “Where would I change…?” names files the search found, which may be
+  // outside the map's sample (and named like app/(auth)/page.tsx). Open only a project path.
+  const projectPath = (p) =>
+    typeof p === 'string' &&
+    p.length < 1024 &&
+    !!atlas.src?.root &&
+    !/^(?:[/\\]|[A-Za-z]:)|(?:^|[/\\])\.\.(?:[/\\]|$)|[\0\r\n]/.test(p);
+  // One step of the path, at its exact lines. Its lines are checked again when the file is read.
+  /** @param {any[]} steps @param {number} i */
+  const showStep = (steps, i) => {
+    const step = steps[i];
+    if (!step || !projectPath(step.proof?.p)) {
+      setWalk(null);
+      setDrawer(null);
+      return;
+    }
+    setFiveAt(null);
+    setTourAt(null);
+    setWalk({ steps, i });
+    setDrawer(step.proof.p);
+    setDrawerLine(step.proof.line);
+    setDrawerFind(null);
+    setDrawerProof(step.proof);
+  };
+  /** @param {any} proof */
+  const showProof = (proof) => {
+    if (!projectPath(proof?.p)) return;
+    setFiveAt(null);
+    setTourAt(null);
+    setWalk(null);
+    setDrawer(proof.p);
+    setDrawerLine(proof.line);
+    setDrawerFind(null);
+    setDrawerProof(proof);
+  };
+  /** @param {string} p @param {number} [line] */
+  const showLine = (p, line) => {
+    if (pathIdx.has(p)) return openFile(p, line);
+    if (!projectPath(p)) return;
+    setFiveAt(null);
+    setTourAt(null);
+    setWalk(null);
+    setDrawer(p);
+    setDrawerProof(null);
+    setDrawerLine(typeof line === 'number' && line > 0 ? line : null);
+    setDrawerFind(null);
   };
   const { question: imported, pending: choosingQuestion } = useProjectQuestion(atlas, (item) => {
     openFile(item.p, item.line);
@@ -410,30 +467,48 @@ export default function Atlas({
   }, [phone, holding, top.named]);
 
   const plainCard = <PlainCard atlas={atlas} onExplain={onRetry} />;
+  // offered on any map with code in it; a featured map waits for its code to download
+  const whereReady = !!facts && facts.files.some((f) => f.lang && !f.vendored);
+  const where = whereReady ? (
+    <WhereToChange
+      atlas={atlas}
+      readFile={readFile}
+      search={searchFiles}
+      open={whereOpen}
+      setOpen={setWhereOpen}
+      asked={whereAsked}
+      onStep={showStep}
+      onProof={showProof}
+      onLine={showLine}
+      onAsk={(q) => ask(q)}
+    />
+  ) : null;
   // a file, opened from anywhere in the Atlas (on a phone, a sheet over the whole app)
   const fileSheet = drawer && (
     <Drawer
       phone={phone}
       onOthers={onOthers}
       tour={
-        fiveAt != null
-          ? { five: true, i: fiveAt, steps: five, go: goFive }
-          : tourAt != null
-            ? {
-                i: tourAt,
-                steps: (narration?.tour || []).filter((t) => pathIdx.has(t.p)),
-                go: (i) => {
-                  const st = (narration?.tour || []).filter((t) => pathIdx.has(t.p));
-                  if (i < 0 || i >= st.length) {
-                    setTourAt(null);
-                    setDrawer(null);
-                    return;
-                  }
-                  setTourAt(i);
-                  openFile(st[i].p);
-                },
-              }
-            : null
+        walk
+          ? { trace: true, i: walk.i, steps: walk.steps, go: (i) => showStep(walk.steps, i) }
+          : fiveAt != null
+            ? { five: true, i: fiveAt, steps: five, go: goFive }
+            : tourAt != null
+              ? {
+                  i: tourAt,
+                  steps: (narration?.tour || []).filter((t) => pathIdx.has(t.p)),
+                  go: (i) => {
+                    const st = (narration?.tour || []).filter((t) => pathIdx.has(t.p));
+                    if (i < 0 || i >= st.length) {
+                      setTourAt(null);
+                      setDrawer(null);
+                      return;
+                    }
+                    setTourAt(i);
+                    openFile(st[i].p);
+                  },
+                }
+              : null
       }
       p={drawer}
       line={drawerLine}
@@ -446,6 +521,7 @@ export default function Atlas({
       stack={stack}
       onClose={() => {
         setDrawer(null);
+        setWalk(null);
         setTourAt(null);
         setFiveAt(null);
       }}
@@ -684,6 +760,7 @@ export default function Atlas({
           since={since}
           slots={{
             question,
+            where,
             afterHero: question ? plainCard : null,
             grow: atlas.src?.kind === 'github' ? <Grow full={atlas.src.full || meta.full} /> : null,
             detective:
@@ -771,6 +848,7 @@ export default function Atlas({
               </div>
             </div>
             {question}
+            {where}
             <BigPicture
               appName={(meta.full || atlas.name).split('/').pop()}
               onMakePath={onMakePath}
@@ -892,6 +970,7 @@ export default function Atlas({
         onOpen={openFile}
         initial={asked && atlas.src?.root ? asked : found}
         onFeature={onFeature}
+        onWhere={where ? (q) => setWhereAsked({ q, at: Date.now() }) : null}
       />
       {fileSheet && (phone ? onTop(fileSheet) : fileSheet)}
     </div>

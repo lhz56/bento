@@ -178,7 +178,8 @@
   margin-left: auto;
 }
 .walk-btn.t5-go {
-  background: var(--accent);
+  /* (a solid button with words on it: --accent-ink keeps them readable, as the tokens say) */
+  background: var(--accent-ink);
   color: var(--on-ink);
 }
 

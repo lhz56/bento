@@ -77,6 +77,43 @@ const PATHS = {
     </>
   ),
   close: <path d="M7 7l10 10M17 7L7 17" />,
+  // where-to-change: something to press, its words, what runs, what it touches, and an end
+  tap: (
+    <>
+      <path d="M9.5 11V5.8a1.6 1.6 0 013.2 0V11" />
+      <path d="M12.7 10.2V9a1.6 1.6 0 013.2 0v2.2M15.9 10.6a1.6 1.6 0 013.1.4v3.1a6 6 0 01-6 6h-.6a6 6 0 01-4.9-2.6L5 14.2a1.6 1.6 0 012.5-2l2 2" />
+    </>
+  ),
+  words: (
+    <>
+      <path d="M4 18l4.2-11h.6L13 18M5.6 14h6" />
+      <path d="M16.5 11.5a2.5 2.5 0 112.2 3.9H20M20 11v7" />
+    </>
+  ),
+  run: (
+    <>
+      <path d="M8.5 5.5l10 6.5-10 6.5z" />
+    </>
+  ),
+  data: (
+    <>
+      <ellipse cx="12" cy="6.5" rx="6.5" ry="2.5" />
+      <path d="M5.5 6.5v11c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-11M5.5 12c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5" />
+    </>
+  ),
+  send: <path d="M4.5 12h11M11.5 6.5L17 12l-5.5 5.5M20 5v14" />,
+  server: (
+    <>
+      <rect x="4.5" y="4.5" width="15" height="6" rx="2" />
+      <rect x="4.5" y="13.5" width="15" height="6" rx="2" />
+      <path d="M8 7.5h.01M8 16.5h.01" />
+    </>
+  ),
+  stop: (
+    <>
+      <path d="M6 20V4.5M6 5h10.5l-2.2 3.7 2.2 3.8H6" />
+    </>
+  ),
   sidebar: (
     <>
       <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
