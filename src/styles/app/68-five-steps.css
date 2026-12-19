@@ -249,3 +249,42 @@
   margin: 0;
   background: var(--gcell, var(--panel));
 }
+/* the walk, left in the middle: one pill at the bottom, back to the step it was left on */
+.t5-resume {
+  position: fixed;
+  left: 50%;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  animation: t5-up 0.22s ease-out;
+}
+.t5-resume-go {
+  padding: 8px 14px;
+  border-radius: 999px;
+  font: 700 14px var(--round);
+  color: var(--bg);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.t5-resume-x {
+  color: var(--bg);
+  opacity: 0.7;
+}
+@keyframes t5-up {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .t5-resume {
+    animation: none;
+  }
+}

@@ -331,7 +331,9 @@ export const webBridge = {
     countOnce('repo', full, FEATURED[full] ? full : 'own'); // which of the ready ones; never the name of yours
     // a featured project is already taken apart: its files are fetched one by one, when you open them
     if (FEATURED[full]) return { kind: 'github', name: full, full, root: `gh:${full}` };
-    return (await repo()).fetchRepo(full, (p) => progress.forEach((cb) => cb(full, p)));
+    const src = await (await repo()).fetchRepo(full, (p) => progress.forEach((cb) => cb(full, p)));
+    if (src.fromList) used('repo-from-list');
+    return src;
   },
   readFile: async (root, filePath) =>
     root === DEMO_ROOT

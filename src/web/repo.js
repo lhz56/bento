@@ -1,8 +1,13 @@
 // Taking a GitHub project apart in the browser: its file list, then the files worth reading, straight from GitHub (or
 // jsDelivr, a public mirror, when GitHub's hourly limit for this connection is used up). The reading itself is the Mac
 // app's (electron/atlas-core.cjs). No server of Bento's and no AI is involved.
-import * as core from '../../electron/atlas-core.cjs';
+import * as coreNs from '../../electron/atlas-core.cjs';
 import { gh, getToken } from './github.js';
+
+// (bundled, its names are on the namespace; in Node, which the tests run in, they're on its default)
+const core = /** @type {any} */ (coreNs).default?.skipName
+  ? /** @type {any} */ (coreNs).default
+  : coreNs;
 
 const RAW = 'https://raw.githubusercontent.com';
 const API = 'https://api.github.com/repos';
@@ -16,6 +21,8 @@ const MAX_TOTAL = 12_000_000;
 const AT_ONCE = 16;
 
 const REPO = /^(?!\.+\/)[\w.-]+\/(?!\.+$)[\w.-]+$/;
+/** the name a project's saved file list goes by, the same for any capitals (scripts/repo-lists.mjs) */
+const listName = (full) => `${full.toLowerCase().replace('/', '__')}.json`;
 const enc = (p) => String(p).split('/').map(encodeURIComponent).join('/');
 
 /** what was fetched, for reading files and searching: root → { texts, all }. Only the last few projects stay. */
@@ -134,6 +141,13 @@ async function listFiles(full) {
     const { files } = await mirror.json();
     return new Map(files.map((f) => [f.name.replace(/^\//, ''), f.size || 0]));
   }
+  // the mirror won't list a project over 50 MB (Node, Next.js, Django…): the projects the site links to have
+  // their file list saved with the site (scripts/repo-lists.mjs)
+  const saved = await fetch(`./lists/${listName(full)}`).catch(() => null);
+  if (saved?.ok) {
+    const list = await saved.json().catch(() => null);
+    if (Array.isArray(list?.files)) return Object.assign(new Map(list.files), { saved: true });
+  }
   const reset = +res.headers.get('x-ratelimit-reset') * 1000;
   const mins = reset > Date.now() ? Math.ceil((reset - Date.now()) / 60000) : 0;
   // (when the limit lifts is known: the page tries again by itself then)
@@ -169,10 +183,13 @@ async function fetchText(full, path) {
 export async function fetchRepo(full, onProgress) {
   if (!REPO.test(full)) throw new Error('That doesn’t look like owner/name.');
   const root = `gh:${full}`;
+  /** @type {{ kind: 'github', root: string, name: string, full: string, fromList?: boolean }} */
   const src = { kind: 'github', root, name: full, full };
   if (OPEN.has(root)) return src;
   onProgress?.({ phase: 'receiving', pct: 0 });
   const sizes = await listFiles(full);
+  // (counted on the web: a project opened from its saved file list, web.js atlasFetch)
+  if (/** @type {any} */ (sizes).saved) src.fromList = true;
   const all = [...sizes.keys()].filter((p) => {
     const parts = p.split('/');
     return parts.length <= 13 && !parts.some(core.skipName);

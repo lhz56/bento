@@ -1620,6 +1620,12 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       await lit('export const app');
       if ((await page.locator('.t5-edge.on').count()) !== 1)
         throw new Error('the path isn’t drawn');
+      // closed in the middle: a pill on the map goes back to the step it was left on
+      await press('.drawer .dr-x');
+      await page.locator('.drawer').waitFor({ state: 'detached', timeout: 10000 });
+      await press('.t5-resume-go');
+      await page.locator('.drawer .t5-card', { hasText: '2/5' }).waitFor({ timeout: 10000 });
+      if (await page.locator('.t5-resume').count()) throw new Error('the pill stayed');
       // back, and on again
       await press('.t5-back');
       await page.locator('.drawer .t5-card', { hasText: '1/5' }).waitFor({ timeout: 10000 });
@@ -1651,7 +1657,13 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       if (!(await end.locator('.dy-remind').count())) throw new Error('no reminder');
       await press('.t5-close');
       await page.locator('.drawer').waitFor({ state: 'detached', timeout: 10000 });
-      for (const c of ['try:tour5-start', 'try:tour5-step-3', 'try:tour5-done'])
+      for (const c of [
+        'try:tour5-start',
+        'try:tour5-step-3',
+        'try:tour5-quit-2',
+        'try:tour5-resume',
+        'try:tour5-done',
+      ])
         if (!counted.some((b) => b.includes(c))) throw new Error(`${c} wasn’t counted`);
       if (counted.some((b) => /shop|prices|cart\.js/.test(b))) throw new Error('a name was sent');
       await noSheet();

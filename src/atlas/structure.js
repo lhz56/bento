@@ -437,24 +437,28 @@ export function guidedTour(facts) {
   /** @type {TourStep[]} */
   const steps = [];
   const has = (p) => steps.some((s) => s.p === p);
-  const said = String(top.why || '').replace(/\.$/, '');
-  // (the engine's short reason, said to a reader)
-  const reason =
-    said === 'named like a start' ? 'files named like this usually start a project' : said;
+  // 2. a door that only hands on: where the work really starts
+  const start = top.then && byPath.has(top.then) && top.then !== top.p ? top.then : top.p;
+  // (in plain words, never the engine's reason: "main in package.json" means nothing to someone new; nearly half of
+  // those who started the walk left on this step)
+  const lib = facts.kind === 'lib';
+  const door = lib ? 'where code that uses this comes in' : 'the file that runs first';
+  const name = start.split('/').pop();
   steps.push({
     p: top.p,
     kind: 'door',
-    why: reason ? `Start here: ${reason}.` : 'Start here.',
+    why:
+      start !== top.p
+        ? `Start here: ${door}. It just passes you on to ${name}.`
+        : `Start here: ${door}.`,
     ...(top.line ? { line: top.line } : {}),
     find: 'main',
   });
-  // 2. a door that only hands on: where the work really starts
-  const start = top.then && byPath.has(top.then) && top.then !== top.p ? top.then : top.p;
   if (start !== top.p)
     steps.push({
       p: start,
       kind: 'work',
-      why: 'The start only hands on. The real work begins here.',
+      why: 'The real work begins here.',
       find: 'main',
     });
   // what the start leads to by imports; when that's next to nothing (a Django manage.py names its settings in a
@@ -495,7 +499,6 @@ export function guidedTour(facts) {
       find: 'main',
     });
   // 5. where it ends: for a library, a real caller that uses it; otherwise what it keeps (its data)
-  const lib = facts.kind === 'lib';
   const caller = lib || facts.kind === 'monorepo' ? callerOf(facts, [top.p, start]) : null;
   // (what it keeps, among what the start leads to; a project whose imports Bento can't follow, anywhere in it)
   const data = (reached.length >= 3 ? reached : everything)

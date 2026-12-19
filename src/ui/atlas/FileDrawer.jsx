@@ -439,8 +439,9 @@ export function Drawer({
           {file.lines.toLocaleString()} lines{file.used ? ` · ${file.used} files use it` : ''}
         </div>
         <div className="dr-actions">
+          {/* (on a step of the 5-step walk, Next is the one thing to press: this one steps back) */}
           <button
-            className="btn"
+            className={five ? 'btn ghost' : 'btn'}
             disabled={!text || walking}
             onClick={() => {
               if (!canWalk?.()) return onExplain(p, text);

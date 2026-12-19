@@ -322,9 +322,12 @@ export default function Atlas({
   const aiTour = (narration?.tour || []).filter((t) => pathIdx.has(t.p));
   const offerFive = five.length >= 3 && !aiTour.length;
   const [fiveAt, setFiveAt] = useState(/** @type {number | null} */ (null));
+  // the step the walk was left on, when the file was closed in the middle of it: a way back to it, on the map
+  const [fiveLeft, setFiveLeft] = useState(/** @type {number | null} */ (null));
   /** @param {number} i */
   const goFive = (i) => {
     if (i < 0) return;
+    setFiveLeft(null);
     if (i >= five.length) {
       // (counted where Done is pressed: Tour5.jsx)
       setFiveAt(null);
@@ -565,6 +568,11 @@ export default function Atlas({
       role={role}
       stack={stack}
       onClose={() => {
+        // (counted on the web: which step of the walk it was left on)
+        if (fiveAt != null) {
+          used(`tour5-quit-${fiveAt + 1}`);
+          setFiveLeft(fiveAt);
+        }
         setDrawer(null);
         setWalk(null);
         setTourAt(null);
@@ -577,6 +585,28 @@ export default function Atlas({
       canWalk={onNeedAI ? () => !aiReady() : null}
       onNeedAI={onNeedAI ? () => onNeedAI(drawer) : null}
     />
+  );
+
+  // (the walk, left in the middle: back to the step it was left on)
+  const resume = (
+    <div className="t5-resume" role="status">
+      <button
+        className="t5-resume-go"
+        onClick={() => {
+          used('tour5-resume');
+          if (fiveLeft != null) goFive(fiveLeft);
+        }}
+      >
+        ▶ Back to step {(fiveLeft ?? 0) + 1} of {five.length}
+      </button>
+      <button
+        className="ib t5-resume-x"
+        aria-label="Stop the walk"
+        onClick={() => setFiveLeft(null)}
+      >
+        ✕
+      </button>
+    </div>
   );
 
   if (holding)
@@ -1020,6 +1050,7 @@ export default function Atlas({
         onWhere={where ? (q) => setWhereAsked({ q, at: Date.now() }) : null}
       />
       {fileSheet && (phone ? onTop(fileSheet) : fileSheet)}
+      {!drawer && fiveLeft != null && five[fiveLeft] && (phone ? onTop(resume) : resume)}
     </div>
   );
 }
