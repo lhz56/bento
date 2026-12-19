@@ -611,6 +611,53 @@ body.showing .desk-stage .cgrid i:last-child::after {
 .wst-opt.ready:hover {
   filter: brightness(0.97);
 }
+/* the opening of Wikipedia's article on what was asked: a quote card, and the article a press away */
+.wst-wiki {
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 18px;
+  border: 1px solid var(--line-2);
+  color: var(--ink);
+  text-decoration: none;
+  text-align: left;
+}
+.wst-wiki-from {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 600 12px var(--sans);
+  letter-spacing: 0.02em;
+  color: var(--ink-3);
+}
+.wst-wiki-from i {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  font: 700 11px var(--serif);
+  font-style: normal;
+}
+.wst-wiki b {
+  font: 600 17px var(--sans);
+}
+.wst-wiki-text {
+  font: 15px/1.45 var(--serif);
+  color: var(--ink-2);
+}
+.wst-wiki em {
+  margin-top: 2px;
+  font: 600 14px var(--sans);
+  font-style: normal;
+  color: var(--accent);
+}
+.wst-wiki:hover {
+  border-color: var(--ink-3);
+}
 .wst-or {
   margin: 8px 6px 0;
   font-size: 13px;

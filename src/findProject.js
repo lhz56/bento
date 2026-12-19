@@ -448,6 +448,95 @@ export function nearestBuiltins(question, builtins, n = 3) {
   }
   return out;
 }
+// When nothing is near enough by the rule above: a looser look, so a question still finds the lessons about its
+// topic ("how does a cache work" → the cache lessons, "what is a hash map" → hashing). Words are compared by their
+// stem (cache, caching and cached are one word) and a few everyday names stand for the word the lessons use. Never
+// `exact`: these are offered, never opened for you.
+/** @type {Array<[RegExp, string]>} */
+const ALIASES = [
+  [/\bhash ?(map|table)s?\b|\bdictionar(y|ies)\b|\bhash(ing| functions?)\b/, 'hash'],
+  [/\bbig[- ]o\b|\btime complexity\b/, 'complexity'],
+  [/\brate[- ]limit\w*/, 'rate limit'],
+  [/\bconsensus\b/, 'raft'],
+  [/\bencrypt\w*/, 'secret key'],
+  [/\bpasswords?\b/, 'password'],
+  [/\bshard\w*/, 'consistent hashing'],
+];
+// words that say what kind of answer, not what about ("big O notation", "the sliding window technique")
+const KIND_WORDS = new Set(
+  'get gets got way ways mean means meaning notation technique concept idea used work works'.split(
+    ' ',
+  ),
+);
+const stem = (w) =>
+  w
+    .replace(/'s$/, '')
+    .replace(/ies$/, 'y')
+    .replace(/(.{3,})(ing|ed|es|s)$/, '$1')
+    .replace(/(.{3,})e$/, '$1');
+const stems = (text) =>
+  new Set(
+    String(text)
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((w) => w.length > 2)
+      .map(stem),
+  );
+const seq = (b) =>
+  ` ${`${titlesOf(b)} ${b.find}`
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length > 2 && !STOP.has(w))
+    .map(stem)
+    .join(' ')} `;
+/** @template {{ label: string, alt?: string, find: string }} T
+ * @param {string} question @param {T[]} builtins @param {number} [n] @returns {T[]} */
+export function looseBuiltins(question, builtins, n = 3) {
+  let lower = String(question).toLowerCase();
+  // a question about your own code or error ("why is my app slow") needs an AI that can see it
+  if (/\b(my|mine|our|i'm|i've|i)\b/.test(lower)) return [];
+  // (an everyday name stands in for the lessons' word: "hash map" is about hashing, not about maps)
+  const extra = [];
+  for (const [re, w] of ALIASES)
+    if (re.test(lower)) {
+      lower = lower.replace(re, ' ');
+      extra.push(...w.split(' '));
+    }
+  const words = [
+    ...new Set(
+      [...contentWords(lower), ...extra]
+        .filter((w) => w && !WEAK.has(w) && !ASKING.has(w) && !KIND_WORDS.has(w))
+        .map(stem),
+    ),
+  ];
+  if (!words.length) return [];
+  const scored = [];
+  for (const b of builtins) {
+    const title = stems(titlesOf(b));
+    const text = stems(`${titlesOf(b)} ${b.find}`);
+    const inTitle = words.filter((w) => title.has(w)).length;
+    const inText = words.filter((w) => text.has(w)).length;
+    // one word: it names the lesson. More: one of them in its name and nearly all of them in it somewhere
+    // ("linked list" is one thing: a lesson with "links" in its name and a list somewhere else is not about it)
+    const near =
+      words.length === 1
+        ? inTitle === 1
+        : inTitle >= 1 &&
+          inText >= Math.max(2, Math.ceil((words.length * 2) / 3)) &&
+          (inTitle >= 2 || words.some((w, i) => i && seq(b).includes(` ${words[i - 1]} ${w} `)));
+    if (near) scored.push({ b, score: inTitle * 3 + inText });
+  }
+  scored.sort((x, y) => y.score - x.score);
+  const seen = new Set();
+  const out = [];
+  for (const { b } of scored) {
+    if (seen.has(b.label)) continue;
+    seen.add(b.label);
+    out.push(b);
+    if (out.length >= n) break;
+  }
+  return out;
+}
 // "binary search tree" is a topic Bento has a lesson called that, not a project to look for on GitHub
 export function namesALesson(name, builtins) {
   // every word of the name counts, short ones too: "t3" in "T3 Code" is what makes it a project

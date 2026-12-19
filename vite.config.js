@@ -77,7 +77,7 @@ const webCsp = {
       ? html
           .replace(
             "connect-src 'self'",
-            "connect-src 'self' https://raw.githubusercontent.com https://api.github.com https://data.jsdelivr.com https://cdn.jsdelivr.net https://openrouter.ai https://qpuocdtzpmfomyjhvksl.supabase.co",
+            "connect-src 'self' https://raw.githubusercontent.com https://api.github.com https://data.jsdelivr.com https://cdn.jsdelivr.net https://openrouter.ai https://qpuocdtzpmfomyjhvksl.supabase.co https://en.wikipedia.org",
           )
           .replace('frame-src play:', "frame-src 'self'")
           // it can sit on a phone's Home Screen like an app, and looks right when its link is shared

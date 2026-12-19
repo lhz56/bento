@@ -108,7 +108,7 @@ export const needsMac = (what, then = null) => {
 };
 // Ready-made lessons near a question, for when no AI is connected (findProject.js nearestBuiltins). The app hands in
 // how to find them once it knows its lessons (App.jsx); until then there are none to offer.
-/** @type {(q: string) => Array<{ label: string, hint?: string, exact?: boolean, away?: boolean, run: () => void }>} */
+/** @type {(q: string) => Array<{ label: string, hint?: string, exact?: boolean, away?: boolean, loose?: boolean, run: () => void }>} */
 let finder = () => [];
 /** @type {() => Array<{ label: string, hint?: string, run: () => void }>} */
 let picks = () => [];

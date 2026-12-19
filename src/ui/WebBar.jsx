@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { DOWNLOAD, aiReady, count, lessonsNear, lessonsToTry, used } from '../web.js';
 import { cameBack, connect, disconnect } from '../web/ai.js';
+import { wikiSummary } from '../web/wiki.js';
 
 const AI = {
   lesson: 'Bring an AI to ask that.',
@@ -44,6 +45,8 @@ export default function WebBar() {
   const [sent, setSent] = useState(false);
   const [going, setGoing] = useState('');
   const [on, setOn] = useState(aiReady);
+  // the opening of Wikipedia's article on what was asked, when no lesson here is squarely about it
+  const [wiki, setWiki] = useState(null);
   const sheet = useRef(null);
   const back = useRef(null);
   useEffect(() => {
@@ -59,6 +62,16 @@ export default function WebBar() {
         (l) => !(d.then?.open && l.exact),
       );
       if (near.length) used('near-shown');
+      setWiki(null);
+      if (!aiReady() && d.what === 'lesson' && d.then?.q && !near.some((l) => !l.loose)) {
+        const q = d.then.q;
+        wikiSummary(q).then((w) => {
+          if (!w) return;
+          used('wiki-shown');
+          // (kept with its question: the sheet shows it only while it's still the one asked)
+          setWiki({ ...w, q });
+        });
+      }
       // nothing here is about it: a few lessons worth opening anyway go under "bring an AI"
       const others =
         !aiReady() && d.what === 'lesson' && !near.length && !d.then?.open ? lessonsToTry() : [];
@@ -167,6 +180,7 @@ export default function WebBar() {
   const wantsAI = ask && !(what in MAC);
   const near = (!on && ask?.near) || [];
   const asked = String(ask?.then?.q || '');
+  const wikiNow = !on && wiki && ask?.then?.q === wiki.q ? wiki : null;
   return (
     <>
       <a
@@ -221,7 +235,7 @@ export default function WebBar() {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 id="web-sheet-h">
-              {near.length
+              {near.length || wikiNow
                 ? 'Ready now, no AI needed.'
                 : wantsAI
                   ? on
@@ -229,12 +243,28 @@ export default function WebBar() {
                     : AI[what] || AI.connect
                   : MAC[what]}
             </h2>
-            {wantsAI && !on && !near.length && (
+            {wantsAI && !on && !near.length && !wikiNow && (
               <p className="wst-adds">{ADDS[what] || ADDS.connect}</p>
             )}
-            {near.length > 0 && (
+            {(near.length > 0 || wikiNow) && (
               <>
                 <p className="wst-q">“{asked.length > 90 ? `${asked.slice(0, 90)}…` : asked}”</p>
+                {wikiNow && (
+                  <a
+                    className="wst-wiki"
+                    href={wikiNow.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => used('wiki-open')}
+                  >
+                    <span className="wst-wiki-from">
+                      <i aria-hidden="true">W</i> From Wikipedia
+                    </span>
+                    <b>{wikiNow.title}</b>
+                    <span className="wst-wiki-text">{wikiNow.text}</span>
+                    <em>Read more on Wikipedia ↗</em>
+                  </a>
+                )}
                 {near.map((l) => (
                   <button
                     key={l.label}

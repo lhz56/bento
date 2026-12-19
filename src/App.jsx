@@ -15,7 +15,9 @@ import { SKILLS } from './skills.js';
 import { load, readPreference, save } from './store.js';
 import { WEB, needsMac, setLessonFinder, used } from './web.js';
 import HOW from './how-index.json';
-import { nearestBuiltins } from './findProject.js';
+import { looseBuiltins, nearestBuiltins } from './findProject.js';
+import { DESIGNS } from './designs.js';
+import { IDEA_NAMES, PUZZLE_NAMES } from '../scripts/pages/names.mjs';
 
 // lessons to offer when a question matches none (the web version with no AI): a clever idea, a simulation, a classic
 const TRY_THESE = [
@@ -58,7 +60,7 @@ import Home from './ui/Home.jsx';
 import WebStart from './ui/WebStart.jsx';
 import Showcase, { firstVisit } from './ui/Showcase.jsx';
 import { dailyAt, dailyNo, streakOf } from './daily.js';
-import { puzzleById } from './puzzles.js';
+import { allPuzzles, puzzleById } from './puzzles.js';
 import { IDEAS, ideaById } from './ideas.js';
 import { DailyCard } from './ui/Daily.jsx';
 import useWebStart from './hooks/useWebStart.js';
@@ -326,11 +328,31 @@ export default function App() {
       ...(!settings.voice || settings.voice === 'English'
         ? IDEAS.filter((i) => PRE.ideas[i.id]).map((i) => ({
             label: i.title,
-            find: `${i.title} ${i.hook || ''} ${(i.concepts || []).join(' ')} ${i.company || ''}`,
+            // (and the name its page on the site has: "Bloom filter" is how people ask for it)
+            alt: IDEA_NAMES[i.id]?.[1],
+            find: `${i.title} ${i.hook || ''} ${(i.concepts || []).join(' ')} ${i.company || ''} ${IDEA_NAMES[i.id]?.[1] || ''}`,
             hint: 'clever idea',
             run: () => readIdea(i),
           }))
         : []),
+      // the puzzles (each one an algorithm with its own page: "Binary search") and the system designs
+      ...allPuzzles().map((pz) => ({
+        label: pz.title,
+        alt: PUZZLE_NAMES[pz.id]?.[1],
+        find: `${pz.title} ${PUZZLE_NAMES[pz.id]?.[1] || ''} ${pz.hook || ''}`,
+        hint: 'puzzle',
+        run: () => openPuzzle(pz),
+      })),
+      ...DESIGNS.map((d) => ({
+        label: `Design ${d.title}`,
+        alt: d.like,
+        find: `${d.title} ${d.like} ${d.hook} ${d.prompt} system design`,
+        hint: 'system design',
+        run: () => {
+          webOpen.design = d.id;
+          setViewRaw('puzzles');
+        },
+      })),
       // how a well-known project works, written by hand on the site: offered, never opened for you (a new tab)
       ...(!settings.voice || settings.voice === 'English'
         ? HOW.map((h) => ({
@@ -350,7 +372,11 @@ export default function App() {
     setLessonFinder(
       (q) => {
         // (a lesson that opens right here before a page on the site)
-        const near = nearestBuiltins(q, ready);
+        // (nothing near by the strict rule: the lessons about its topic, marked loose so Wikipedia is asked too)
+        const strict = nearestBuiltins(q, ready);
+        const near = strict.length
+          ? strict
+          : looseBuiltins(q, ready).map((x) => ({ ...x, loose: true }));
         const away = (x) => /** @type {{ away?: boolean }} */ (x).away;
         return [...near.filter((x) => !away(x)), ...near.filter(away)];
       },

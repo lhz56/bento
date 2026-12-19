@@ -604,6 +604,32 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       : route.fulfill({ ...json(null), status: 404, body: '' });
   });
   await context.route('https://avatars.githubusercontent.com/**', (route) => route.abort());
+  // Wikipedia, for a question no lesson is about: played here, never the real one. It knows one article ("hash
+  // table", the name people ask for as "hash map"); anything else it has nothing on
+  const wikiAsked = [];
+  await context.route('https://en.wikipedia.org/**', (route) => {
+    const url = new URL(route.request().url());
+    wikiAsked.push(url.searchParams.get('titles') || url.searchParams.get('gsrsearch') || '');
+    const known = /^hash map/i.test(wikiAsked.at(-1));
+    return route.fulfill({
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({
+        query: {
+          pages: known
+            ? [
+                {
+                  title: 'Hash table',
+                  extract:
+                    'In computer science, a hash table is a data structure that maps keys to values.',
+                  fullurl: 'https://en.wikipedia.org/wiki/Hash_table',
+                },
+              ]
+            : [],
+        },
+      }),
+    });
+  });
   await context.route('https://openrouter.ai/**', async (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -1175,6 +1201,31 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       if (!/\/how\/zustand\/$/.test(tab.url()) || !/Zustand/.test(said))
         throw new Error(`opened ${tab.url()}: ${said}`);
       return said;
+    },
+  );
+
+  await step(
+    'a question no lesson is named for shows the opening of Wikipedia’s article on it, only the topic sent',
+    async () => {
+      await page.goto(`${base}/try/`);
+      await page.locator('.ex-start-i').first().waitFor();
+      wikiAsked.length = 0;
+      await enter('What is a hash map?');
+      await page.locator('.web-sheet .wst-wiki').waitFor({ timeout: 15000 });
+      const head = await page.locator('.web-sheet h2').innerText();
+      if (!/Ready now/.test(head)) throw new Error(`the sheet says: ${head}`);
+      const card = await page.locator('.web-sheet .wst-wiki').innerText();
+      if (!/Hash table/.test(card) || !/From Wikipedia/.test(card)) throw new Error(card);
+      const href = await page.locator('.web-sheet .wst-wiki').getAttribute('href');
+      if (href !== 'https://en.wikipedia.org/wiki/Hash_table') throw new Error(href);
+      if (wikiAsked.some((q) => /what|\?/i.test(q)))
+        throw new Error(`sent: ${wikiAsked.join(' | ')}`);
+      if (!counted.some((b) => b.includes('try:wiki-shown'))) throw new Error('not counted');
+      // an AI is still offered for the exact question
+      if (!(await page.locator('.web-sheet .wst-opt', { hasText: 'Use a free one here' }).count()))
+        throw new Error('no AI offered');
+      await press('.wst-close');
+      return card.split('\n').slice(0, 2).join(' · ');
     },
   );
 
