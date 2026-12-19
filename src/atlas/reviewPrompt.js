@@ -1,7 +1,7 @@
 // A private checklist for one diff. Only a literal assignment or a complete
 // comparison can match a numeric request. Similar words are reading hints.
 import { held } from './reviewPrivacy.js';
-import { point, wordsOf } from './reviewEvidence.js';
+import { point, wordsOf, cleanName } from './reviewEvidence.js';
 import { boundaryOf } from './changeQuestions.js';
 import { impactList, uncertainCase } from './reviewImpact.js';
 
@@ -398,6 +398,59 @@ function compare(index, request) {
   );
 }
 
+// Edits no request accounts for: each run of changed lines that no answer
+// cited and that shares no word with any request. "Not in your prompt" is a
+// pointer to read, never a verdict that the edit is wrong.
+export const MAX_UNASKED = 6;
+const loose = new Set(['make', 'change', 'update', 'add', 'fix', 'code', 'value', 'return']);
+export function unasked(index, items) {
+  if (!items.length) return { edits: [], more: 0 };
+  const asked = new Set();
+  const literals = [];
+  for (const item of items) {
+    for (const w of wordsOf(item.request)) if (!loose.has(w)) asked.add(w);
+    literals.push(...quoted(item.request));
+  }
+  const cited = new Set(
+    items.flatMap((item) => item.refs.map((r) => r.at + ':' + r.line + ':' + r.old)),
+  );
+  const byRow = new Map(index.entries.map((e) => [e.row, e]));
+  const edits = [];
+  for (const step of index.steps) {
+    const rows = step.hunk?.rows || [];
+    let run = [];
+    const close = () => {
+      const all = run.map((row) => byRow.get(row)).filter(Boolean);
+      run = [];
+      // (a test whose expectations were changed, not just added to, is read one assertion at a time)
+      const added = all.filter((e) => !e.ref.old);
+      const changed = all[0]?.test && added.length && added.length < all.length;
+      for (const found of changed ? added.map((e) => [e]) : [all]) judge(found);
+    };
+    const judge = (found) => {
+      if (!found.length || found.some((e) => e.ref.withheld)) return;
+      const file = wordsOf(cleanName(step.file.p));
+      const covered = found.some((e) => {
+        if (cited.has(e.ref.at + ':' + e.ref.line + ':' + e.ref.old)) return true;
+        if (literals.some((l) => e.source.includes(l))) return true;
+        const name = [...e.context].filter((w) => !file.has(w));
+        return [...e.words, ...name].some((w) => asked.has(w));
+      });
+      if (covered) return;
+      const shown = found.find((e) => !e.ref.old) || found[0];
+      edits.push({ ref: shown.ref, test: shown.test, lines: found.length });
+    };
+    for (const row of rows) {
+      if (row.sign === ' ') close();
+      else run.push(row);
+    }
+    close();
+  }
+  // (code before tests: a test edited to agree with it is read after the code)
+  edits.sort((a, b) => a.test - b.test);
+  return { edits: edits.slice(0, MAX_UNASKED), more: Math.max(edits.length - MAX_UNASKED, 0) };
+}
+
 export function comparePrompt(index, text, previous = []) {
   const { items, overflow } = requests(text);
   const answers = items.map((request, i) => ({
@@ -468,5 +521,7 @@ export function comparePrompt(index, text, previous = []) {
     items: answers,
     overflow,
     partial: index.partial,
+    // (a prompt cut at the request limit can't say what wasn't asked)
+    unasked: overflow ? { edits: [], more: 0 } : unasked(index, answers),
   };
 }

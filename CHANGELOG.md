@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, which is what "What's new" in the sidebar opens.
 Write for learners, not for developers.
 
+## Unreleased
+
+- **See what your AI did that you didn’t ask for.** In **Explain my changes → Check my prompt**, edits that match none of your requests now appear under **Not in your prompt**, each opening at its line: a tax rule changed while you asked about shipping, or a test’s expected value edited to match. They may be needed, so read them before you keep them. **Draft fix prompt** asks your agent to explain each one or undo it.
+
 ## 0.3.16
 
 - **Review what your AI built.** After Claude Code, Codex or any agent edits a project, choose **Explain my changes** (or press ⌘⇧E) and pick the Git folder. Bento shows what changed in 60 seconds, asks one question about it and opens the exact lines. **Check my prompt** compares what you asked for with what was done, **What could break?** points to the tests to run, and **Draft fix prompt** writes the next request for you to send. It all stays on your Mac and works without an AI. Your agent can open the review too: ask it to “review my changes in Bento”.

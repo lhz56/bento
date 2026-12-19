@@ -833,3 +833,25 @@ body.mac .app.side-closed .local-review .local-index {
     }
   }
 }
+/* Edits no request accounts for: a pointer to read, in the same weight as "Check manually" */
+.review-unasked {
+  margin-top: 22px;
+  padding: 18px 18px 16px;
+  border-radius: 14px;
+  background: var(--butter-soft);
+}
+.review-unasked h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 650 17px/1.35 var(--round);
+  color: var(--butter-ink);
+}
+.review-unasked p {
+  font-size: 14px;
+  margin-top: 4px;
+  color: var(--ink-2);
+}
+.review-unasked .review-sources {
+  margin-top: 12px;
+}

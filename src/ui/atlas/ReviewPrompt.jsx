@@ -283,6 +283,33 @@ export default function ReviewPrompt({
               />
             ))}
           </ol>
+          {result.unasked?.edits.length > 0 && (
+            <section className="review-unasked" aria-labelledby="unasked-title">
+              <h3 id="unasked-title">
+                <I n="warn" s={16} /> Not in your prompt
+              </h3>
+              <p>
+                {result.unasked.edits.length + result.unasked.more === 1
+                  ? 'This edit doesn’t match anything you asked for. It may be needed. Read it before you keep it.'
+                  : 'These edits don’t match anything you asked for. They may be needed. Read them before you keep them.'}
+              </p>
+              <div className="review-sources">
+                {result.unasked.edits.map(({ ref, test }) => (
+                  <Citation
+                    key={ref.at + ':' + ref.line + ':' + ref.old}
+                    open={open}
+                    item={ref}
+                    label={test ? 'Test' : 'Edit'}
+                  />
+                ))}
+              </div>
+              {result.unasked.more > 0 && (
+                <p className="unasked-more">
+                  And {result.unasked.more} more in the full walkthrough.
+                </p>
+              )}
+            </section>
+          )}
         </>
       ) : (
         <form className="request-form" onSubmit={submit}>

@@ -24,7 +24,8 @@ export function reviewAgain(index, text, revision, before) {
     before.head === revision.head &&
     before.branch === revision.branch;
   const result = comparePrompt(index, text, sameBase ? before.items : []);
-  const remaining = result.items.filter(needsCheck).length;
+  const extra = result.unasked ? result.unasked.edits.length + result.unasked.more : 0;
+  const remaining = result.items.filter(needsCheck).length + extra;
   const changes = result.items.map((item, i) => {
     const old = sameBase && before.items[i]?.label;
     return old && old !== resultLabel(item) ? old : '';
@@ -95,6 +96,19 @@ export function fixDraft(result, text, steps) {
   const requests = result.items
     .filter(needsCheck)
     .map((item, i) => i + 1 + '. ' + item.request + '\n' + guidance(item));
+  // (how many, never where or what: the draft carries no paths or code from the diff)
+  const n = result.unasked ? result.unasked.edits.length + result.unasked.more : 0;
+  if (n)
+    requests.push(
+      requests.length +
+        1 +
+        '. ' +
+        (n === 1
+          ? 'There is 1 edit I didn’t ask for.\nTell me why it was needed, or undo it.'
+          : 'There are ' +
+            n +
+            ' edits I didn’t ask for.\nFor each one, tell me why it was needed, or undo it.'),
+    );
   if (!requests.length) return '';
   const target =
     result.scope === 'last'
@@ -109,6 +123,8 @@ export function fixDraft(result, text, steps) {
   return [
     'Check ' + target + ' against the requests below. Fix only confirmed gaps.',
     ...requests,
-    'Keep unrelated edits intact. Run the relevant checks. Tell me what changed and what you could not verify.',
+    n
+      ? 'Run the relevant checks. Tell me what changed and what you could not verify.'
+      : 'Keep unrelated edits intact. Run the relevant checks. Tell me what changed and what you could not verify.',
   ].join('\n\n');
 }

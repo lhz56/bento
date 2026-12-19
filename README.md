@@ -86,7 +86,7 @@ When a test spells out a behavior, Bento starts there. If a check now expects a 
 
 After you answer, ask **Where does this happen?**, **What checks it?**, **What was it before?** or **How can I try it?** Each answer cites lines from the patch, or says plainly when the patch can't tell. **Share an example** saves a small offline page that explains the same kind of change with a made-up example. Nothing from your project goes into it, and Bento never sends it anywhere.
 
-Choose **Check my prompt** and paste a short request, ideally one action per line. Bento compares names, exact labels and simple numeric rules against the selected edits. Open a citation to see the exact line. A missing match can mean the behavior already existed or was written differently. Choose **Clear** or leave the review to discard the prompt.
+Choose **Check my prompt** and paste a short request, ideally one action per line. Bento compares names, exact labels and simple numeric rules against the selected edits. Open a citation to see the exact line. A missing match can mean the behavior already existed or was written differently. Edits that match none of your requests appear under **Not in your prompt**: they may be needed, so read them before you keep them. Choose **Clear** or leave the review to discard the prompt.
 
 Choose **Draft fix prompt** to turn the requests that still need checking into an editable message for Claude Code or Codex. Read it before choosing **Copy prompt**. Bento sends nothing. After saving the changes in your editor, choose **Recheck edits** to see which results changed. **Test now agrees** means the test expects the value Bento calculated from the code. Run the test yourself to confirm.
 

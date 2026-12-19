@@ -590,7 +590,13 @@ test('dropping, skipping, replacing or changing the wrong check cannot resolve a
     const now = compareSample(files, edited, prior);
     assert.equal(now.items[0].state, 'check');
     assert.equal(now.items[0].agreed, false);
-    assert.equal(now.remaining, 2);
+    // (a tax test nobody asked about is also one to read)
+    const tax = files.some((f) => f.patch?.includes('tax(75)'));
+    assert.deepEqual(
+      now.unasked.edits.map((e) => e.test),
+      tax ? [true] : [],
+    );
+    assert.equal(now.remaining, tax ? 3 : 2);
     const later = compareSample(files, edited, snapshotOf(now, edited));
     assert.equal(later.items[0].state, 'check');
   }
@@ -793,4 +799,70 @@ test('deleted, binary and conflict changes still provide a useful inspection pat
   assert.match(risks[0].check, /conflict/);
   assert.ok(risks.some((r) => r.ref?.old && r.ref.p === 'src/old.js'));
   assert.ok(risks.some((r) => r.check === 'No readable text.'));
+});
+
+test('edits no request accounts for are listed as not in the prompt', () => {
+  const tax = change(
+    'src/tax.js',
+    'return Math.ceil(total * 0.08 * 100) / 100;',
+    'return Math.round(total * 0.08 * 100) / 100;',
+  );
+  const taxTest = change(
+    'test/tax.test.js',
+    'assert.equal(tax(10.05), 0.81);',
+    'assert.equal(tax(10.05), 0.8);',
+  );
+  const page = change(
+    'index.html',
+    '<p>Free shipping on orders over $80</p>',
+    '<p>Free shipping on orders over $70</p>',
+  );
+  const index = reviewIndex(open(shipping, tax, taxTest, page));
+  const { unasked } = comparePrompt(index, 'Make shipping free on orders of $80 or more.');
+  assert.deepEqual(
+    unasked.edits.map((e) => [e.ref.p, e.test]),
+    [
+      ['src/tax.js', false],
+      ['test/tax.test.js', true],
+    ],
+  );
+  assert.equal(unasked.edits[0].ref.line, 1);
+  assert.equal(unasked.edits[0].ref.old, false);
+  // asking for it accounts for it, and so does quoting its text
+  assert.deepEqual(
+    comparePrompt(index, 'Make shipping free from $80.\nRound tax up to the cent.').unasked.edits,
+    [],
+  );
+  assert.deepEqual(
+    comparePrompt(index, 'Free shipping from $80, and use `Math.ceil` for the tax').unasked.edits,
+    [],
+  );
+  // a tax assertion changed beside shipping ones is its own edit
+  const mixed = change(
+    'test/cart.test.js',
+    'assert.equal(shipping(60), 5);\nassert.equal(shipping(80), 0);\nassert.equal(tax(10.05), 0.81);',
+    'assert.equal(shipping(60), 5);\nassert.equal(shipping(70), 0);\nassert.equal(tax(10.05), 0.8);',
+  );
+  const both = comparePrompt(reviewIndex(open(shipping, mixed)), 'Make shipping free from $80.');
+  assert.deepEqual(
+    both.unasked.edits.map((e) => [e.ref.p, e.ref.line]),
+    [['test/cart.test.js', 3]],
+  );
+  // nothing to compare against, nothing listed
+  assert.deepEqual(comparePrompt(index, '   ').unasked.edits, []);
+  // a cut-off prompt can't say what wasn't asked
+  const long = Array.from({ length: 20 }, (_, i) => 'Rename step' + i).join('\n');
+  assert.deepEqual(comparePrompt(index, long).unasked.edits, []);
+  // the draft asks the agent about them without quoting paths or code
+  const result = reviewAgain(index, 'Make shipping free on orders of $80 or more.', {
+    scope: 'edits',
+  });
+  assert.equal(result.remaining >= 2, true);
+  const draft = fixDraft(
+    result,
+    'Make shipping free on orders of $80 or more.',
+    open(shipping, tax),
+  );
+  assert.match(draft, /2 edits I didn’t ask for/);
+  assert.doesNotMatch(draft, /tax|Math|src\//);
 });
