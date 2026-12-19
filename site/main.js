@@ -255,9 +255,9 @@ const windows = otherComputer && /Windows/.test(navigator.userAgent);
 // (Android says Linux too, but it's a phone or tablet: handheld above)
 const linux = otherComputer && /Linux|X11/.test(navigator.userAgent);
 const LINUX_BUILD =
-  'https://github.com/lhz56/bento-releases/releases/download/v0.3.16/Bento-0.3.16-x86_64.AppImage';
+  'https://github.com/lhz56/bento-releases/releases/download/v0.3.17/Bento-0.3.17-x86_64.AppImage';
 const WINDOWS_BUILD =
-  'https://github.com/lhz56/bento-releases/releases/download/v0.3.16/Bento-0.3.16-x64.exe';
+  'https://github.com/lhz56/bento-releases/releases/download/v0.3.17/Bento-0.3.17-x64.exe';
 if (handheld || otherComputer) {
   // (only the home page has these two; the other pages have just the download links)
   const tryIt = $('[data-try]');
