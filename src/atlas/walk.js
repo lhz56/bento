@@ -104,13 +104,22 @@ function commentNear(lines, i, python) {
     }
   }
   const out = [];
+  // (inside a block comment, read from its end upward: a line there needn't start with *)
+  let block = false;
   for (let j = i - 1; j >= 0 && out.length < 6; j--) {
     const l = lines[j].trim();
     if (!l) break;
-    if (/^(@\w|#\[)/.test(l)) continue; // a decorator or attribute between the comment and the line
-    const m = /^(?:\/\/\/?|#(?!include|!)|--|\*(?!\/)|\/\*\*?)\s?(.*?)(?:\s*\*\/)?$/.exec(l);
+    if (!block && /^(@\w|#\[)/.test(l)) continue; // a decorator or attribute between the comment and the line
+    if (!block && l.endsWith('*/') && !l.includes('/*') && !l.startsWith('*')) block = true;
+    if (l === '*/') {
+      block = true;
+      continue;
+    }
+    if (block && /^\/\*/.test(l)) block = false;
+    const m = block
+      ? /^\*?\s?(.*?)(?:\s*\*\/)?$/.exec(l)
+      : /^(?:\/\/\/?|#(?!include|!)|--|\*(?!\/)|\/\*\*?)\s?(.*?)(?:\s*\*\/)?$/.exec(l);
     if (!m) break;
-    if (l === '*/') continue;
     // (a divider with a heading names a section of the file, not the line under it)
     if (/[─━═\-=*#~_]{3,}/.test(m[1])) return '';
     out.unshift(m[1]);

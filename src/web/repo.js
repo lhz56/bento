@@ -65,6 +65,51 @@ export async function meta(full) {
   };
 }
 
+// how many single-letter edits turn one name into the other (a typo is one or two)
+const edits = (a, b) => {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+};
+/**
+ * A project not found under that name: the public one it most likely meant, found by GitHub's search (the same
+ * name with a typo or two, or the same name under its best-known owner), or null. One request; never fatal.
+ * @param {string} full @returns {Promise<string | null>}
+ */
+export async function nearby(full) {
+  const [owner, name] = full.toLowerCase().split('/');
+  const close = (a, b) => a !== b && edits(a, b) <= (b.length > 5 ? 2 : 1);
+  const json = async (url) => {
+    const res = await gh(url).catch(() => null);
+    return res?.ok ? res.json().catch(() => null) : null;
+  };
+  // a typo in the name: the owner's own projects
+  const theirs = await json(
+    `https://api.github.com/users/${encodeURIComponent(owner)}/repos?per_page=100&sort=pushed`,
+  );
+  const mine = (Array.isArray(theirs) ? theirs : []).find((r) =>
+    close(String(r.name).toLowerCase(), name),
+  );
+  if (mine) return mine.full_name;
+  // a typo in the owner, or the same name under its best-known owner
+  const found = await json(
+    `https://api.github.com/search/repositories?q=${encodeURIComponent(name)}+in:name&sort=stars&per_page=10`,
+  );
+  const items = found?.items || [];
+  const typo = items.find((r) => {
+    const [o, n] = String(r.full_name).toLowerCase().split('/');
+    return n === name && close(o, owner);
+  });
+  if (typo) return typo.full_name;
+  const same = items.filter((r) => String(r.name).toLowerCase() === name);
+  return same[0] && same[0].stargazers_count >= 100 ? same[0].full_name : null;
+}
+
 /** every file's path and size @returns {Promise<Map<string, number>>} */
 async function listFiles(full) {
   const res = await ask(`${API}/${full}/git/trees/HEAD?recursive=1`);
@@ -74,11 +119,14 @@ async function listFiles(full) {
   }
   if (res.status === 409) throw fail(`${full} is empty: there’s no code in it yet.`, 'empty');
   if (res.status === 404)
-    throw fail(
-      getToken()
-        ? `Couldn’t find ${full} on GitHub, even with your token. Is the name right, and can the token read it?`
-        : `Couldn’t find ${full} on GitHub. Is the name right? If it’s private, add a GitHub token below.`,
-      '404',
+    throw Object.assign(
+      fail(
+        getToken()
+          ? `Couldn’t find ${full} on GitHub, even with your token. Is the name right, and can the token read it?`
+          : `Couldn’t find ${full} on GitHub. Is the name right? If it’s private, add a GitHub token below.`,
+        '404',
+      ),
+      { suggest: await nearby(full).catch(() => null) },
     );
   // GitHub's hourly limit for this connection: the mirror has most projects' file lists
   const mirror = await fetch(`${LIST}/${full}@HEAD?structure=flat`).catch(() => null);
@@ -88,11 +136,15 @@ async function listFiles(full) {
   }
   const reset = +res.headers.get('x-ratelimit-reset') * 1000;
   const mins = reset > Date.now() ? Math.ceil((reset - Date.now()) / 60000) : 0;
-  throw fail(
-    mins
-      ? `GitHub lets each connection open about 30 projects an hour, and yours has. Try again in ${mins} min, or open one that’s ready instantly.`
-      : 'GitHub is busy right now. Try again in a minute.',
-    'rate',
+  // (when the limit lifts is known: the page tries again by itself then)
+  throw Object.assign(
+    fail(
+      mins
+        ? `GitHub lets each connection open about 30 projects an hour, and yours has. Bento will try again by itself in ${mins} min.`
+        : 'GitHub is busy right now. Bento will try again by itself in a minute.',
+      'rate',
+    ),
+    { retryAt: mins ? reset : Date.now() + 60_000 },
   );
 }
 

@@ -484,3 +484,13 @@
   white-space: pre-wrap;
   overflow: hidden;
 }
+/* a project not found: the one it likely meant */
+.story-err .al-suggest {
+  margin: 8px 0 0;
+}
+.story-err .al-suggest .link {
+  font: inherit;
+  font-weight: 650;
+  padding: 0;
+  margin: 0;
+}

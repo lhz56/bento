@@ -437,11 +437,14 @@ export function guidedTour(facts) {
   /** @type {TourStep[]} */
   const steps = [];
   const has = (p) => steps.some((s) => s.p === p);
-  const reason = String(top.why || '').replace(/\.$/, '');
+  const said = String(top.why || '').replace(/\.$/, '');
+  // (the engine's short reason, said to a reader)
+  const reason =
+    said === 'named like a start' ? 'files named like this usually start a project' : said;
   steps.push({
     p: top.p,
     kind: 'door',
-    why: reason ? `The door: ${reason}.` : 'The door: it starts here.',
+    why: reason ? `Start here: ${reason}.` : 'Start here.',
     ...(top.line ? { line: top.line } : {}),
     find: 'main',
   });
@@ -451,7 +454,7 @@ export function guidedTour(facts) {
     steps.push({
       p: start,
       kind: 'work',
-      why: 'The door only hands on. The real work starts here.',
+      why: 'The start only hands on. The real work begins here.',
       find: 'main',
     });
   // what the start leads to by imports; when that's next to nothing (a Django manage.py names its settings in a

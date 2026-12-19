@@ -3,7 +3,9 @@
 // line of words. Next and Back (on a phone, a swipe), and a link to the step to send someone.
 import { useState } from 'react';
 import { LAYER } from '../../atlas/analyze.js';
-import { shareLink, WEB } from '../../web.js';
+import { shareLink, used, WEB } from '../../web.js';
+import { dailyAt } from '../../daily.js';
+import { Remind } from '../Daily.jsx';
 
 // what each kind of step is, as a picture: a door, a hand passing on, a hub, a gear, a store, a person using it
 const GLYPH = {
@@ -100,10 +102,13 @@ const nameOf = (p) => {
 
 /**
  * The step you're on, at the top of the file drawer: the map, one line, Back and Next, and its link.
- * @param {{ i: number, steps: TourStep[], go: (i: number) => void, facts: any, full?: string }} props
+ * @param {{ i: number, steps: TourStep[], go: (i: number) => void, facts: any, full?: string,
+ *   here?: { from: number, text: string } | null }} props
  */
-export function TourCard({ i, steps, go, facts, full }) {
+export function TourCard({ i, steps, go, facts, full, here = null }) {
   const [link, setLink] = useState(/** @type {string | null} */ (null));
+  // (on the web, the walk's end says so, with tomorrow's reason to come back: today's puzzle and a reminder)
+  const [finished, setFinished] = useState(false);
   const step = steps[i];
   const last = i + 1 >= steps.length;
   // (a phone shares it the way it shares anything; elsewhere the link shows, ready to copy: never the clipboard)
@@ -119,6 +124,27 @@ export function TourCard({ i, steps, go, facts, full }) {
     }
     setLink(link ? null : url);
   };
+  if (finished) {
+    const today = dailyAt();
+    return (
+      <div className="t5-card t5-end" role="status">
+        <TourMap steps={steps} at={steps.length - 1} facts={facts} onGo={go} />
+        <p className="t5-end-t">
+          <b>✓ You’ve read the {steps.length} parts that matter.</b> A new coding puzzle comes out
+          every day.
+        </p>
+        <div className="t5-row">
+          <a className="btn tiny" href="?daily=today" onClick={() => used('tour5-daily')}>
+            Today’s puzzle #{today.n} →
+          </a>
+          <Remind />
+          <button className="btn ghost tiny t5-close" onClick={() => go(steps.length)}>
+            Close
+          </button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="t5-card" key={i}>
       <TourMap steps={steps} at={i} facts={facts} onGo={go} />
@@ -128,6 +154,11 @@ export function TourCard({ i, steps, go, facts, full }) {
         </span>
         <span className="t5-w">{step?.why}</span>
       </div>
+      {here && (
+        <p className="t5-here">
+          <span className="t5-line">Line {here.from}</span> {here.text}
+        </p>
+      )}
       <div className="t5-row">
         <button
           className="ib t5-back"
@@ -142,8 +173,16 @@ export function TourCard({ i, steps, go, facts, full }) {
             Share this step
           </button>
         )}
-        <button className="btn tiny t5-next" onClick={() => go(i + 1)}>
-          {last ? 'Done ✓' : 'Next →'}
+        <button
+          className="btn tiny t5-next"
+          onClick={() => {
+            if (!last) return go(i + 1);
+            used('tour5-done');
+            if (WEB) setFinished(true);
+            else go(i + 1);
+          }}
+        >
+          {last ? 'Done ✓' : `Next: ${short(nameOf(steps[i + 1].p))} →`}
         </button>
       </div>
       {link && (

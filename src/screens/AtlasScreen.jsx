@@ -249,6 +249,7 @@ export default function AtlasScreen({
       onFork={() => api.ghFork(atlas.src.full)}
       onOpenUrl={(u) => api.openExternal(u)}
       onRetry={() => (atlas.facts ? narrate(atlas.key) : reopenAtlas(atlas.key, atlas.src))}
+      onOpenRepo={(full) => openRepo(full)}
     />
   );
 }

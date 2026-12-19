@@ -1055,6 +1055,20 @@ fs.rmSync(root, { recursive: true, force: true });
     'a language with no patterns still gets its functions',
     walkFile('package main\n\nfunc Run(n int) {}\n', 'Go')[0]?.label === 'Run',
   );
+  const said = (src) => walkFile(src, 'TypeScript')[0]?.text || '';
+  check(
+    'a block comment whose lines have no * is read whole',
+    /says: “Options are the same as fetch”/.test(
+      said('/**\nOptions are the same as fetch\n*/\nexport interface Options {\n}\n'),
+    ) &&
+      /says: “Plain block on two lines”/.test(
+        said('/* Plain block\n   on two lines */\nfunction d() {}\n'),
+      ),
+  );
+  check(
+    'a comment after code on the line above is not the author describing the function',
+    !/says/.test(said('const x = 1; /* not this */\nfunction c() {}\n')),
+  );
 }
 // ------------------------------------------------------------------ what kind of project, and where it starts
 {

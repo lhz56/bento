@@ -1,10 +1,10 @@
 // What shows while a project is being brought in and taken apart.
 import { useState, useEffect } from 'react';
-import { WEB, aiReady } from '../../web.js';
+import { WEB, aiReady, used } from '../../web.js';
 import { AskedBanner } from './AskBar.jsx';
 import GitHubToken from './GitHubToken.jsx';
 
-export function AtlasLoading({ atlas, facts, onRetry, onBig, asked, onIdeaInstead }) {
+export function AtlasLoading({ atlas, facts, onRetry, onBig, asked, onIdeaInstead, onOpenRepo }) {
   const steps = [
     ['clone', WEB ? 'Bringing the code into your browser' : 'Bringing the code onto your Mac'],
     ['read', 'Reading every file and following the imports'],
@@ -17,6 +17,14 @@ export function AtlasLoading({ atlas, facts, onRetry, onBig, asked, onIdeaInstea
     const t = setTimeout(() => setAt((x) => x + 1), 480);
     return () => clearTimeout(t);
   }, [at, real]);
+  // GitHub's hourly limit: try again by itself a moment after it lifts, while this stays open
+  const retryAt = atlas.status === 'error' ? atlas.retryAt : null;
+  useEffect(() => {
+    if (!retryAt) return undefined;
+    const t = setTimeout(onRetry, Math.max(retryAt - Date.now(), 0) + 3000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one try per lifted limit; onRetry is new each render
+  }, [retryAt]);
   const counts = facts && {
     files: facts.totals.code,
     lines: facts.totals.lines,
@@ -45,6 +53,21 @@ export function AtlasLoading({ atlas, facts, onRetry, onBig, asked, onIdeaInstea
       ) : atlas.status === 'error' ? (
         <div className="story-err">
           <b>Couldn’t open it.</b> {atlas.error}
+          {atlas.suggest && onOpenRepo && (
+            <p className="al-suggest">
+              Did you mean{' '}
+              <button
+                className="link"
+                onClick={() => {
+                  used('repo-suggest-open');
+                  onOpenRepo(atlas.suggest);
+                }}
+              >
+                {atlas.suggest}
+              </button>
+              ?
+            </p>
+          )}
           <div>
             <button className="btn tiny" onClick={onRetry}>
               Try again

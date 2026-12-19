@@ -331,6 +331,14 @@ export function Drawer({
     [walking, text, file?.lang],
   );
   const reading = walkNotes.find((n) => n.from === noteAt) || null;
+  // on a step of the 5-step walk, what the line it opens at makes, read from the code (no AI): the note on that
+  // line, else one just above or below it
+  const here = useMemo(() => {
+    if (!five || !text || !line) return null;
+    const notes = walkFile(text.slice(0, 60000), file?.lang).filter((n) => n.label !== 'Brings in');
+    const near = (d) => notes.find((n) => n.from === line + d);
+    return near(0) || near(-1) || near(1) || near(-2) || near(2) || null;
+  }, [five, text, line, file?.lang]);
   // (a step found deep in a long file: show enough of it to reach that step)
   const cap = fromQuestion && tracing ? 140000 : 60000;
   if (!file) return null;
@@ -372,7 +380,16 @@ export function Drawer({
             ✕
           </button>
         </div>
-        {five && <TourCard i={tour.i} steps={tour.steps} go={tour.go} facts={facts} full={full} />}
+        {five && (
+          <TourCard
+            i={tour.i}
+            steps={tour.steps}
+            go={tour.go}
+            facts={facts}
+            full={full}
+            here={here}
+          />
+        )}
         {tour && !five && (
           <div className={`dr-tour${tracing ? ' dr-trace' : ''}`}>
             <span className="tour-n">{tour.i + 1}</span>

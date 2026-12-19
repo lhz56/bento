@@ -141,6 +141,7 @@ export default function Atlas({
   onFork,
   onOpenUrl,
   onRetry,
+  onOpenRepo,
   modelLabel,
   news,
   onNewsDone,
@@ -325,7 +326,7 @@ export default function Atlas({
   const goFive = (i) => {
     if (i < 0) return;
     if (i >= five.length) {
-      used('tour5-done');
+      // (counted where Done is pressed: Tour5.jsx)
       setFiveAt(null);
       setDrawer(null);
       return;
@@ -587,6 +588,7 @@ export default function Atlas({
         onBig={onBig}
         asked={asked}
         onIdeaInstead={onIdeaInstead}
+        onOpenRepo={onOpenRepo}
       />
     );
 

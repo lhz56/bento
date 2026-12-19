@@ -1539,6 +1539,8 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       };
       await lit('app.listen');
       if (!/1\/5/.test(await card.innerText())) throw new Error('not on step 1');
+      if (!/^Next: \S/.test(await page.locator('.t5-next').innerText()))
+        throw new Error('Next doesn’t say where it goes');
       const next = async () => {
         if (!phone) return press('.t5-next');
         // a phone: a swipe to the left is the next step
@@ -1581,7 +1583,16 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         const link = await page.locator('.t5-link').inputValue();
         if (!/\/try\/\?repo=me\/shop&step=5$/.test(link)) throw new Error(`the link: ${link}`);
       }
+      // Done: the walk's end says so, with today's puzzle and a reminder; Close closes it
       await press('.t5-next');
+      const end = page.locator('.drawer .t5-end');
+      await end.waitFor({ timeout: 10000 });
+      if (!/read the 5 parts/.test(await end.innerText()))
+        throw new Error('the end doesn’t say so');
+      if (!(await end.locator('a[href="?daily=today"]').count()))
+        throw new Error('no way to today’s puzzle');
+      if (!(await end.locator('.dy-remind').count())) throw new Error('no reminder');
+      await press('.t5-close');
       await page.locator('.drawer').waitFor({ state: 'detached', timeout: 10000 });
       for (const c of ['try:tour5-start', 'try:tour5-step-3', 'try:tour5-done'])
         if (!counted.some((b) => b.includes(c))) throw new Error(`${c} wasn’t counted`);

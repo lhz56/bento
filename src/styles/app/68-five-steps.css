@@ -124,6 +124,22 @@
   line-height: 1.35;
   color: var(--ink);
 }
+/* what the opened line makes, read from the code */
+.t5-here {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.t5-line {
+  font: 650 11px var(--mono);
+  color: var(--violet-ink, var(--violet));
+  margin-right: 2px;
+}
 .t5-row {
   display: flex;
   align-items: center;
@@ -131,6 +147,25 @@
   margin-top: 8px;
 }
 .t5-row .t5-next {
+  margin-left: auto;
+}
+/* the walk's end: done, and today's puzzle as the reason to come back tomorrow */
+.t5-end-t {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.t5-end-t b {
+  color: var(--ink);
+}
+.t5-end .t5-row {
+  flex-wrap: wrap;
+}
+.t5-end a.btn {
+  text-decoration: none;
+}
+.t5-end .t5-close {
   margin-left: auto;
 }
 .t5-link {

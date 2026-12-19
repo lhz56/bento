@@ -308,7 +308,13 @@ export default function useLibrary({
       return atlas;
     } catch (e) {
       if (src.kind === 'github') usedOnce(`repo-fail-${failKind(e)}`, key);
-      patchAtlas(key, { status: 'error', error: cleanErr(e) });
+      // (on the web: the project it likely meant, and when GitHub's hourly limit lifts)
+      patchAtlas(key, {
+        status: 'error',
+        error: cleanErr(e),
+        suggest: e?.suggest || null,
+        retryAt: e?.retryAt || null,
+      });
       return null;
     }
   };

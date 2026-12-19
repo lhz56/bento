@@ -64,7 +64,7 @@ function Share({ today, stars, streak }) {
 
 // "Remind me" (the web version, once today's is done): a calendar event of your own that repeats every day and opens
 // today's puzzle. One press shows the two kinds of calendar; Bento keeps nothing and sends nothing.
-function Remind() {
+export function Remind() {
   const [open, setOpen] = useState(false);
   if (!WEB) return null;
   if (!open)
@@ -155,15 +155,18 @@ export function DailyCard({ progress = {}, lessons = [], onOpen, slim }) {
             )}
           </>
         ) : (
-          <button
-            className="btn"
-            onClick={() => {
-              used('daily-open');
-              onOpen(puzzle);
-            }}
-          >
-            {t('Start')} →
-          </button>
+          <>
+            <button
+              className="btn"
+              onClick={() => {
+                used('daily-open');
+                onOpen(puzzle);
+              }}
+            >
+              {t('Start')} →
+            </button>
+            {!slim && <Remind />}
+          </>
         )}
       </div>
     </section>
