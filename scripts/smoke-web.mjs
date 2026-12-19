@@ -1167,6 +1167,12 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       const title = await page.locator('.story-head h1:not(.sr-only)').first().innerText();
       if (!/git/i.test(title)) throw new Error(`opened “${title}”`);
       if (await page.locator('.web-sheet').count()) throw new Error('the sheet came up as well');
+      // it ends with a reason to come back tomorrow: today's puzzle and a reminder
+      await page.locator('.dy-back').waitFor({ timeout: 10000 });
+      if (!(await page.locator('.dy-back a[href="?daily=today"]').count()))
+        throw new Error('no link to today’s puzzle at the end');
+      if (!(await page.locator('.dy-back .dy-remind').count())) throw new Error('no reminder');
+      if (!counted.some((b) => b.includes('try:comeback-shown'))) throw new Error('not counted');
       await press('.reopened .link');
       await page.locator('.web-sheet h2:has-text("Ready now")').waitFor();
       const cards = await page.locator('.web-sheet .wst-opt.ready b').allInnerTexts();

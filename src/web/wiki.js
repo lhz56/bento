@@ -79,10 +79,21 @@ const ask = async (get, extra, signal) => {
     ...extra,
   });
   const res = await get(`${API}?${params}`, { signal });
-  if (!res.ok) return [];
+  if (!res.ok) return Object.assign([], { of: () => undefined });
   const data = await res.json();
-  return [...(data?.query?.pages || [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+  /** @type {any[]} */
+  const pages = [...(data?.query?.pages || [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+  // the page a title asked for ended up at, through Wikipedia's spelling fixes and redirects
+  const hop = (list, t) => list?.find((x) => x.from === t)?.to || t;
+  const of = (t) => {
+    const to = hop(data?.query?.redirects, hop(data?.query?.normalized, t));
+    return pages.find((p) => p.title === to);
+  };
+  return Object.assign(pages, { of });
 };
+// the computing meanings of a name that means several things: "Queue" is a list of meanings, "Queue (abstract data
+// type)" is the article
+const SENSES = ['computing', 'computer science', 'abstract data type', 'programming', 'software'];
 /** @returns {Promise<{ title: string, text: string, url: string } | null>} */
 export async function wikiSummary(question, { fetch: get = globalThis.fetch, wait = 4000 } = {}) {
   const topic = topicOf(question);
@@ -93,10 +104,13 @@ export async function wikiSummary(question, { fetch: get = globalThis.fetch, wai
     // the article named for it first ("hash map" is Wikipedia's "Hash table"), then a search, in computing, when
     // that name means several things ("cache") or none
     const title = topic.length <= 4 ? topic.toUpperCase() : topic[0].toUpperCase() + topic.slice(1);
-    // (Wikipedia's own redirect is trusted: "DNS" is the "Domain Name System")
-    let page = (await ask(get, { titles: title }, stop.signal)).find(
-      (p) => !p.missing && fits(topic, p, true),
-    );
+    // (Wikipedia's own redirect is trusted: "DNS" is the "Domain Name System"). Asked in the same request: the
+    // name in computing, for when the plain one is a list of meanings
+    // (the computing one first even when the plain name is an article: "Recursion (computer science)" over
+    // "Recursion", which is about the idea in maths and language)
+    const names = [...SENSES.map((m) => `${title} (${m})`), title];
+    const named = await ask(get, { titles: names.join('|') }, stop.signal);
+    let page = names.map((n) => named.of?.(n)).find((p) => p && !p.missing && fits(topic, p, true));
     if (!page) {
       const found = await ask(
         get,

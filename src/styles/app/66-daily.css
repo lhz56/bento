@@ -114,6 +114,33 @@
   filter: none;
   opacity: 1;
 }
+/* the end of any other lesson on the web: today's puzzle and a reminder (ComeBack in ui/Daily.jsx) */
+.dy-back {
+  margin-top: 18px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+  border-radius: 16px;
+  background: var(--butter-soft, var(--accent-soft));
+}
+.dy-back p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.dy-back b {
+  color: var(--ink);
+}
+.dy-back-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dy-back a.btn {
+  text-decoration: none;
+}
 .dy-done {
   display: flex;
   align-items: center;

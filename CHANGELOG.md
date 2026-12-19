@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, which is what "What's new" in the sidebar opens.
 Write for learners, not for developers.
 
+## Unreleased
+
+- **Every lesson and puzzle ends with tomorrow’s reason to come back** (in your browser): today’s puzzle, one press away, and a reminder in your own calendar.
+- **Wikipedia answers find the computing meaning**: “what is a queue” opens the data structure, not queueing theory; “recursion” opens recursion in programming.
+
 ## 0.3.17
 
 - **See what your AI did that you didn’t ask for.** In **Explain my changes → Check my prompt**, edits that match none of your requests now appear under **Not in your prompt**, each opening at its line: a tax rule changed while you asked about shipping, or a test’s expected value edited to match. They may be needed, so read them before you keep them. **Draft fix prompt** asks your agent to explain each one or undo it.

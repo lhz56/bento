@@ -55,11 +55,13 @@ test('the topic is what the question is about, never the whole question', () => 
   );
 });
 
-const reply = (pages) => async (url) => ({
-  ok: true,
-  json: async () => ({ query: { pages } }),
-  url,
-});
+const reply =
+  (pages, redirects = []) =>
+  async (url) => ({
+    ok: true,
+    json: async () => ({ query: { pages, redirects } }),
+    url,
+  });
 const page = (title, extract, more = {}) => ({
   title,
   extract,
@@ -72,37 +74,53 @@ test('the article named for the topic, through Wikipedia’s own redirect', asyn
   const w = await wikiSummary('how does DNS work', {
     fetch: async (url, o) => {
       asked.push(String(url));
-      return reply([
-        page('Domain Name System', 'The Domain Name System (DNS) is a naming system.'),
-      ])(url, o);
+      return reply(
+        [page('Domain Name System', 'The Domain Name System (DNS) is a naming system.')],
+        [{ from: 'DNS', to: 'Domain Name System' }],
+      )(url, o);
     },
   });
   assert.equal(w.title, 'Domain Name System');
   assert.match(w.url, /^https:\/\/en\.wikipedia\.org\/wiki\//);
   assert.equal(asked.length, 1);
   assert.match(asked[0], /^https:\/\/en\.wikipedia\.org\/w\/api\.php\?/);
-  assert.match(asked[0], /titles=DNS/);
+  assert.match(asked[0], /titles=DNS\+%28computing%29.*%7CDNS(&|$)/);
   // (only the topic goes: never the words around it)
   assert.doesNotMatch(asked[0], /work/);
 });
 
-test('a name with several meanings is searched in computing, and a list of meanings is never shown', async () => {
-  let n = 0;
+test('a name with several meanings opens its computing article, asked for in the same request', async () => {
+  const asked = [];
   const w = await wikiSummary('what is a queue', {
+    fetch: async (url, o) => {
+      asked.push(decodeURIComponent(String(url)));
+      return reply([
+        page('Queue', 'Queue may refer to:', { pageprops: { disambiguation: '' } }),
+        page('Queue (abstract data type)', 'In computer science, a queue is a collection.'),
+      ])(url, o);
+    },
+  });
+  assert.equal(w.title, 'Queue (abstract data type)');
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /Queue\+\(abstract\+data\+type\)/);
+});
+
+test('with no article by that name, a search in computing, its computing meaning first', async () => {
+  let n = 0;
+  const w = await wikiSummary('what is a flurb', {
     fetch: async (url, o) =>
       n++ === 0
-        ? reply([page('Queue', 'Queue may refer to:', { pageprops: { disambiguation: '' } })])(
+        ? reply([page('Flurb', 'Flurb may refer to:', { pageprops: { disambiguation: '' } })])(
             url,
             o,
           )
         : reply([
-            page('Queueing theory', 'Queueing theory is the study of waiting lines.', { index: 1 }),
-            page('Queue (abstract data type)', 'In computer science, a queue is a collection.', {
-              index: 2,
-            }),
+            page('Flurb theory', 'Flurb theory is the study of flurbs.', { index: 1 }),
+            page('Flurb (computing)', 'In computing, a flurb is a thing.', { index: 2 }),
           ])(url, o),
   });
-  assert.equal(w.title, 'Queue (abstract data type)');
+  assert.equal(n, 2);
+  assert.equal(w.title, 'Flurb (computing)');
 });
 
 test('a list is never shown, and nothing when Wikipedia fails, is slow or sends a link elsewhere', async () => {

@@ -322,6 +322,7 @@ export default function Story(props) {
         )}
 
         {props.puzzleEnd}
+        {!streaming && props.comeBack}
         {(lesson.chat || []).length > 0 && (
           <div className="chat">
             {lesson.chat.map((message, i) => (

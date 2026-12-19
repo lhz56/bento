@@ -6,7 +6,7 @@ import { needsMac } from '../web.js';
 import { useStoryWidth, useTutor } from '../hooks/index.js';
 import Desk from '../ui/Desk.jsx';
 import { PuzzleEnd, PuzzlePanel } from '../ui/PuzzlePanel.jsx';
-import { DailyDone } from '../ui/Daily.jsx';
+import { ComeBack, DailyDone } from '../ui/Daily.jsx';
 import { RoundPanel } from '../ui/Rounds.jsx';
 import { isShaky, noteLearning } from '../learner.js';
 import { modelLabel } from '../ui/Side.jsx';
@@ -289,6 +289,11 @@ export default function LessonScreen({
                 }))
               }
             />
+          ) : null
+        }
+        comeBack={
+          current.status === 'done' ? (
+            <ComeBack progress={progress} puzzleId={current.puzzle} id={current.id} />
           ) : null
         }
         onRetry={() => {

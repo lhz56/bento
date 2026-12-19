@@ -1,7 +1,7 @@
 // The daily puzzle (src/daily.js), where you meet it: a card at the top of Practice and (on the web) of Explore, and
 // a line under a puzzle's stars once today's is done. A picture first: the week as seven dots, the streak as a
 // number, one button.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { t } from '../i18n.js';
 import {
   dailyAt,
@@ -13,7 +13,7 @@ import {
   weekOf,
 } from '../daily.js';
 import { TIERS } from '../puzzles.js';
-import { used, WEB } from '../web.js';
+import { used, usedOnce, WEB } from '../web.js';
 
 /** Send it: the phone's own share sheet where there is one, otherwise copied (and it says so) */
 export function useShare() {
@@ -170,6 +170,36 @@ export function DailyCard({ progress = {}, lessons = [], onOpen, slim }) {
         )}
       </div>
     </section>
+  );
+}
+
+// The end of any other lesson or puzzle on the web: a reason to come back tomorrow (most visits end there, and few come
+// back the next day). Today's puzzle when it isn't done yet, and a reminder in your own calendar either way. Not on
+// today's puzzle itself: DailyDone says it there.
+/** @param {{ progress?: Record<string, any>, puzzleId?: string, id?: string }} props */
+export function ComeBack({ progress = {}, puzzleId, id = '' }) {
+  const today = dailyAt();
+  const shown = WEB && today.puzzle.id !== puzzleId;
+  useEffect(() => {
+    if (shown) usedOnce('comeback-shown', id);
+  }, [shown, id]);
+  if (!shown) return null;
+  const done = !!progress.dailies?.[today.key];
+  return (
+    <div className="dy-back fade-in">
+      <p>
+        <b>{done ? t('Today’s puzzle: done.') : t('A new coding puzzle every day.')}</b>{' '}
+        {done ? t('A new one tomorrow.') : t('A few minutes, in your browser.')}
+      </p>
+      <div className="dy-back-row">
+        {!done && (
+          <a className="btn tiny" href="?daily=today" onClick={() => used('comeback-daily')}>
+            {t('Today’s puzzle')} #{today.n} →
+          </a>
+        )}
+        <Remind />
+      </div>
+    </div>
   );
 }
 
