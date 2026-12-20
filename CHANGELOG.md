@@ -3,7 +3,7 @@
 Each version's section becomes its GitHub release notes, which is what "What's new" in the sidebar opens.
 Write for learners, not for developers.
 
-## Unreleased
+## 0.3.18
 
 - **Every lesson and puzzle ends with tomorrow’s reason to come back** (in your browser): today’s puzzle, one press away, and a reminder in your own calendar.
 - **Opens faster**: the first screen downloads a third less (685 KB → 438 KB compressed in the browser); the tool logos and the screens you haven’t opened yet come in just after, and a link to a project or a puzzle fetches its screen straight away.
