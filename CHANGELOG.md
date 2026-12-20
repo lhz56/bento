@@ -6,6 +6,7 @@ Write for learners, not for developers.
 ## Unreleased
 
 - **Every lesson and puzzle ends with tomorrow’s reason to come back** (in your browser): today’s puzzle, one press away, and a reminder in your own calendar.
+- **Opens faster**: the first screen downloads a third less (685 KB → 438 KB compressed in the browser); the tool logos and the screens you haven’t opened yet come in just after, and a link to a project or a puzzle fetches its screen straight away.
 - **The 5-step walk is easier to stay on**: step one says what it is in plain words (“the file that runs first”), Next is the one button that stands out, and closing a file halfway leaves a “Back to step 2 of 5” button on the map.
 - **Big projects open even when GitHub’s hourly limit is used up** (in your browser): Node, Next.js, Django, TypeScript and the other projects the site links to keep a saved list of their files, for when jsDelivr won’t list a project that big.
 - **Wikipedia answers find the computing meaning**: “what is a queue” opens the data structure, not queueing theory; “recursion” opens recursion in programming.

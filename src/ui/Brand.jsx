@@ -1,10 +1,10 @@
 // Logos for the tools, services and AIs Bento names (from simple-icons), drawn as small tiles that stay readable in
 // light and dark, with a lettered tile for anything that has no logo.
-import { ICONS as SI } from '../atlas/icons.js';
+import { useIcons } from './brandIcons.js';
 
+// (Bento's own marks, here from the start; the rest come in just after the page shows: brandIcons.js)
 // Codex has no simple-icons mark: a terminal prompt (Codex is a command-line AI), in ink like the others
-const ICONS = {
-  ...SI,
+const OWN = {
   codexcli: ['111111', 'M3.3 6.7 4.7 5.3 11.4 12l-6.7 6.7-1.4-1.4L8.6 12zM12 16.5h8.5v2H12z'],
   // a model on your own computer: a desktop computer, in ink like Codex's
   localmodel: [
@@ -27,14 +27,25 @@ const lum = (hex) => {
  * @param {{ slug: string, name?: string, color?: string, size?: number, plain?: boolean, title?: string }} props
  */
 export default function Brand({ slug, name = '', color, size = 34, plain, title }) {
+  const SI = useIcons();
   const guess = String(name)
     .replace(/\s*\(.*?\)\s*/g, '')
     .toLowerCase()
     .replace(/\./g, 'dot')
     .replace(/\+/g, 'plus')
     .replace(/[^a-z0-9]/g, '');
-  const ic = (slug && ICONS[slug]) || ICONS[guess];
+  const find = (k) => (k ? OWN[k] || SI?.[k] : undefined);
+  const ic = find(slug) || find(guess);
   const inner = size * 0.56;
+  // (the logos not in yet: an empty tile its size, never a lettered one that turns into a logo)
+  if (!ic && !SI)
+    return (
+      <span
+        className={plain ? 'brand-plain' : 'brand-med'}
+        title={title || name}
+        style={{ width: size, height: size }}
+      />
+    );
   if (ic) {
     const luminance = lum(ic[0]);
     const fill = luminance < 0.16 || luminance > 0.9 ? 'var(--ink)' : `#${ic[0]}`;

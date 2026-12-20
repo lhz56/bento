@@ -4,7 +4,7 @@
 import { TOUCH } from '../platform.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BY_ID } from '../atlas/catalog.js';
-import { ICONS } from '../atlas/icons.js';
+import { useIcons } from './brandIcons.js';
 import { LAYERS, LAYER, displayName, heat, langColor } from '../atlas/analyze.js';
 import Md from './Md.jsx';
 import { pressable } from './a11y.js';
@@ -102,6 +102,7 @@ export default function City({
   bare,
 }) {
   const wrap = useRef(null);
+  const ICONS = useIcons();
   const [width, setWidth] = useState(900);
   const [hover, setHover] = useState(null); // 'f:i' | 's:id' | 'd:layer'
   // on a touch screen the first tap shows a building, the second opens it: counted by taps, since a tap's own
@@ -701,7 +702,7 @@ export default function City({
           {svcs.map((svc) => {
             const key = `s:${svc.id}`;
             const [x, y] = svcPos[key];
-            const ic = ICONS[svc.slug];
+            const ic = ICONS?.[svc.slug];
             const cls = [
               'svc-n',
               lit ? (lit.has(key) ? 'lit' : 'dim') : '',

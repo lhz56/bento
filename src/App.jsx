@@ -49,11 +49,9 @@ import {
   settle,
 } from './hooks/index.js';
 
-import AtlasScreen from './screens/AtlasScreen.jsx';
 import LessonScreen from './screens/LessonScreen.jsx';
 
 import Coach from './ui/Coach.jsx';
-import Compare from './ui/Compare.jsx';
 import Explore from './ui/Explore.jsx';
 import FindBar from './ui/FindBar.jsx';
 import Home from './ui/Home.jsx';
@@ -69,16 +67,43 @@ import Ideas from './ui/Ideas.jsx';
 import KeySheet from './ui/KeySheet.jsx';
 // (the Mac's welcome: never shown on the web, so it loads only when it's needed)
 const Onboarding = lazy(() => import('./ui/Onboarding.jsx'));
+// The screens nobody sees first come in when they're opened, so the first one shows sooner (and, once it has, in the
+// background: by the time one is opened it's usually here)
+const SCREENS = {
+  AtlasScreen: () => import('./screens/AtlasScreen.jsx'),
+  Compare: () => import('./ui/Compare.jsx'),
+  Path: () => import('./ui/Path.jsx'),
+  Playgrounds: () => import('./ui/Playgrounds.jsx'),
+  Puzzles: () => import('./ui/Puzzles.jsx'),
+  Settings: () => import('./ui/Settings.jsx'),
+  Site: () => import('./ui/Site.jsx'),
+  SkillMap: () => import('./ui/SkillMap.jsx'),
+  Words: () => import('./ui/Words.jsx'),
+};
+// (a link straight to a project, or to a puzzle: its screen is fetched now, alongside everything else, never after)
+if (typeof location !== 'undefined') {
+  const link = location.search + location.hash;
+  if (/[?#&]repo=/.test(link)) SCREENS.AtlasScreen().catch(() => {});
+  if (/[?&](daily|puzzle|design)=/.test(link)) SCREENS.Puzzles().catch(() => {});
+}
+const AtlasScreen = lazy(SCREENS.AtlasScreen);
+const Compare = lazy(SCREENS.Compare);
+const Path = lazy(SCREENS.Path);
+const Playgrounds = lazy(SCREENS.Playgrounds);
+const Puzzles = lazy(SCREENS.Puzzles);
+const Settings = lazy(SCREENS.Settings);
+const AgentSetup = lazy(() => SCREENS.Settings().then((m) => ({ default: m.AgentSetup })));
+const Site = lazy(SCREENS.Site);
+const SkillMap = lazy(SCREENS.SkillMap);
+const Words = lazy(SCREENS.Words);
+if (typeof window !== 'undefined')
+  setTimeout(() => {
+    const later = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+    later(() => Object.values(SCREENS).forEach((get) => get().catch(() => {})));
+  }, 1500);
 import Palette from './ui/Palette.jsx';
-import Path from './ui/Path.jsx';
 import { useNarrow, TopBar, TabBar, isRoot, noteScroll } from './ui/Phone.jsx';
-import Playgrounds from './ui/Playgrounds.jsx';
-import Puzzles from './ui/Puzzles.jsx';
-import Settings, { AgentSetup } from './ui/Settings.jsx';
 import { Sidebar, groupOf, rememberTab } from './ui/Side.jsx';
-import Site from './ui/Site.jsx';
-import SkillMap from './ui/SkillMap.jsx';
-import Words from './ui/Words.jsx';
 
 // how much you learned each day (lessons + new words), for the activity grid on Home
 const activityByDay = (ls, words = {}) => {
@@ -671,47 +696,49 @@ export default function App() {
         </div>
       )}
       {findOpen && <FindBar onClose={() => setFindOpen(false)} />}
-      {showSettings === 'agent' && (
-        <AgentSetup
-          model={settings.model}
-          providers={providers}
-          onClose={() => setShowSettings(false)}
-        />
-      )}
-      {showSettings === true && (
-        <Settings
-          onForget={() => setProgress((p) => ({ ...p, learner: {} }))}
-          settings={settings}
-          setSettings={setSettings}
-          providers={providers}
-          onClose={() => setShowSettings(false)}
-          onSetup={() => {
-            setShowSettings(false);
-            if (WEB) needsMac('connect');
-            else setOnb(1);
-          }}
-          onOpenData={() => api.openData?.()}
-          packs={packs}
-          onRemovePack={(id) => setPacks((ps) => ps.filter((p) => p.id !== id))}
-          onAddPack={(json) => {
-            const { errors, pack } = validatePack(json);
-            if (errors.length) return { errors };
-            setPacks((ps) => [...ps.filter((p) => p.id !== pack.id), pack]);
-            return { pack };
-          }}
-          onBackup={() => api.backupSave?.()}
-          onRestore={async () => {
-            const d = await api.backupLoad?.();
-            return d ? restoreBackup(d) : null;
-          }}
-          onReplayOnboarding={() => {
-            setShowSettings(false);
-            setOnb(0);
-          }}
-          wordsCount={Object.keys(progress.words || {}).length}
-          lessonsCount={lessons.filter((l) => !l.builtin).length}
-        />
-      )}
+      <Suspense fallback={null}>
+        {showSettings === 'agent' && (
+          <AgentSetup
+            model={settings.model}
+            providers={providers}
+            onClose={() => setShowSettings(false)}
+          />
+        )}
+        {showSettings === true && (
+          <Settings
+            onForget={() => setProgress((p) => ({ ...p, learner: {} }))}
+            settings={settings}
+            setSettings={setSettings}
+            providers={providers}
+            onClose={() => setShowSettings(false)}
+            onSetup={() => {
+              setShowSettings(false);
+              if (WEB) needsMac('connect');
+              else setOnb(1);
+            }}
+            onOpenData={() => api.openData?.()}
+            packs={packs}
+            onRemovePack={(id) => setPacks((ps) => ps.filter((p) => p.id !== id))}
+            onAddPack={(json) => {
+              const { errors, pack } = validatePack(json);
+              if (errors.length) return { errors };
+              setPacks((ps) => [...ps.filter((p) => p.id !== pack.id), pack]);
+              return { pack };
+            }}
+            onBackup={() => api.backupSave?.()}
+            onRestore={async () => {
+              const d = await api.backupLoad?.();
+              return d ? restoreBackup(d) : null;
+            }}
+            onReplayOnboarding={() => {
+              setShowSettings(false);
+              setOnb(0);
+            }}
+            wordsCount={Object.keys(progress.words || {}).length}
+            lessonsCount={lessons.filter((l) => !l.builtin).length}
+          />
+        )}
+      </Suspense>
       {pal && (
         <Palette
           onOpenAt={openRepoAt}
@@ -851,500 +878,505 @@ export default function App() {
         }
       >
         <div className="titlebar-drag" />
-        {!sideShown && (
-          <button
-            className="side-open"
-            onClick={() => {
-              setSideOpen(true);
-              setPeek(true);
-            }}
-            aria-label={`${t('Show the sidebar')} (${keys('⌘\\')})`}
-            title={`${t('Show the sidebar')}  ${keys('⌘\\')}`}
-          >
-            <Icon name="sidebar" size={17} />
-          </button>
-        )}
-        {(() => {
-          const group = groupOf(view);
-          if (!group || group.views.length < 2 || !group.views.some(([v]) => v === view))
-            return null;
-          return (
-            <div className="gtabs">
-              <div className="gt-list" role="tablist" aria-label={t(group.label)}>
-                {group.views.map(([id, label]) => (
-                  <button
-                    key={id}
-                    role="tab"
-                    aria-selected={view === id}
-                    className={view === id ? 'on' : ''}
-                    onClick={() => setView(id)}
-                  >
-                    {t(label)}
-                  </button>
-                ))}
-              </div>
-              {group.extra && (
-                <>
-                  <span className="gt-sep" aria-hidden="true" />
-                  <button className="gt-extra" onClick={() => setView(group.extra[0])}>
-                    ⚑ {t(group.extra[1])}
-                    <span className="coins">
-                      <i className="coin" />
-                      {progress.coins ?? 5}
-                    </span>
-                  </button>
-                </>
-              )}
-            </div>
-          );
-        })()}
-        {show && (
-          <Showcase
-            onDone={() => setShow(false)}
-            desk={desk}
-            openLesson={openLesson}
-            setLessons={setLessons}
-            openAtlas={openAtlas}
-            openRepo={openRepo}
-            setPane={setPane}
-            goHome={() => setViewRaw(WEB ? 'explore' : 'home')}
-            phone={phone}
-          />
-        )}
-        {webNotice && (
-          <div className="web-note" role="status">
-            {webNotice}
-          </div>
-        )}
-        {view === 'home' && WEB && (
-          <WebStart
-            builtins={builtins}
-            daily={<DailyCard slim progress={progress} lessons={lessons} onOpen={openPuzzle} />}
-            onAsk={onAsk}
-            onOpenAt={openRepoAt}
-            onOpenRepo={openRepo}
-            onOpenSite={openSite}
-            onOpenYours={openYours}
-            onShow={() => setShow(true)}
-            projects={projects}
-            first={first}
-          />
-        )}
-        {view === 'home' && !WEB && (
-          <Home
-            reviewOptions={{
-              recent: lib.recentReview,
-              again: lib.reviewAgain,
-              example: lib.reviewExample,
-              agent: api.agent ? () => setShowSettings('agent') : null,
-            }}
-            builtins={builtins}
-            skyDots={skyDots}
-            about={recentProject}
-            onDropAbout={() => setRecent(null)}
-            finding={finding}
-            choice={choice}
-            onChoose={(g) => {
-              const c = choice;
-              setChoice(null);
-              if (!c) return;
-              if (g) goToProject(c.q, { ...c.d, kind: 'go', why: 'chosen', pick: g });
-              else askLesson(c.q, { ...c.o, noRoute: true });
-            }}
-            onCancelFinding={() => {
-              const f = finding;
-              cancelFinding();
-              if (f) askLesson(f.q, {});
-            }}
-            today={today}
-            onMap={() => setViewRaw('map')}
-            lit={SKILLS.filter(([id]) => (mastery[id]?.level || 0) >= 2).length}
-            onAsk={onAsk}
-            settings={settings}
-            setSettings={setSettings}
-            project={project}
-            setProject={setProject}
-            onPickFolder={() => setProject('folder')}
-            onChanges={openChanges}
-            onPickRepo={(r) => setProject({ repo: r })}
-            repos={repos}
-            loadRepos={loadRepos}
-            samples={SAMPLES}
-            onOpen={openLesson}
-            user={user}
-            providers={providers}
-            onOpenRepo={openRepo}
-            onScratch={() => newScratch()}
-            onSim={openSim}
-            onSetup={() => (WEB ? needsMac('connect') : setOnb(1))}
-            onSuggest={async (rs) => {
-              const list = rs
-                .slice(0, 25)
-                .map(
-                  (r) =>
-                    `${r.name} (${r.primaryLanguage?.name || '?'})${r.description ? `: ${r.description.slice(0, 80)}` : ''}`,
-                )
-                .join('\n');
-              const j = parseJSONLoose(
-                await api.quick(
-                  settings.model,
-                  `A learner (${settings.level}) has these GitHub repos:\n${list}\n\nSuggest 3 short lessons that would most help THEM next, based on what they actually build (a gap, a next step, or a deeper look at a tool they use). Each lesson must be teachable with a small runnable example.\nReply JSON: {"items":[{"title":"≤ 6 words","why":"≤ 12 words, mention their project or tool","q":"the question to ask, ≤ 18 words","lang":"python|javascript|typescript"}]}`,
-                ),
-              );
-              return (j?.items || []).slice(0, 3);
-            }}
-            stats={{
-              days: activityByDay(lessons, progress.words),
-              streak: streakOf(lessons, progress),
-              lessons: lessons.filter((l) => !l.builtin && l.status === 'done').length,
-              ideas: Object.keys(readIds).length,
-              words: Object.keys(progress.words || {}).length,
-              apps: projects.length,
-            }}
-          />
-        )}
-        {view === 'compare' && (
-          <Compare
-            projects={projects.filter((x) => x.kind === 'github' || x.kind === 'local')}
-            atlases={atlases}
-            ensure={ensureProject}
-            pair={pair}
-            setPair={setPair}
-            onCompareAsk={compareAsk}
-            onOpenProject={showAtlas}
-          />
-        )}
-        {view === 'path' && (
-          <Path
-            custom={[...(progress.tracks || []), ...packStuff.paths]}
-            onDropPath={(id) =>
-              setProgress((p) => ({ ...p, tracks: (p.tracks || []).filter((t) => t.id !== id) }))
-            }
-            onMakePath={makePath}
-            done={Object.fromEntries(
-              Object.entries(progress.path || {})
-                .filter(
-                  ([, id]) => id === 'x' || lessons.some((l) => l.id === id && l.status === 'done'),
-                )
-                .map(([k]) => [k, true]),
-            )}
-            onGo={goStop}
-            onIdeas={() => setViewRaw('ideas')}
-          />
-        )}
-        {view === 'site' && sites[siteKey] && (
-          <Site
-            key={siteKey}
-            site={sites[siteKey]}
-            onOpenRepo={openRepo}
-            onOpenUrl={(u) => api.openExternal(u)}
-            onRetry={() => {
-              const x = sites[siteKey];
-              setSites((m) => {
-                const n = { ...m };
-                delete n[siteKey];
-                return n;
-              });
-              setTimeout(() => openSite(x.url), 0);
-            }}
-            onAsk={(q) =>
-              askLesson(
-                `${q} (I'm studying the website ${siteKey}${sites[siteKey]?.narr?.gist?.one ? `: ${sites[siteKey].narr.gist.one}` : ''})`,
-                {},
-              )
-            }
-          />
-        )}
-        {view === 'ideas' && (
-          <Ideas
-            instant={!settings.voice || settings.voice === 'English' ? PRE.ideas : {}}
-            races={[]}
-            onRace={openLesson}
-            extra={packStuff.ideas}
-            onRead={readIdea}
-            readIds={readIds}
-          />
-        )}
-        {view === 'play' && (
-          <Playgrounds
-            top={trailBar()}
-            tab={playTab}
-            setTab={setPlayTab}
-            progress={progress}
-            onProgress={(kind, id) =>
-              setProgress((p) =>
-                p[kind]?.[id] ? p : { ...p, [kind]: { ...(p[kind] || {}), [id]: Date.now() } },
-              )
-            }
-            quick={noAI(providers) ? null : (m, q) => api.quick(m, q)}
-            model={settings.model}
-            pyReady={pyReady}
-            onAsk={(q) => askLesson(q, {})}
-          />
-        )}
-        {view === 'map' && (
-          <SkillMap
-            readyFor={readyFor}
-            mastery={mastery}
-            lessons={lessons}
-            onAsk={(q) => askLesson(q, {})}
-            onPuzzle={openPuzzle}
-            onOpenLesson={(id) => {
-              const l = lessons.find((x) => x.id === id);
-              if (l) openLesson(l);
-            }}
-            quick={noAI(providers) ? null : (m, q) => api.quick(m, q)}
-            model={settings.model}
-            onReviewed={(ids, score = 0, total = 0) =>
-              setProgress((prev) => ({
-                ...prev,
-                reviewed: {
-                  ...(prev.reviewed || {}),
-                  ...Object.fromEntries(ids.map((id) => [id, Date.now()])),
-                },
-                reviewScores: {
-                  ...(prev.reviewScores || {}),
-                  ...Object.fromEntries(
-                    ids.map((id) => {
-                      const old = prev.reviewScores?.[id] || { right: 0, total: 0 };
-                      return [
-                        id,
-                        {
-                          right: old.right + (ids.length === 1 ? score : Math.min(score, 1)),
-                          total: old.total + total,
-                          at: Date.now(),
-                        },
-                      ];
-                    }),
-                  ),
-                },
-              }))
-            }
-          />
-        )}
-        {view === 'puzzles' && (
-          <Puzzles
-            races={RACE_LESSONS}
-            onRace={openLesson}
-            progress={progress}
-            lessons={lessons}
-            openDesign={webOpen.design}
-            onDesignOpened={() => (webOpen.design = null)}
-            onOpen={openPuzzle}
-            onRound={openRound}
-            onRoundAt={(round, k) => {
-              // go back over a part you found hard: it opens there, in Watch
-              patchRound(round, (r) => ({
-                k,
-                mode: 'watch',
-                turn: { ...(r.turn || {}), [k]: -1 },
-              }));
-              openRound(round);
-            }}
-            setProgress={setProgress}
-            projects={projects}
-            atlases={atlases}
-            onMockRound={(round) => {
-              // a mock loop's coding round: on your own, from the top, with a fresh clock
-              patchRound(round, (r) => ({
-                mode: 'solo',
-                k: 0,
-                turn: {},
-                splits: {},
-                clock: { at: null, banked: 0 },
-                by: { ...(r.by || {}), solo: {} },
-              }));
-              openRound(round);
-            }}
-            onIdeas={() => setViewRaw('ideas')}
-            onIdea={readIdea}
-            onDesignDone={(id) =>
-              setProgress((p) => ({
-                ...p,
-                designs: { ...(p.designs || {}), [id]: { done: true, at: Date.now() } },
-              }))
-            }
-            onLearn={(skill, kind, what) => setProgress((p) => noteLearning(p, skill, kind, what))}
-          />
-        )}
-        {view === 'words' && (
-          <Words
-            onAdd={(w) => setProgress((prev) => addWord(prev, w))}
-            onGrade={(term, g) =>
-              setProgress((p) => {
-                const k = String(term).toLowerCase();
-                return { ...p, words: { ...p.words, [k]: { ...p.words[k], ...g } } };
-              })
-            }
-            words={progress.words || {}}
-            onOpen={(id) => {
-              const l = lessons.find((x) => x.id === id);
-              if (l) openLesson(l);
-            }}
-            onAsk={(t) => askLesson(`Explain "${t}" with a tiny example`, {})}
-          />
-        )}
-        {view === 'explore' && !opening && (
-          <Explore
-            top={trailBar()}
-            daily={
-              WEB ? (
-                <DailyCard slim progress={progress} lessons={lessons} onOpen={openPuzzle} />
-              ) : null
-            }
-            api={api}
-            onOpenAt={openRepoAt}
-            onOpenSite={openSite}
-            onCompare={() => openCompare()}
-            onOpenRepo={openRepo}
-            onOpenYours={openYours}
-            onOpenFolder={openFolderAtlas}
-            onChanges={openChanges}
-            projects={projects}
-            onOpenProject={openProject}
-            repos={repos}
-            loadRepos={loadRepos}
-            user={user}
-            onConnectGitHub={api.remote || WEB ? null : () => setOnb(1)}
-          />
-        )}
-        {view === 'atlas' && atlases[atlasKey] && (
-          <AtlasScreen
-            {...{
-              api,
-              asProject,
-              askLesson,
-              askRepo,
-              atlasKey,
-              atlasQ,
-              atlases,
-              buildContext,
-              makePath,
-              narrate,
-              reopenAtlas,
-              openChanges,
-              openRepo,
-              openRepoAt,
-              remember: lib.remember,
-              onSetup: () => setOnb(1),
-              openCompare,
-              news: repoNews[atlasKey] || null,
-              onNewsDone: () => setRepoNews((m) => ({ ...m, [atlasKey]: null })),
-              pendingFile,
-              phone,
-              providers,
-              setAtlasQ,
-              setPendingFile,
-              setViewRaw,
-              settings,
-              stopReading,
-            }}
-          />
-        )}
-        {view === 'lesson' && current && (
-          <LessonScreen
-            {...{
-              altFor,
-              altModel,
-              api,
-              article,
-              askLesson,
-              award,
-              cancels,
-              current,
-              desk,
-              findWild,
-              goStop,
-              knownWordSet,
-              lessons,
-              linkRange,
-              newScratch,
-              noteFlash,
-              onPuzzleResult,
-              onTerm,
-              onTry,
-              openRepo,
-              openRepoAt,
-              pane,
-              patch,
-              pathOf,
-              phone,
-              progress,
-              providers,
-              pyReady,
-              readIdea,
-              reopened,
-              standIn,
-              setStandIn,
-              runWaits,
-              runs,
-              setArticle,
-              setLessons,
-              setLinkRange,
-              setPane,
-              setProgress,
-              setPuzzleCode,
-              setReopened,
-              setRuns,
-              setSettings,
-              setStepSel,
-              setViewRaw,
-              settings,
-              showAtlas,
-              stepSel,
-              streaming,
-            }}
-          />
-        )}
-        {sel && !pop && (
-          <button
-            className="sel-pill"
-            style={{ left: sel.x, top: Math.max(8, sel.y - 40) }}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={explainSelection}
-          >
-            <span>✦</span>Explain
-          </button>
-        )}
-        {pop && (
-          <div
-            className="pop tok-card big"
-            style={{
-              left: Math.min(pop.x, innerWidth - 340),
-              top: Math.min(pop.y, innerHeight - 220),
-            }}
-          >
-            {pop.loading ? (
-              <>
-                <div className="tok-head">
-                  <span className="tok-word">{pop.kind === 'try' ? 'Trying it…' : pop.word}</span>
-                  <span className="tok-kind">{pop.kind === 'try' ? pop.word : 'asking…'}</span>
+        <Suspense fallback={null}>
+          {!sideShown && (
+            <button
+              className="side-open"
+              onClick={() => {
+                setSideOpen(true);
+                setPeek(true);
+              }}
+              aria-label={`${t('Show the sidebar')} (${keys('⌘\\')})`}
+              title={`${t('Show the sidebar')}  ${keys('⌘\\')}`}
+            >
+              <Icon name="sidebar" size={17} />
+            </button>
+          )}
+          {(() => {
+            const group = groupOf(view);
+            if (!group || group.views.length < 2 || !group.views.some(([v]) => v === view))
+              return null;
+            return (
+              <div className="gtabs">
+                <div className="gt-list" role="tablist" aria-label={t(group.label)}>
+                  {group.views.map(([id, label]) => (
+                    <button
+                      key={id}
+                      role="tab"
+                      aria-selected={view === id}
+                      className={view === id ? 'on' : ''}
+                      onClick={() => setView(id)}
+                    >
+                      {t(label)}
+                    </button>
+                  ))}
                 </div>
-                <div className="shimmer" />
-                <div className="shimmer short" />
-              </>
-            ) : (
-              pop.info && (
+                {group.extra && (
+                  <>
+                    <span className="gt-sep" aria-hidden="true" />
+                    <button className="gt-extra" onClick={() => setView(group.extra[0])}>
+                      ⚑ {t(group.extra[1])}
+                      <span className="coins">
+                        <i className="coin" />
+                        {progress.coins ?? 5}
+                      </span>
+                    </button>
+                  </>
+                )}
+              </div>
+            );
+          })()}
+          {show && (
+            <Showcase
+              onDone={() => setShow(false)}
+              desk={desk}
+              openLesson={openLesson}
+              setLessons={setLessons}
+              openAtlas={openAtlas}
+              openRepo={openRepo}
+              setPane={setPane}
+              goHome={() => setViewRaw(WEB ? 'explore' : 'home')}
+              phone={phone}
+            />
+          )}
+          {webNotice && (
+            <div className="web-note" role="status">
+              {webNotice}
+            </div>
+          )}
+          {view === 'home' && WEB && (
+            <WebStart
+              builtins={builtins}
+              daily={<DailyCard slim progress={progress} lessons={lessons} onOpen={openPuzzle} />}
+              onAsk={onAsk}
+              onOpenAt={openRepoAt}
+              onOpenRepo={openRepo}
+              onOpenSite={openSite}
+              onOpenYours={openYours}
+              onShow={() => setShow(true)}
+              projects={projects}
+              first={first}
+            />
+          )}
+          {view === 'home' && !WEB && (
+            <Home
+              reviewOptions={{
+                recent: lib.recentReview,
+                again: lib.reviewAgain,
+                example: lib.reviewExample,
+                agent: api.agent ? () => setShowSettings('agent') : null,
+              }}
+              builtins={builtins}
+              skyDots={skyDots}
+              about={recentProject}
+              onDropAbout={() => setRecent(null)}
+              finding={finding}
+              choice={choice}
+              onChoose={(g) => {
+                const c = choice;
+                setChoice(null);
+                if (!c) return;
+                if (g) goToProject(c.q, { ...c.d, kind: 'go', why: 'chosen', pick: g });
+                else askLesson(c.q, { ...c.o, noRoute: true });
+              }}
+              onCancelFinding={() => {
+                const f = finding;
+                cancelFinding();
+                if (f) askLesson(f.q, {});
+              }}
+              today={today}
+              onMap={() => setViewRaw('map')}
+              lit={SKILLS.filter(([id]) => (mastery[id]?.level || 0) >= 2).length}
+              onAsk={onAsk}
+              settings={settings}
+              setSettings={setSettings}
+              project={project}
+              setProject={setProject}
+              onPickFolder={() => setProject('folder')}
+              onChanges={openChanges}
+              onPickRepo={(r) => setProject({ repo: r })}
+              repos={repos}
+              loadRepos={loadRepos}
+              samples={SAMPLES}
+              onOpen={openLesson}
+              user={user}
+              providers={providers}
+              onOpenRepo={openRepo}
+              onScratch={() => newScratch()}
+              onSim={openSim}
+              onSetup={() => (WEB ? needsMac('connect') : setOnb(1))}
+              onSuggest={async (rs) => {
+                const list = rs
+                  .slice(0, 25)
+                  .map(
+                    (r) =>
+                      `${r.name} (${r.primaryLanguage?.name || '?'})${r.description ? `: ${r.description.slice(0, 80)}` : ''}`,
+                  )
+                  .join('\n');
+                const j = parseJSONLoose(
+                  await api.quick(
+                    settings.model,
+                    `A learner (${settings.level}) has these GitHub repos:\n${list}\n\nSuggest 3 short lessons that would most help THEM next, based on what they actually build (a gap, a next step, or a deeper look at a tool they use). Each lesson must be teachable with a small runnable example.\nReply JSON: {"items":[{"title":"≤ 6 words","why":"≤ 12 words, mention their project or tool","q":"the question to ask, ≤ 18 words","lang":"python|javascript|typescript"}]}`,
+                  ),
+                );
+                return (j?.items || []).slice(0, 3);
+              }}
+              stats={{
+                days: activityByDay(lessons, progress.words),
+                streak: streakOf(lessons, progress),
+                lessons: lessons.filter((l) => !l.builtin && l.status === 'done').length,
+                ideas: Object.keys(readIds).length,
+                words: Object.keys(progress.words || {}).length,
+                apps: projects.length,
+              }}
+            />
+          )}
+          {view === 'compare' && (
+            <Compare
+              projects={projects.filter((x) => x.kind === 'github' || x.kind === 'local')}
+              atlases={atlases}
+              ensure={ensureProject}
+              pair={pair}
+              setPair={setPair}
+              onCompareAsk={compareAsk}
+              onOpenProject={showAtlas}
+            />
+          )}
+          {view === 'path' && (
+            <Path
+              custom={[...(progress.tracks || []), ...packStuff.paths]}
+              onDropPath={(id) =>
+                setProgress((p) => ({ ...p, tracks: (p.tracks || []).filter((t) => t.id !== id) }))
+              }
+              onMakePath={makePath}
+              done={Object.fromEntries(
+                Object.entries(progress.path || {})
+                  .filter(
+                    ([, id]) =>
+                      id === 'x' || lessons.some((l) => l.id === id && l.status === 'done'),
+                  )
+                  .map(([k]) => [k, true]),
+              )}
+              onGo={goStop}
+              onIdeas={() => setViewRaw('ideas')}
+            />
+          )}
+          {view === 'site' && sites[siteKey] && (
+            <Site
+              key={siteKey}
+              site={sites[siteKey]}
+              onOpenRepo={openRepo}
+              onOpenUrl={(u) => api.openExternal(u)}
+              onRetry={() => {
+                const x = sites[siteKey];
+                setSites((m) => {
+                  const n = { ...m };
+                  delete n[siteKey];
+                  return n;
+                });
+                setTimeout(() => openSite(x.url), 0);
+              }}
+              onAsk={(q) =>
+                askLesson(
+                  `${q} (I'm studying the website ${siteKey}${sites[siteKey]?.narr?.gist?.one ? `: ${sites[siteKey].narr.gist.one}` : ''})`,
+                  {},
+                )
+              }
+            />
+          )}
+          {view === 'ideas' && (
+            <Ideas
+              instant={!settings.voice || settings.voice === 'English' ? PRE.ideas : {}}
+              races={[]}
+              onRace={openLesson}
+              extra={packStuff.ideas}
+              onRead={readIdea}
+              readIds={readIds}
+            />
+          )}
+          {view === 'play' && (
+            <Playgrounds
+              top={trailBar()}
+              tab={playTab}
+              setTab={setPlayTab}
+              progress={progress}
+              onProgress={(kind, id) =>
+                setProgress((p) =>
+                  p[kind]?.[id] ? p : { ...p, [kind]: { ...(p[kind] || {}), [id]: Date.now() } },
+                )
+              }
+              quick={noAI(providers) ? null : (m, q) => api.quick(m, q)}
+              model={settings.model}
+              pyReady={pyReady}
+              onAsk={(q) => askLesson(q, {})}
+            />
+          )}
+          {view === 'map' && (
+            <SkillMap
+              readyFor={readyFor}
+              mastery={mastery}
+              lessons={lessons}
+              onAsk={(q) => askLesson(q, {})}
+              onPuzzle={openPuzzle}
+              onOpenLesson={(id) => {
+                const l = lessons.find((x) => x.id === id);
+                if (l) openLesson(l);
+              }}
+              quick={noAI(providers) ? null : (m, q) => api.quick(m, q)}
+              model={settings.model}
+              onReviewed={(ids, score = 0, total = 0) =>
+                setProgress((prev) => ({
+                  ...prev,
+                  reviewed: {
+                    ...(prev.reviewed || {}),
+                    ...Object.fromEntries(ids.map((id) => [id, Date.now()])),
+                  },
+                  reviewScores: {
+                    ...(prev.reviewScores || {}),
+                    ...Object.fromEntries(
+                      ids.map((id) => {
+                        const old = prev.reviewScores?.[id] || { right: 0, total: 0 };
+                        return [
+                          id,
+                          {
+                            right: old.right + (ids.length === 1 ? score : Math.min(score, 1)),
+                            total: old.total + total,
+                            at: Date.now(),
+                          },
+                        ];
+                      }),
+                    ),
+                  },
+                }))
+              }
+            />
+          )}
+          {view === 'puzzles' && (
+            <Puzzles
+              races={RACE_LESSONS}
+              onRace={openLesson}
+              progress={progress}
+              lessons={lessons}
+              openDesign={webOpen.design}
+              onDesignOpened={() => (webOpen.design = null)}
+              onOpen={openPuzzle}
+              onRound={openRound}
+              onRoundAt={(round, k) => {
+                // go back over a part you found hard: it opens there, in Watch
+                patchRound(round, (r) => ({
+                  k,
+                  mode: 'watch',
+                  turn: { ...(r.turn || {}), [k]: -1 },
+                }));
+                openRound(round);
+              }}
+              setProgress={setProgress}
+              projects={projects}
+              atlases={atlases}
+              onMockRound={(round) => {
+                // a mock loop's coding round: on your own, from the top, with a fresh clock
+                patchRound(round, (r) => ({
+                  mode: 'solo',
+                  k: 0,
+                  turn: {},
+                  splits: {},
+                  clock: { at: null, banked: 0 },
+                  by: { ...(r.by || {}), solo: {} },
+                }));
+                openRound(round);
+              }}
+              onIdeas={() => setViewRaw('ideas')}
+              onIdea={readIdea}
+              onDesignDone={(id) =>
+                setProgress((p) => ({
+                  ...p,
+                  designs: { ...(p.designs || {}), [id]: { done: true, at: Date.now() } },
+                }))
+              }
+              onLearn={(skill, kind, what) =>
+                setProgress((p) => noteLearning(p, skill, kind, what))
+              }
+            />
+          )}
+          {view === 'words' && (
+            <Words
+              onAdd={(w) => setProgress((prev) => addWord(prev, w))}
+              onGrade={(term, g) =>
+                setProgress((p) => {
+                  const k = String(term).toLowerCase();
+                  return { ...p, words: { ...p.words, [k]: { ...p.words[k], ...g } } };
+                })
+              }
+              words={progress.words || {}}
+              onOpen={(id) => {
+                const l = lessons.find((x) => x.id === id);
+                if (l) openLesson(l);
+              }}
+              onAsk={(t) => askLesson(`Explain "${t}" with a tiny example`, {})}
+            />
+          )}
+          {view === 'explore' && !opening && (
+            <Explore
+              top={trailBar()}
+              daily={
+                WEB ? (
+                  <DailyCard slim progress={progress} lessons={lessons} onOpen={openPuzzle} />
+                ) : null
+              }
+              api={api}
+              onOpenAt={openRepoAt}
+              onOpenSite={openSite}
+              onCompare={() => openCompare()}
+              onOpenRepo={openRepo}
+              onOpenYours={openYours}
+              onOpenFolder={openFolderAtlas}
+              onChanges={openChanges}
+              projects={projects}
+              onOpenProject={openProject}
+              repos={repos}
+              loadRepos={loadRepos}
+              user={user}
+              onConnectGitHub={api.remote || WEB ? null : () => setOnb(1)}
+            />
+          )}
+          {view === 'atlas' && atlases[atlasKey] && (
+            <AtlasScreen
+              {...{
+                api,
+                asProject,
+                askLesson,
+                askRepo,
+                atlasKey,
+                atlasQ,
+                atlases,
+                buildContext,
+                makePath,
+                narrate,
+                reopenAtlas,
+                openChanges,
+                openRepo,
+                openRepoAt,
+                remember: lib.remember,
+                onSetup: () => setOnb(1),
+                openCompare,
+                news: repoNews[atlasKey] || null,
+                onNewsDone: () => setRepoNews((m) => ({ ...m, [atlasKey]: null })),
+                pendingFile,
+                phone,
+                providers,
+                setAtlasQ,
+                setPendingFile,
+                setViewRaw,
+                settings,
+                stopReading,
+              }}
+            />
+          )}
+          {view === 'lesson' && current && (
+            <LessonScreen
+              {...{
+                altFor,
+                altModel,
+                api,
+                article,
+                askLesson,
+                award,
+                cancels,
+                current,
+                desk,
+                findWild,
+                goStop,
+                knownWordSet,
+                lessons,
+                linkRange,
+                newScratch,
+                noteFlash,
+                onPuzzleResult,
+                onTerm,
+                onTry,
+                openRepo,
+                openRepoAt,
+                pane,
+                patch,
+                pathOf,
+                phone,
+                progress,
+                providers,
+                pyReady,
+                readIdea,
+                reopened,
+                standIn,
+                setStandIn,
+                runWaits,
+                runs,
+                setArticle,
+                setLessons,
+                setLinkRange,
+                setPane,
+                setProgress,
+                setPuzzleCode,
+                setReopened,
+                setRuns,
+                setSettings,
+                setStepSel,
+                setViewRaw,
+                settings,
+                showAtlas,
+                stepSel,
+                streaming,
+              }}
+            />
+          )}
+          {sel && !pop && (
+            <button
+              className="sel-pill"
+              style={{ left: sel.x, top: Math.max(8, sel.y - 40) }}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={explainSelection}
+            >
+              <span>✦</span>Explain
+            </button>
+          )}
+          {pop && (
+            <div
+              className="pop tok-card big"
+              style={{
+                left: Math.min(pop.x, innerWidth - 340),
+                top: Math.min(pop.y, innerHeight - 220),
+              }}
+            >
+              {pop.loading ? (
                 <>
                   <div className="tok-head">
-                    <span className={`tok-word ${pop.info.t === 'explained' ? 'phrase' : ''}`}>
-                      {pop.info.title}
-                    </span>
-                    <span className="tok-kind">{pop.info.t}</span>
+                    <span className="tok-word">{pop.kind === 'try' ? 'Trying it…' : pop.word}</span>
+                    <span className="tok-kind">{pop.kind === 'try' ? pop.word : 'asking…'}</span>
                   </div>
-                  {pop.info.w && <div className="tok-what">{pop.info.w}</div>}
-                  {pop.info.p && (
-                    <div className="tok-plain">
-                      <span className="tok-plain-k">here</span>
-                      <span>{pop.info.p}</span>
-                    </div>
-                  )}
-                  {pop.info.ex && <pre className="tok-ex">{pop.info.ex}</pre>}
+                  <div className="shimmer" />
+                  <div className="shimmer short" />
                 </>
-              )
-            )}
-          </div>
-        )}
+              ) : (
+                pop.info && (
+                  <>
+                    <div className="tok-head">
+                      <span className={`tok-word ${pop.info.t === 'explained' ? 'phrase' : ''}`}>
+                        {pop.info.title}
+                      </span>
+                      <span className="tok-kind">{pop.info.t}</span>
+                    </div>
+                    {pop.info.w && <div className="tok-what">{pop.info.w}</div>}
+                    {pop.info.p && (
+                      <div className="tok-plain">
+                        <span className="tok-plain-k">here</span>
+                        <span>{pop.info.p}</span>
+                      </div>
+                    )}
+                    {pop.info.ex && <pre className="tok-ex">{pop.info.ex}</pre>}
+                  </>
+                )
+              )}
+            </div>
+          )}
+        </Suspense>
       </main>
       {phone && (
         <TabBar
