@@ -440,27 +440,27 @@ export function guidedTour(facts) {
   // 2. a door that only hands on: where the work really starts
   const start = top.then && byPath.has(top.then) && top.then !== top.p ? top.then : top.p;
   // (in plain words, never the engine's reason: "main in package.json" means nothing to someone new; nearly half of
-  // those who started the walk left on this step)
+  // those who started the walk left on its first step, often a file of a few lines that only hands on: the walk then
+  // starts where the work does, and says where it was handed on from)
   const lib = facts.kind === 'lib';
   const door = lib ? 'where code that uses this comes in' : 'the file that runs first';
-  const name = start.split('/').pop();
-  steps.push({
-    p: top.p,
-    kind: 'door',
-    why:
-      start !== top.p
-        ? `Start here: ${door}. It just passes you on to ${name}.`
-        : `Start here: ${door}.`,
-    ...(top.line ? { line: top.line } : {}),
-    find: 'main',
-  });
-  if (start !== top.p)
-    steps.push({
-      p: start,
-      kind: 'work',
-      why: 'The real work begins here.',
-      find: 'main',
-    });
+  const doorName = top.p.split('/').pop();
+  steps.push(
+    start !== top.p
+      ? {
+          p: start,
+          kind: 'door',
+          why: `Start here: ${doorName}, ${door}, hands straight on to this one.`,
+          find: 'main',
+        }
+      : {
+          p: top.p,
+          kind: 'door',
+          why: `Start here: ${door}.`,
+          ...(top.line ? { line: top.line } : {}),
+          find: 'main',
+        },
+  );
   // what the start leads to by imports; when that's next to nothing (a Django manage.py names its settings in a
   // string, C includes only reach headers), the project's own code as a whole
   const reached = [...reachFrom(files, start)].map((p) => byPath.get(p)).filter(fits);

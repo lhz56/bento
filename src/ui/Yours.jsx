@@ -2,7 +2,7 @@
 // happened to it since. On Explore (where the web version opens) and on Learn.
 import { useEffect, useState } from 'react';
 import { t } from '../i18n.js';
-import { used, usedOnce } from '../web.js';
+import { usedOnce } from '../web.js';
 import { dayWord, newsOf } from '../web/changes.js';
 
 /** the ones to show: yours from GitHub, newest first @param {any[]} projects */
@@ -21,7 +21,8 @@ export default function Yours({ projects, onOpen }) {
   const names = projects.map((p) => p.key).join(' ');
   useEffect(() => {
     let live = true;
-    if (projects.length) used('yours-shown');
+    // (once a visit: it's drawn again each time Explore or Learn is opened)
+    if (projects.length) usedOnce('yours-shown');
     projects
       .filter((p) => p.kind === 'github')
       .slice(0, 2)
@@ -49,7 +50,7 @@ export default function Yours({ projects, onOpen }) {
               key={p.key}
               className={n?.n ? 'has-news' : ''}
               onClick={() => {
-                used(n?.n ? 'changes-open' : 'yours-open');
+                usedOnce(n?.n ? 'changes-open' : 'yours-open');
                 onOpen(pull ? p.key : p.full, n?.n ? n : null);
               }}
             >

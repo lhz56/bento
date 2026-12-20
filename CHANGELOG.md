@@ -3,6 +3,10 @@
 Each version's section becomes its GitHub release notes, which is what "What's new" in the sidebar opens.
 Write for learners, not for developers.
 
+## Unreleased
+
+- **The walk starts where the work does**: when a project’s first file only hands on to another (Express’s is 12 lines), the walk opens on the file it hands on to, and says where it came from.
+
 ## 0.3.18
 
 - **Every lesson and puzzle ends with tomorrow’s reason to come back** (in your browser): today’s puzzle, one press away, and a reminder in your own calendar.

@@ -1557,7 +1557,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   );
 
   await step(
-    'with no AI, a project reads in 5 steps: each opens its file at the line, on a map of the walk',
+    'with no AI, a project reads in a few steps: each opens its file at the line, on a map of the walk',
     async () => {
       const phone = /iPhone/.test(label);
       await page.goto(`${base}/try/?repo=me/shop`);
@@ -1565,9 +1565,9 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       // where it starts is lit on the big picture, and the walk is one press away, on screen without scrolling
       const go = page.locator(phone ? '.ph-five .t5-pre' : '.bigpic .t5-go');
       await go.waitFor({ timeout: 15000 }).catch(() => {
-        throw new Error('no “Read it in 5 steps”');
+        throw new Error('no “Read it in 4 steps”');
       });
-      if (!/Read it in 5 steps/.test(await go.innerText())) throw new Error('not 5 steps');
+      if (!/Read it in 4 steps/.test(await go.innerText())) throw new Error('not 4 steps');
       const box = await go.boundingBox();
       if (!box || box.y + box.height > (page.viewportSize()?.height || 0))
         throw new Error('the button is below the fold');
@@ -1584,7 +1584,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       await go.evaluate((el) => el.click());
       const card = page.locator('.drawer .t5-card');
       await card.waitFor({ timeout: 15000 });
-      // step 1: the door, at the line that starts it, lit
+      // step 1: its start only hands on (src/index.js), so the walk starts where it hands on to, and says so
       const lit = async (want) => {
         await page
           .locator('.drawer .cm-hl-step', { hasText: want })
@@ -1594,8 +1594,10 @@ for (const { label, type, device, launch = {} } of browsers.filter(
             throw new Error(`the lit line isn’t “${want}”: ${seen.join(' | ') || 'none'}`);
           });
       };
-      await lit('app.listen');
-      if (!/1\/5/.test(await card.innerText())) throw new Error('not on step 1');
+      await lit('export const app');
+      if (!/1\/4/.test(await card.innerText())) throw new Error('not on step 1');
+      if (!/index\.js, .* hands straight on to this one/.test(await card.innerText()))
+        throw new Error('step 1 doesn’t say where it was handed on from');
       if (!/^Next: \S/.test(await page.locator('.t5-next').innerText()))
         throw new Error('Next doesn’t say where it goes');
       const next = async () => {
@@ -1614,29 +1616,28 @@ for (const { label, type, device, launch = {} } of browsers.filter(
           touch('touchend', 120);
         });
       };
-      // step 2: where the work starts (the door only hands on), opened at what it defines
+      // step 2: the file the most others lean on, opened at what it defines
       await next();
-      await page.locator('.drawer .t5-card', { hasText: '2/5' }).waitFor({ timeout: 10000 });
-      await lit('export const app');
+      await page.locator('.drawer .t5-card', { hasText: '2/4' }).waitFor({ timeout: 10000 });
+      await lit('export function priceOf');
       if ((await page.locator('.t5-edge.on').count()) !== 1)
         throw new Error('the path isn’t drawn');
       // closed in the middle: a pill on the map goes back to the step it was left on
       await press('.drawer .dr-x');
       await page.locator('.drawer').waitFor({ state: 'detached', timeout: 10000 });
       await press('.t5-resume-go');
-      await page.locator('.drawer .t5-card', { hasText: '2/5' }).waitFor({ timeout: 10000 });
+      await page.locator('.drawer .t5-card', { hasText: '2/4' }).waitFor({ timeout: 10000 });
       if (await page.locator('.t5-resume').count()) throw new Error('the pill stayed');
       // back, and on again
       await press('.t5-back');
-      await page.locator('.drawer .t5-card', { hasText: '1/5' }).waitFor({ timeout: 10000 });
+      await page.locator('.drawer .t5-card', { hasText: '1/4' }).waitFor({ timeout: 10000 });
       for (const [n, want] of [
-        [2, 'export const app'],
-        [3, 'export function priceOf'],
-        [4, 'export function addToCart'],
-        [5, 'export const save'],
+        [2, 'export function priceOf'],
+        [3, 'export function addToCart'],
+        [4, 'export const save'],
       ]) {
         await next();
-        await page.locator('.drawer .t5-card', { hasText: `${n}/5` }).waitFor({ timeout: 10000 });
+        await page.locator('.drawer .t5-card', { hasText: `${n}/4` }).waitFor({ timeout: 10000 });
         await lit(want);
       }
       // the link to a step shows, ready to copy (no share sheet here, and never the clipboard)
@@ -1644,13 +1645,13 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       if (!shares) {
         await press('.t5-share');
         const link = await page.locator('.t5-link').inputValue();
-        if (!/\/try\/\?repo=me\/shop&step=5$/.test(link)) throw new Error(`the link: ${link}`);
+        if (!/\/try\/\?repo=me\/shop&step=4$/.test(link)) throw new Error(`the link: ${link}`);
       }
       // Done: the walk's end says so, with today's puzzle and a reminder; Close closes it
       await press('.t5-next');
       const end = page.locator('.drawer .t5-end');
       await end.waitFor({ timeout: 10000 });
-      if (!/read the 5 parts/.test(await end.innerText()))
+      if (!/read the 4 parts/.test(await end.innerText()))
         throw new Error('the end doesn’t say so');
       if (!(await end.locator('a[href="?daily=today"]').count()))
         throw new Error('no way to today’s puzzle');
@@ -1674,9 +1675,9 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     'a link to a step of the walk, or to a file at a line, opens right there',
     async () => {
       await page.goto(`${base}/try/?repo=me/shop&step=3`);
-      await page.locator('.drawer .t5-card', { hasText: '3/5' }).waitFor({ timeout: 15000 });
+      await page.locator('.drawer .t5-card', { hasText: '3/4' }).waitFor({ timeout: 15000 });
       await page
-        .locator('.drawer .cm-hl-step', { hasText: 'export function priceOf' })
+        .locator('.drawer .cm-hl-step', { hasText: 'export function addToCart' })
         .waitFor({ timeout: 15000 });
       if (/step=/.test(page.url())) throw new Error('the link stayed in the address');
       await press('.dr-x');

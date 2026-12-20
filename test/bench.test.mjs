@@ -107,9 +107,16 @@ for (const label of LABELS.repos) {
   ];
   // the walk
   const tour = guidedTour(/** @type {any} */ (withEntries(facts)));
-  const tourOk = !tour.length || label.entryAnyOf.includes(tour[0].p);
+  // (a start that only hands on: the walk begins where it hands on to)
+  const handedOn = facts.entries?.[0]?.then;
+  const tourOk =
+    !tour.length ||
+    label.entryAnyOf.includes(tour[0].p) ||
+    (tour[0].p === handedOn && label.entryAnyOf.includes(facts.entries[0].p));
   const doorIdx = new Set(
-    [tour[0]?.p, facts.entries?.[0]?.then].map((p) => facts.files.findIndex((f) => f.p === p)),
+    [tour[0]?.p, facts.entries?.[0]?.p, facts.entries?.[0]?.then].map((p) =>
+      facts.files.findIndex((f) => f.p === p),
+    ),
   );
   const tourHits = tour
     .filter((s) =>
