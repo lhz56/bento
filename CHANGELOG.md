@@ -5,6 +5,7 @@ Write for learners, not for developers.
 
 ## Unreleased
 
+- **Bento in ChatGPT and Claude**: one address (`https://bento-mcp.vercel.app/mcp`) adds Bento to ChatGPT, Claude, Claude Code, Codex or Cursor. Ask about any public repo and Bento answers in the chat with a card you can use there: its parts, a walk through the files that matter (Next and Back inside the card), the exact lines behind a feature, a file with notes read from its code, and today’s puzzle with hints. No AI of Bento’s own; public repos only. Setup: takeitapart.app/ai/, privacy: takeitapart.app/privacy/.
 - **The walk starts where the work does**: when a project’s first file only hands on to another (Express’s is 12 lines), the walk opens on the file it hands on to, and says where it came from.
 
 ## 0.3.18

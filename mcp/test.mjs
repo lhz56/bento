@@ -1,0 +1,105 @@
+// The Bento MCP server, checked the way a host uses it: the official MCP client connects over Streamable HTTP, lists
+// the tools and the card, and calls every tool on a real repo. Run against this computer (node dev.mjs) or a deploy:
+//   node test.mjs [http://localhost:8787/mcp]
+import assert from 'node:assert/strict';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+
+const url = new URL(process.argv[2] || 'http://localhost:8787/mcp');
+const client = new Client({ name: 'bento-test', version: '1.0.0' });
+await client.connect(new StreamableHTTPClientTransport(url));
+const ok = (what) => console.log(`✓ ${what}`);
+const t0 = Date.now();
+
+const info = client.getServerVersion();
+assert.equal(info?.name, 'bento');
+assert.ok(client.getInstructions()?.includes('take_apart'));
+ok(`connected to ${info.title} ${info.version}, with instructions`);
+
+const { tools } = await client.listTools();
+const names = tools.map((t) => t.name).sort();
+assert.deepEqual(names, [
+  'daily_puzzle',
+  'explain_file',
+  'take_apart',
+  'walk_step',
+  'where_to_change',
+]);
+for (const t of tools) {
+  assert.equal(t._meta?.ui?.resourceUri, 'ui://bento/card.html', `${t.name} shows the card`);
+  assert.equal(t.annotations?.readOnlyHint, true, `${t.name} is read-only`);
+  assert.equal(typeof t.annotations?.openWorldHint, 'boolean');
+  assert.equal(t.annotations?.destructiveHint, false);
+}
+ok('5 tools, each read-only and showing the card');
+
+const { resources } = await client.listResources();
+assert.equal(resources[0]?.uri, 'ui://bento/card.html');
+const read = await client.readResource({ uri: 'ui://bento/card.html' });
+const html = read.contents[0];
+assert.equal(html.mimeType, 'text/html;profile=mcp-app');
+assert.ok(String(html.text).startsWith('<!doctype html>') && html.text.includes('id="bento"'));
+assert.ok(!/<script[^>]+src=/i.test(html.text), 'the card loads nothing from the network');
+ok(`the card: ${Math.round(html.text.length / 1024)} KB, self-contained`);
+
+const call = async (name, args) => {
+  const res = await client.callTool({ name, arguments: args });
+  assert.ok(!res.isError, `${name}: ${res.content?.[0]?.text}`);
+  assert.ok(res.content?.[0]?.text?.length > 40, `${name} says something to the AI`);
+  return res.structuredContent;
+};
+
+const apart = await call('take_apart', { repo: 'https://github.com/expressjs/express' });
+assert.equal(apart.repo, 'expressjs/express');
+assert.ok(apart.walk.length >= 3 && apart.first?.code?.lines.length);
+ok(
+  `take_apart expressjs/express: ${apart.files} files read, a walk of ${apart.walk.length}, step 1 at ${apart.first.p}:${apart.first.line}`,
+);
+
+const step = await call('walk_step', { repo: 'expressjs/express', step: 2 });
+assert.equal(step.step.n, 2);
+ok(`walk_step 2: ${step.step.p}:${step.step.line}`);
+
+const where = await call('where_to_change', {
+  repo: 'shadcn-ui/taxonomy',
+  question: 'the Sign In button',
+});
+assert.ok(where.steps.length >= 2 && where.steps.every((s) => s.p && s.line));
+ok(
+  `where_to_change “the Sign In button”: ${where.steps.length} steps, ending at ${where.steps.at(-1).p}:${where.steps.at(-1).line}`,
+);
+
+const cookie = await call('where_to_change', {
+  repo: 'expressjs/express',
+  question: 'how cookies are set',
+});
+assert.ok(cookie.found.some((f) => f.p === 'lib/response.js'));
+ok(
+  `where_to_change “how cookies are set” (a library): ${cookie.found.map((f) => `${f.p}:${f.line}`).join(', ')}`,
+);
+
+const file = await call('explain_file', {
+  repo: 'expressjs/express',
+  path: 'lib/response.js',
+  line: 748,
+});
+assert.equal(file.line, 748);
+ok(`explain_file lib/response.js:748 with ${file.notes.length} notes`);
+
+const pz = await call('daily_puzzle', {});
+assert.ok(pz.title && pz.start.length && pz.url.includes('daily'));
+ok(`daily_puzzle #${pz.n}: ${pz.title}`);
+
+// a name that isn't a project is an answer the AI can pass on, not a broken server
+const bad = await client.callTool({ name: 'take_apart', arguments: { repo: 'not a repo' } });
+assert.equal(bad.isError, true);
+const gone = await client.callTool({
+  name: 'take_apart',
+  arguments: { repo: 'lhz56/no-such-repo-at-all' },
+});
+assert.equal(gone.isError, true);
+assert.match(gone.content[0].text, /Couldn’t find/);
+ok('a bad name and a missing repo each come back as a plain answer');
+
+await client.close();
+console.log(`\nThe Bento MCP server works (${((Date.now() - t0) / 1000).toFixed(1)} s).`);

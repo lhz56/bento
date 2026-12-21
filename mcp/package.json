@@ -1,0 +1,18 @@
+{
+  "name": "bento-mcp",
+  "private": true,
+  "type": "module",
+  "description": "Bento as an MCP server for ChatGPT, Claude and any MCP client: take apart a public repo, walk it, find where to change something, today's puzzle. No AI of its own.",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node dev.mjs",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "2.2.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "esbuild": "^0.25.12"
+  }
+}

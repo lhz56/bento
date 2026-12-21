@@ -102,6 +102,10 @@ After a correct prediction, look for **Try it**. On supported changes, move a bo
 
 Already using a coding agent? In **Settings → Use Bento from your AI agent**, choose Claude Code, Codex, T3 Code or another MCP client and follow the setup instructions. Then ask **“Review my changes in Bento.”** Approve the folder in Bento. The agent gets a confirmation. Your diff and answers stay in the review.
 
+### Ask about any repo from ChatGPT or Claude.
+
+Add Bento to ChatGPT, Claude, Claude Code, Codex or Cursor with one address: `https://bento-mcp.vercel.app/mcp` ([setup](https://takeitapart.app/ai/)). Then ask “Take apart expressjs/express” or “In shadcn-ui/taxonomy, where would I change the Sign In button?” and Bento answers in the chat with a card: the project's parts, a short walk through the files that matter, and the exact lines behind a feature. It reads public repos only, with no AI of its own ([what it sees](https://takeitapart.app/privacy/), [code](mcp/)).
+
 ### Walk through a pull request.
 
 [Walk through Bento’s Tests tab fix](https://takeitapart.app/try/?repo=lhz56/bento/pull/3&from=readme) or paste a GitHub pull request into Learn or Explore. Pick a file on the map, switch between **Before** and **After**, then try **Teach me this change**. Can you tell which line keeps the Tests tab from opening when a lesson has no tests?

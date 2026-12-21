@@ -250,6 +250,33 @@ Shortcuts go through `src/platform.js`: `mod(e)` is ⌘ on a Mac and Ctrl elsewh
 
 - `src/still.js` puts `html.still` on the page while Bento isn't focused or after 45 s without input; the stylesheet pauses only decorative animations under it (and IdeaFlow pauses its SVG motion), so an idle Home costs under 1% CPU instead of about 12%.
 
+## Bento in ChatGPT and Claude (the hosted MCP server)
+
+`mcp/` is Bento as a remote MCP server at `https://bento-mcp.vercel.app/mcp`, for ChatGPT (an app), Claude (a custom
+connector) and any MCP client. It reads public repos only, by name, with the same engine as `/try`, and no AI:
+
+```
+ ChatGPT / Claude ──Streamable HTTP (JSON-RPC, no sessions)──▶ mcp/server.js ──▶ mcp/engine.js
+                                                                                   ├─ electron/atlas-core.cjs (gather + analyze files)
+                                                                                   └─ src/atlas/* (overview, walk, where to change, walk notes), src/daily.js
+```
+
+- **Tools** (`server.js` `TOOLS`): `take_apart`, `walk_step`, `where_to_change`, `explain_file`, `daily_puzzle`. Each
+  is read-only and answers twice: Markdown for the AI (`textOf`) and `structuredContent` for the card. A repo that can't
+  be read is an answer (`isError` with a sentence), not a protocol error.
+- **The card** (`mcp/card/`, MCP Apps): one self-contained page at `ui://bento/card.html`
+  (`text/html;profile=mcp-app`), linked from every tool by `_meta.ui.resourceUri` (and `openai/outputTemplate` for
+  ChatGPT). It uses `@modelcontextprotocol/ext-apps` `App`: `ontoolresult` draws, `callServerTool('walk_step')` moves
+  the walk, `openLink` opens the same place in `/try`. Repo text only ever goes in as text nodes.
+- **Reading a repo** (`engine.js readProject`): GitHub's tree (with `GITHUB_TOKEN` if set), else jsDelivr, else the
+  lists saved with the site; files from raw.githubusercontent, else jsDelivr; at most 220 files. A project read stays in
+  memory for six hours; nothing is stored.
+- **Build and deploy**: `cd mcp && npm run build` bundles the server, the engine and the card into `deploy/api/mcp.js`
+  (Vercel project `bento-mcp`); `npm test [url]` checks a server with the official MCP client; `node dev.mjs` serves it
+  on this computer with a stand-in chat host at `/harness/index.html`.
+- **What it sees**: a public repo's name, a path or line, and the question asked about it. See
+  [the privacy page](https://takeitapart.app/privacy/).
+
 ## Your own agent uses Bento (MCP)
 
 Lessons usually go one way: Bento asks your AI and draws what comes back. `electron/agent.cjs` adds the other way: your
@@ -350,4 +377,4 @@ Checks: `npm run lint` (ESLint, no warnings allowed), `npm run format:check` (Pr
 - **A hidden CLI is never started.** `BENTO_PRETEND_MISSING=claude,codex,gemini,copilot,gh` (used by tests) refuses to run those tools at all, so a test can never quietly spend your plan.
 - **The shipped app is locked.** Signed with the hardened runtime, code in an integrity-checked asar, and Electron's `RunAsNode`, `NODE_OPTIONS` and `--inspect` switches off. See [RELEASING.md](RELEASING.md).
 - **The renderer has no Node access.** `contextIsolation` and `sandbox` are on, and everything privileged goes through a small, explicit IPC list in `electron/preload.cjs`.
-- **No telemetry.** Bento has no server. The only network traffic is your CLI talking to its provider, `gh` or `git` talking to GitHub, websites you ask it to read, and Pyodide's CDN when lesson code imports a package like numpy. (The web version at `/try` reads public repos from GitHub, or jsDelivr when GitHub's hourly limit is reached (a project too big for jsDelivr that the site links to has its file list saved with the site: `scripts/repo-lists.mjs`), and, if you connect an AI there, talks to OpenRouter straight from your browser with a key only that browser keeps: `src/web/`. A question there that no lesson is named for, with no AI connected, sends only its topic ("hash map", never the question around it, and never one about your own code) to Wikipedia's public API for the opening of its article: `src/web/wiki.js`. `/try` and the website count visits anonymously, one row per event with no cookies, IP or ID: `count` in `src/web.js` and `site/main.js`. The Mac app never counts.)
+- **No telemetry.** Bento has no server for your code (the hosted MCP server reads public repos only, by name: `mcp/`). The only network traffic is your CLI talking to its provider, `gh` or `git` talking to GitHub, websites you ask it to read, and Pyodide's CDN when lesson code imports a package like numpy. (The web version at `/try` reads public repos from GitHub, or jsDelivr when GitHub's hourly limit is reached (a project too big for jsDelivr that the site links to has its file list saved with the site: `scripts/repo-lists.mjs`), and, if you connect an AI there, talks to OpenRouter straight from your browser with a key only that browser keeps: `src/web/`. A question there that no lesson is named for, with no AI connected, sends only its topic ("hash map", never the question around it, and never one about your own code) to Wikipedia's public API for the opening of its article: `src/web/wiki.js`. `/try` and the website count visits anonymously, one row per event with no cookies, IP or ID: `count` in `src/web.js` and `site/main.js`. The Mac app never counts.)

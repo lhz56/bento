@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Use Bento in ChatGPT and Claude</title>
+    <meta
+      name="description"
+      content="Add Bento to ChatGPT, Claude, Claude Code, Codex or Cursor: ask about any public GitHub project and get its parts, a short walk through its code and the exact lines behind a feature, right in the chat."
+    />
+    <meta property="og:title" content="Use Bento in ChatGPT and Claude" />
+    <meta
+      property="og:description"
+      content="Add Bento to ChatGPT, Claude, Claude Code, Codex or Cursor: ask about any public GitHub project and get its parts, a short walk through its code and the exact lines behind a feature, right in the chat."
+    />
+    <meta property="og:image" content="https://takeitapart.app/media/social.png" />
+    <meta property="og:url" content="https://takeitapart.app/ai/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bento" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://takeitapart.app/ai/" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/img/icon-96.png" type="image/png" sizes="96x96" />
+    <link rel="icon" href="/img/logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": "Use Bento in ChatGPT and Claude",
+        "url": "https://takeitapart.app/ai/",
+        "isPartOf": {
+          "@id": "https://takeitapart.app/#site"
+        },
+        "about": {
+          "@id": "https://takeitapart.app/#app"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href="/" aria-label="Bento, home"
+        ><img src="/img/logo.svg" alt="" width="22" height="22" />Bento</a
+      >
+      <nav class="links" aria-label="Sections">
+        <a href="/#learn">Learn</a>
+        <a href="/#apart">Take apart</a>
+        <a href="/#more">Features</a>
+        <a href="/#open">Open source</a>
+      </nav>
+      <div class="nav-end">
+        <a class="stars" href="https://github.com/lhz56/bento" aria-label="Bento on GitHub"
+          ><img src="/img/github.svg" alt="" width="16" height="16" /><span data-stars></span
+        ></a>
+        <a
+          class="btn sm"
+          href="https://github.com/lhz56/bento-releases/releases/latest/download/Bento-arm64.dmg"
+          data-dl
+          >Download</a
+        >
+      </div>
+    </header>
+
+    <main id="top" class="page">
+      <section class="page-head">
+        <p class="eyebrow">Bento in your AI</p>
+        <h1 class="page-h1">Use Bento in ChatGPT and Claude</h1>
+        <p class="sub">
+          Ask the AI you already use about any public GitHub project. Bento reads the code and
+          answers in the chat with a card: what the project is, where it starts, a short walk
+          through the files that matter, and the exact lines behind a feature. Free, no sign-up, and
+          no AI of Bento’s own.
+        </p>
+      </section>
+
+      <section class="bdg">
+        <p class="bdg-h">The address</p>
+        <div class="code">
+          <button class="copy-btn" type="button" data-copy="https://bento-mcp.vercel.app/mcp">
+            Copy
+          </button>
+          <pre><code>https://bento-mcp.vercel.app/mcp</code></pre>
+        </div>
+
+        <p class="bdg-h">Claude (claude.ai and the Claude apps)</p>
+        <p>
+          Settings → Connectors → Add custom connector. Name it Bento, paste the address, and leave
+          the sign-in empty.
+        </p>
+
+        <p class="bdg-h">ChatGPT</p>
+        <p>
+          In ChatGPT’s settings, under Apps, turn on developer mode, then add an app with the
+          address and no sign-in. (Until Bento is listed in ChatGPT’s app directory.)
+        </p>
+
+        <p class="bdg-h">Claude Code</p>
+        <div class="code">
+          <button
+            class="copy-btn"
+            type="button"
+            data-copy="claude mcp add --transport http bento https://bento-mcp.vercel.app/mcp"
+          >
+            Copy
+          </button>
+          <pre><code>claude mcp add --transport http bento https://bento-mcp.vercel.app/mcp</code></pre>
+        </div>
+
+        <p class="bdg-h">Codex, Cursor and other MCP apps</p>
+        <div class="code">
+          <button
+            class="copy-btn"
+            type="button"
+            data-copy='{ "mcpServers": { "bento": { "url": "https://bento-mcp.vercel.app/mcp" } } }'
+          >
+            Copy
+          </button>
+          <pre><code>{ "mcpServers": { "bento": { "url": "https://bento-mcp.vercel.app/mcp" } } }</code></pre>
+        </div>
+
+        <p class="bdg-h">Then ask</p>
+        <ul class="bdg-notes">
+          <li>“Take apart expressjs/express. Where should I start reading?”</li>
+          <li>“In shadcn-ui/taxonomy, where would I change the Sign In button?”</li>
+          <li>“Explain lib/response.js line 748 in express.”</li>
+          <li>“Give me today’s Bento puzzle.”</li>
+        </ul>
+
+        <ul class="bdg-notes">
+          <li>
+            Public repos only, read by name. Your own code never goes to it: reviewing your changes
+            stays on your computer, in the <a href="/">Bento app</a>.
+          </li>
+          <li>
+            What it sees and keeps: <a href="/privacy/">privacy</a>. The code is open:
+            <a href="https://github.com/lhz56/bento/tree/main/mcp">mcp/ on GitHub</a>.
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span class="who"
+        ><img src="/img/logo.svg" alt="" width="16" height="16" />Made by
+        <a href="https://github.com/lhz56">Lin Zaw</a></span
+      >
+      <nav aria-label="Links">
+        <a href="mailto:maxzaw2017@gmail.com">Contact: maxzaw2017@gmail.com</a>
+        <a href="https://github.com/lhz56/bento">GitHub</a>
+        <a href="https://github.com/lhz56/bento-releases/releases">Releases</a>
+        <a href="/how/">How popular projects work</a>
+        <a href="/algorithms/">Algorithms, explained</a>
+        <a href="/system-design/">System design</a>
+        <a href="/compare/">Bento vs DeepWiki</a>
+        <a href="/badge/">Badge for your README</a>
+        <a href="/ai/">Bento in ChatGPT and Claude</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="/#faq">FAQ</a>
+        <a href="https://github.com/lhz56/bento/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/lhz56/bento/issues">Report a problem</a>
+      </nav>
+      <p class="count-note">
+        This site and the browser version count visits and clicks anonymously: no cookies, nothing
+        personal.
+      </p>
+    </footer>
+    <script src="/main.js" defer></script>
+  </body>
+</html>

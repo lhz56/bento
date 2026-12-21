@@ -14,9 +14,22 @@ export default [
       'ios/**',
       'public/**',
       'site/media/**',
+      'mcp/node_modules/**',
+      'mcp/dist/**',
+      'mcp/deploy/**',
+      'mcp/harness/bundle.js',
     ],
   },
   js.configs.recommended,
+  {
+    // The MCP server (Node) and its card (a page in a chat's iframe).
+    files: ['mcp/**/*.{js,mjs}'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: { ...globals.node, ...globals.browser },
+    },
+  },
   {
     // The React app (renderer) and its web workers.
     files: ['src/**/*.{js,jsx}'],

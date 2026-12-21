@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Privacy: what Bento sees and keeps</title>
+    <meta
+      name="description"
+      content="What the Bento app, this website, Bento in your browser and the Bento MCP server for ChatGPT and Claude see and keep. No accounts, no cookies, nothing sold."
+    />
+    <meta property="og:title" content="Privacy: what Bento sees and keeps" />
+    <meta
+      property="og:description"
+      content="What the Bento app, this website, Bento in your browser and the Bento MCP server for ChatGPT and Claude see and keep. No accounts, no cookies, nothing sold."
+    />
+    <meta property="og:image" content="https://takeitapart.app/media/social.png" />
+    <meta property="og:url" content="https://takeitapart.app/privacy/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bento" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://takeitapart.app/privacy/" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/img/icon-96.png" type="image/png" sizes="96x96" />
+    <link rel="icon" href="/img/logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": "Privacy: what Bento sees and keeps",
+        "url": "https://takeitapart.app/privacy/",
+        "isPartOf": {
+          "@id": "https://takeitapart.app/#site"
+        },
+        "about": {
+          "@id": "https://takeitapart.app/#app"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href="/" aria-label="Bento, home"
+        ><img src="/img/logo.svg" alt="" width="22" height="22" />Bento</a
+      >
+      <nav class="links" aria-label="Sections">
+        <a href="/#learn">Learn</a>
+        <a href="/#apart">Take apart</a>
+        <a href="/#more">Features</a>
+        <a href="/#open">Open source</a>
+      </nav>
+      <div class="nav-end">
+        <a class="stars" href="https://github.com/lhz56/bento" aria-label="Bento on GitHub"
+          ><img src="/img/github.svg" alt="" width="16" height="16" /><span data-stars></span
+        ></a>
+        <a
+          class="btn sm"
+          href="https://github.com/lhz56/bento-releases/releases/latest/download/Bento-arm64.dmg"
+          data-dl
+          >Download</a
+        >
+      </div>
+    </header>
+
+    <main id="top" class="page">
+      <section class="page-head">
+        <p class="eyebrow">Privacy</p>
+        <h1 class="page-h1">What Bento sees, and what it keeps</h1>
+        <p class="sub">
+          Short version: no accounts, no cookies, no ads, nothing sold. Each part of Bento, plainly.
+        </p>
+      </section>
+
+      <section class="bdg">
+        <p class="bdg-h">The Bento app (Mac, Windows, Linux)</p>
+        <p>
+          Runs on your computer. Your code, your lessons and your progress stay there. It never
+          counts anything. It only talks to the internet when you ask it to: the AI you connected
+          (with your own account), GitHub for a project you open, and Pyodide’s servers when lesson
+          code needs a Python package.
+        </p>
+
+        <p class="bdg-h">This website and Bento in your browser (/try)</p>
+        <p>
+          Count visits and clicks anonymously, one row per event: no cookies, no IP address, no ID.
+          A project you open is read straight from GitHub by your browser; we count that one was
+          opened, never which one, unless it’s one of the examples on this site. If you connect an
+          AI there, your browser talks to it directly with a key only your browser keeps.
+        </p>
+
+        <p class="bdg-h">Bento in ChatGPT, Claude and other AI apps (the Bento MCP server)</p>
+        <p>
+          Your AI app sends Bento what it’s asked to look up: a public repo’s name, a file path or
+          line, and the question it was asked about that repo (for example “the Sign In button”).
+          Bento reads that public repo from GitHub and jsDelivr and sends back what it found. It
+          keeps a project it has read in memory for up to six hours so the next question is fast; it
+          stores nothing else, has no accounts and uses no AI of its own. It runs on Vercel, which
+          keeps standard request logs (such as the time and IP address of a request) under
+          <a href="https://vercel.com/legal/privacy-policy">its privacy policy</a>. Don’t send it
+          private code or secrets: it only reads public projects.
+        </p>
+
+        <p class="bdg-h">Questions</p>
+        <p>
+          Email <a href="mailto:maxzaw2017@gmail.com">maxzaw2017@gmail.com</a>, or open an issue on
+          <a href="https://github.com/lhz56/bento/issues">GitHub</a>. Bento is open source, so all
+          of the above can be checked in its code.
+        </p>
+        <p class="bdg-notes">Updated December 21, 2026.</p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span class="who"
+        ><img src="/img/logo.svg" alt="" width="16" height="16" />Made by
+        <a href="https://github.com/lhz56">Lin Zaw</a></span
+      >
+      <nav aria-label="Links">
+        <a href="mailto:maxzaw2017@gmail.com">Contact: maxzaw2017@gmail.com</a>
+        <a href="https://github.com/lhz56/bento">GitHub</a>
+        <a href="https://github.com/lhz56/bento-releases/releases">Releases</a>
+        <a href="/how/">How popular projects work</a>
+        <a href="/algorithms/">Algorithms, explained</a>
+        <a href="/system-design/">System design</a>
+        <a href="/compare/">Bento vs DeepWiki</a>
+        <a href="/badge/">Badge for your README</a>
+        <a href="/ai/">Bento in ChatGPT and Claude</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="/#faq">FAQ</a>
+        <a href="https://github.com/lhz56/bento/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/lhz56/bento/issues">Report a problem</a>
+      </nav>
+      <p class="count-note">
+        This site and the browser version count visits and clicks anonymously: no cookies, nothing
+        personal.
+      </p>
+    </footer>
+    <script src="/main.js" defer></script>
+  </body>
+</html>
