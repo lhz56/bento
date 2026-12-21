@@ -75,12 +75,15 @@ function diskVersions(root, fileMode) {
     const stamp = index?.stamp;
     // Git for Windows keeps whole seconds (no nanoseconds) and its own idea of ctime. There, match as Git does:
     // the size and the second it was written. A file too big to read would otherwise always look edited.
+    // Its ctime is when the file was created, not Node's last change, so on Windows it never takes part, even when Git
+    // stored the times to the nanosecond.
     const coarse = !!stamp && stamp.mtime % SECOND === 0n && stamp.ctime % SECOND === 0n;
+    const win = process.platform === 'win32';
     if (
       stamp &&
       index.mode === mode &&
       stamp.size === st.size &&
-      (coarse
+      (coarse || win
         ? stamp.mtime / SECOND === st.mtimeNs / SECOND
         : stamp.mtime === st.mtimeNs && stamp.ctime === st.ctimeNs)
     )
