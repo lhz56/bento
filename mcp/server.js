@@ -7,7 +7,7 @@
 // answer as JSON. handle() is the whole protocol; api/mcp.js and dev.mjs only carry requests to it.
 import * as engine from './engine.js';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 const PROTOCOLS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 export const CARD_URI = 'ui://bento/card.html';
 export const CARD_MIME = 'text/html;profile=mcp-app';

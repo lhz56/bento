@@ -402,7 +402,7 @@ export async function whereToChangeIn(full, question) {
     repo: project.full,
     question,
     subject: plan.subject,
-    picture: eli5.wherePicture(plan.subject || question),
+    picture: eli5.wherePicture(phraseOf(question) || plan.subject),
     status: plan.status,
     steps: (best?.steps || []).slice(0, 6).map((s, i) => ({
       n: i + 1,
@@ -458,6 +458,18 @@ function defines(text, words) {
   const i = whole >= 0 ? whole : makes((l, w) => l.toLowerCase().includes(w));
   return i >= 0 ? i + 1 : null;
 }
+
+// "where would I change the Sign In button?" → "the Sign In button" (the engine's subject can be one word of it)
+const phraseOf = (q) =>
+  String(q || '')
+    .replace(
+      /^\s*(in [\w./-]+,?\s*)?(where|how)\s+(would|could|do|does|can|should)\s+(i|we|you)\s+(change|edit|find|fix|update)\s+/i,
+      '',
+    )
+    .replace(/^\s*where\s+(is|are)\s+/i, '')
+    .replace(/\?+\s*$/, '')
+    .trim()
+    .slice(0, 60);
 
 /** the files a search found, each at the line its words are on */
 function placesFor(project, hits, words) {
