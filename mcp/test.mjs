@@ -56,6 +56,32 @@ ok(
   `take_apart expressjs/express: ${apart.files} files read, a walk of ${apart.walk.length}, step 1 at ${apart.first.p}:${apart.first.line}`,
 );
 
+assert.equal(apart.eli5, true, 'plain pictures are the default');
+assert.match(apart.picture, /toolbox/);
+assert.ok(apart.layers.length && apart.layers.every((l) => l.top.length && l.eli5 && l.real));
+assert.ok(apart.walk.every((s) => s.eli5));
+assert.ok(apart.first.noteEli5);
+ok(
+  `…in plain words: “${apart.picture}”, ${apart.layers.length} layer(s), a quick check: ${apart.quiz ? 'yes' : 'none'}`,
+);
+const real = await client.callTool({
+  name: 'take_apart',
+  arguments: { repo: 'expressjs/express', eli5: false },
+});
+assert.equal(real.structuredContent.eli5, false);
+assert.ok(
+  real.content[0].text.indexOf('In plain words') >
+    real.content[0].text.indexOf('Fast, unopinionated'),
+);
+ok('eli5: false puts the real terms first');
+
+const app = await call('take_apart', { repo: 'shadcn-ui/taxonomy' });
+assert.deepEqual(
+  app.layers.map((l) => l.eli5),
+  ['The shop window', 'The front desk', 'The kitchen', 'The storeroom'],
+);
+ok('an app reads as a shop: window, front desk, kitchen, storeroom');
+
 const step = await call('walk_step', { repo: 'expressjs/express', step: 2 });
 assert.equal(step.step.n, 2);
 ok(`walk_step 2: ${step.step.p}:${step.step.line}`);

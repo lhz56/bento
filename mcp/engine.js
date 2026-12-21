@@ -2,7 +2,10 @@
 // the browser version runs (electron/atlas-core.cjs reads the files, src/atlas/* reads the project), with no AI.
 // Only public repos are read, by name; nobody's own code ever reaches it.
 import * as coreNs from '../electron/atlas-core.cjs';
-import { detectStack, mainLanguage, projectParts } from '../src/atlas/analyze.js';
+import { detectStack, guessRole, mainLanguage, projectParts } from '../src/atlas/analyze.js';
+import { projectQuestion } from '../src/atlas/projectQuestion.js';
+import { STATIONS } from '../src/puzzles.js';
+import * as eli5 from './eli5.js';
 import { lineFor, withEntries } from '../src/atlas/questions.js';
 import { dailyAt, dailyNo, TODAY_URL, shareUrl } from '../src/daily.js';
 import { defLine, guidedTour, overviewAnswer } from '../src/atlas/structure.js';
@@ -173,8 +176,37 @@ export function excerptAt(text, line, before = 3, after = 8) {
   };
 }
 
-/** one step of the walk, with its lines and what the line there makes */
-function stepOf(project, step, i, steps) {
+/** what a file is for, in a few words (analyze.js guessRole), or null when it can only guess its folder */
+const roleOf = (file) => {
+  const r = file ? guessRole(file) : '';
+  return r && !/^(Code|A file)\b/i.test(r) ? r : null;
+};
+const fileName = (p) => String(p).split('/').pop();
+
+/** a walk's steps, each with its plain picture */
+function walkOf(project, tour) {
+  const entry = (project.facts.entries || [])[0];
+  return tour.map((s, i) => {
+    const file = project.facts.files.find((f) => f.p === s.p);
+    return {
+      n: i + 1,
+      p: s.p,
+      kind: s.kind,
+      why: s.why,
+      role: roleOf(file),
+      eli5: eli5.stepPicture(s, {
+        from: s.kind === 'door' && entry && entry.p !== s.p ? fileName(entry.p) : null,
+        used: file?.used,
+        lines: file?.lines,
+      }),
+    };
+  });
+}
+
+/** one step of the walk, with its lines and what the line there makes, in both voices */
+function stepOf(project, tour, i) {
+  const step = tour[i];
+  const walk = walkOf(project, tour);
   const text = project.texts.get(step.p);
   const line = step.line || (text ? defLine(text, step.p, step.find || 'main') : null) || 1;
   const file = project.facts.files.find((f) => f.p === step.p);
@@ -183,19 +215,77 @@ function stepOf(project, step, i, steps) {
     : [];
   const near = (d) => notes.find((n) => n.from === line + d);
   const note = near(0) || near(-1) || near(1) || near(-2) || near(2) || null;
+  // (the other things this file makes, for "what else is in here")
+  const also = notes
+    .filter((n) => n !== note && /^Makes /.test(n.text))
+    .slice(0, 4)
+    .map((n) => ({ line: n.from, name: n.label }));
   return {
-    n: i + 1,
-    of: steps.length,
-    p: step.p,
-    kind: step.kind,
-    why: step.why,
+    ...walk[i],
+    of: tour.length,
     line,
     lang: file?.lang || null,
+    lines: file?.lines || null,
+    used: file?.used || 0,
     note: note ? note.text : null,
+    noteEli5: note ? eli5.notePicture(note) : null,
+    also,
     code: text ? excerptAt(text, line) : null,
-    next: steps[i + 1]?.p || null,
+    next: tour[i + 1]?.p || null,
     url: `${SITE}/try/?repo=${project.full}&step=${i + 1}`,
   };
+}
+
+/** the project's layers (what you see, the front door, the brains, memory), each with its files, in both voices */
+function layersOf(facts, walk) {
+  const code = facts.files.filter(
+    (f) => f.lang && !f.vendored && f.sub !== 'tests' && f.sub !== 'docs' && eli5.LAYERS[f.layer],
+  );
+  return Object.keys(eli5.LAYERS)
+    .map((id) => {
+      const files = code.filter((f) => f.layer === id);
+      if (!files.length) return null;
+      const top = [...files]
+        .sort(
+          (a, b) =>
+            Number(!!b.entry) - Number(!!a.entry) ||
+            (b.used || 0) - (a.used || 0) ||
+            (b.lines || 0) - (a.lines || 0),
+        )
+        .slice(0, 3)
+        .map((f) => f.p);
+      const L = eli5.LAYERS[id];
+      return {
+        id,
+        ...L,
+        // (a shop only for an app; anything else keeps Bento's own names: the brains, memory…)
+        eli5: facts.kind === 'app' ? L.eli5 : L.bento,
+        files: files.length,
+        lines: files.reduce((n, f) => n + (f.lines || 0), 0),
+        top,
+        steps: walk.filter((s) => files.some((f) => f.p === s.p)).map((s) => s.n),
+      };
+    })
+    .filter(Boolean);
+}
+
+/** a question about the project's own code, answered by reading it (projectQuestion.js), or null */
+function quizOf(project) {
+  try {
+    const q = projectQuestion({ ...project.facts, texts: project.texts });
+    if (!q?.ask || !Array.isArray(q.choices)) return null;
+    return {
+      ask: q.ask,
+      choices: q.choices,
+      correct: q.correct,
+      why: q.why,
+      code: q.code,
+      p: q.p,
+      line: q.line,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /** what a project is and how it fits together: the card for take_apart */
@@ -215,7 +305,9 @@ export async function takeApart(full) {
     starts: !!top && part.top?.p === top.p,
   }));
   const tour = guidedTour(/** @type {any} */ (withEntries(facts)));
+  const walk = walkOf(project, tour);
   const lines = facts.files.reduce((n, f) => n + (f.lines || 0), 0);
+  const name = project.full.split('/')[1].replace(/^./, (c) => c.toUpperCase());
   return {
     kind: 'take_apart',
     repo: project.full,
@@ -225,14 +317,24 @@ export async function takeApart(full) {
     language: lang?.name || lang || meta.language || null,
     what: facts.kind || null,
     summary: over.a,
+    picture: eli5.projectPicture(facts.kind, name),
     files: facts.files.length,
     filesInRepo: project.all,
     lines,
     starts: top ? { p: top.p, why: top.why, line: top.line || null } : null,
+    layers: layersOf(facts, walk),
     parts,
     tools,
-    walk: tour.map((s, i) => ({ n: i + 1, p: s.p, kind: s.kind, why: s.why })),
-    first: tour.length ? stepOf(project, tour[0], 0, tour) : null,
+    walk,
+    first: tour.length ? stepOf(project, tour, 0) : null,
+    quiz: quizOf(project),
+    next: [
+      walk[1] && `Walk me through step 2 of ${project.full}`,
+      `Quiz me on ${project.full}`,
+      facts.kind === 'app'
+        ? `In ${project.full}, where would I change the main page?`
+        : `In ${project.full}, where is the main logic?`,
+    ].filter(Boolean),
     url: `${SITE}/try/?repo=${project.full}`,
     note: `Read from the code itself (${plural(facts.files.length, 'file')} of ${plural(project.all, 'file')}), with no AI.`,
   };
@@ -248,8 +350,8 @@ export async function walkStep(full, n) {
   return {
     kind: 'walk_step',
     repo: project.full,
-    walk: tour.map((s, j) => ({ n: j + 1, p: s.p, kind: s.kind, why: s.why })),
-    step: stepOf(project, tour[i], i, tour),
+    walk: walkOf(project, tour),
+    step: stepOf(project, tour, i),
   };
 }
 
@@ -274,7 +376,14 @@ export async function explainFile(full, path, line) {
     used: file?.used || 0,
     line: at,
     code: excerptAt(text, at, 4, 14),
-    notes: notes.map((n) => ({ from: n.from, to: n.to, label: n.label, text: n.text })),
+    role: roleOf(file),
+    notes: notes.map((n) => ({
+      from: n.from,
+      to: n.to,
+      label: n.label,
+      text: n.text,
+      eli5: eli5.notePicture(n),
+    })),
     url: `${SITE}/try/?repo=${project.full}&file=${encodeURIComponent(p)}&line=${at}`,
   };
 }
@@ -293,6 +402,7 @@ export async function whereToChangeIn(full, question) {
     repo: project.full,
     question,
     subject: plan.subject,
+    picture: eli5.wherePicture(plan.subject || question),
     status: plan.status,
     steps: (best?.steps || []).slice(0, 6).map((s, i) => ({
       n: i + 1,
@@ -389,6 +499,8 @@ export function dailyPuzzle(n) {
     start,
     tests,
     hints: (pz.hints || []).slice(0, 3),
+    picture: eli5.puzzlePicture(STATIONS.find((s) => s.id === pz.st)),
+    station: STATIONS.find((s) => s.id === pz.st)?.name || null,
     url: n ? shareUrl(day.n) : TODAY_URL,
   };
 }

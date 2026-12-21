@@ -9,7 +9,18 @@ const tool = q.get('tool') || 'take_apart';
 const theme = q.get('theme') || 'light';
 const args = JSON.parse(q.get('args') || '{}');
 document.documentElement.dataset.theme = theme;
-document.getElementById('ask').textContent = q.get('ask') || '';
+// (for a recording, ?type=1: the question is typed out first, as someone would)
+const askEl = document.getElementById('ask');
+const asking = q.get('ask') || '';
+if (q.get('type')) {
+  document.querySelector('.used').style.visibility = 'hidden';
+  for (let i = 1; i <= asking.length; i++) {
+    askEl.textContent = asking.slice(0, i);
+    await new Promise((r) => setTimeout(r, 28));
+  }
+  await new Promise((r) => setTimeout(r, 400));
+  document.querySelector('.used').style.visibility = '';
+} else askEl.textContent = asking;
 window.opened = [];
 
 const client = new Client({ name: 'bento-harness', version: '1.0.0' });
@@ -24,12 +35,27 @@ frame.setAttribute('sandbox', 'allow-scripts');
 const bridge = new AppBridge(
   null,
   { name: 'Harness', version: '1.0.0' },
-  { openLinks: {}, serverTools: {} },
+  { openLinks: {}, serverTools: {}, message: { text: {} }, updateModelContext: { text: {} } },
   {
     hostContext: { theme, displayMode: 'inline' },
   },
 );
 bridge.oncalltool = (params) => client.callTool(params);
+// (what the card says to the chat: a message it sends, and what it tells the AI)
+window.sent = [];
+window.told = [];
+bridge.onmessage = async ({ content }) => {
+  window.sent.push(content?.[0]?.text);
+  const b = document.createElement('p');
+  b.className = 'me';
+  b.textContent = content?.[0]?.text || '';
+  document.body.append(b);
+  return {};
+};
+bridge.onupdatemodelcontext = async ({ content }) => {
+  window.told.push(content?.[0]?.text);
+  return {};
+};
 bridge.onsizechange = ({ height }) => height && (frame.style.height = `${height}px`);
 bridge.onopenlink = async ({ url }) => {
   window.opened.push(url);

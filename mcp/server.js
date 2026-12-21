@@ -7,21 +7,27 @@
 // answer as JSON. handle() is the whole protocol; api/mcp.js and dev.mjs only carry requests to it.
 import * as engine from './engine.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 const PROTOCOLS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 export const CARD_URI = 'ui://bento/card.html';
 export const CARD_MIME = 'text/html;profile=mcp-app';
 
 const INSTRUCTIONS = [
-  'Bento reads public GitHub projects with no AI and answers with facts from the code: what a project is, where it starts, its main parts, a short walk through the files that matter, the exact lines behind a feature, and a daily coding puzzle.',
-  'Use take_apart first for any "how does <repo> work / where do I start reading" question, then walk_step to go through it a step at a time. Use where_to_change when someone asks where something in a project is handled or would be changed. Use explain_file for a file (and line) they name. Use daily_puzzle when they want something to practise.',
-  'Each result shows a card to the user; add your own explanation in plain words, quoting the lines Bento found. Bento only reads public repos by name: never send private code or secrets to it.',
+  'Bento reads public GitHub projects with no AI and answers with facts from the code: what a project is, its layers, a short walk through the files that matter, the exact lines behind a feature, a question that checks understanding, and a daily coding puzzle.',
+  'Use take_apart first for any "how does <repo> work / where do I start reading / explain this codebase" question, then walk_step to go through it a step at a time. Use where_to_change when someone asks where something is handled or would be changed. Use explain_file for a file (and line) they name. Use daily_puzzle when they want to practise.',
+  'How to teach with it: Bento shows the user a card with the facts, so don’t repeat the card. Start with the plain picture Bento gives (“In plain words”), then one or two real details from the lines it found, quoted with their file and line, then one question or a next step. Keep it short. Use real terms only when the user sounds experienced or asks; eli5: false asks Bento for real terms first.',
+  'Bento only reads public repos by name: never send private code or secrets to it.',
 ].join('\n\n');
 
 const REPO_ARG = {
   type: 'string',
   description:
     'A public GitHub project: "owner/name" or its github.com URL, e.g. "expressjs/express".',
+};
+const ELI5_ARG = {
+  type: 'boolean',
+  description:
+    'Explain like I’m new (default true): plain pictures first. false for real terms first, for someone experienced.',
 };
 const READ_ONLY = {
   readOnlyHint: true,
@@ -42,10 +48,10 @@ export const TOOLS = [
     name: 'take_apart',
     title: 'Take a project apart',
     description:
-      'Read a public GitHub repo and show what it is, where it starts, its main parts, the tools it is built with, and a short walk (3–5 files, in order) through the code that matters, opened at the first step. Use it whenever someone wants to understand, learn from or start reading a codebase.',
+      'Read a public GitHub repo and explain it: what it is (in plain words and real terms), its layers (what you see, the front door, the brains, memory) with their files, the tools it is built with, a short walk (3–5 files, in order) opened at the first step with the line that matters, and a question about its own code to check understanding. Use it whenever someone wants to understand, learn from or start reading a codebase.',
     inputSchema: {
       type: 'object',
-      properties: { repo: REPO_ARG },
+      properties: { repo: REPO_ARG, eli5: ELI5_ARG },
       required: ['repo'],
       additionalProperties: false,
     },
@@ -62,6 +68,7 @@ export const TOOLS = [
       properties: {
         repo: REPO_ARG,
         step: { type: 'integer', minimum: 1, maximum: 5, description: 'Which step, 1 to 5.' },
+        eli5: ELI5_ARG,
       },
       required: ['repo', 'step'],
       additionalProperties: false,
@@ -83,6 +90,7 @@ export const TOOLS = [
           description:
             'What to find, in the user’s words, e.g. "the Sign In button" or "how cookies are set".',
         },
+        eli5: ELI5_ARG,
       },
       required: ['repo', 'question'],
       additionalProperties: false,
@@ -104,6 +112,7 @@ export const TOOLS = [
           description: 'The file’s path in the repo, e.g. "lib/response.js".',
         },
         line: { type: 'integer', minimum: 1, description: 'The line to open at (optional).' },
+        eli5: ELI5_ARG,
       },
       required: ['repo', 'path'],
       additionalProperties: false,
@@ -138,31 +147,51 @@ const fence = (code, lang = '') => `\`\`\`${lang}\n${code}\n\`\`\``;
 const numbered = (c) =>
   c ? c.lines.map((l, i) => `${String(c.from + i).padStart(4)}  ${l}`).join('\n') : '';
 
-function textOf(r) {
+const at = (p, line) => `\`${p}\`${line ? `:${line}` : ''}`;
+
+function textOf(r, plain = true) {
   switch (r.kind) {
-    case 'take_apart':
+    case 'take_apart': {
+      const picture = [
+        `In plain words: ${r.picture}`,
+        r.layers.length &&
+          `${r.what === 'app' ? 'Its parts, as a shop' : 'Its parts'}: ${r.layers.map((l) => `${l.eli5} (${l.does}): ${l.top.map((p) => `\`${p}\``).join(', ')}`).join('; ')}.`,
+      ];
+      const real = [
+        r.summary,
+        r.layers.length &&
+          `Layers: ${r.layers.map((l) => `${l.real}, ${l.files} files (${l.top.map((p) => `\`${p}\``).join(', ')})`).join('; ')}.`,
+        r.tools.length && `Built with: ${r.tools.join(', ')}.`,
+        r.starts && `Starts at ${at(r.starts.p, r.starts.line)} (${r.starts.why}).`,
+      ];
       return [
         `# ${r.repo}${r.stars != null ? ` (${r.stars.toLocaleString('en-US')} stars)` : ''}`,
-        r.summary,
-        r.starts && `Starts at \`${r.starts.p}\`${r.starts.line ? `, line ${r.starts.line}` : ''}.`,
-        r.parts.length &&
-          `Main parts: ${r.parts.map((p) => `${p.area} (${p.files} files, ${p.lines} lines, mainly \`${p.top}\`)`).join('; ')}.`,
-        r.tools.length && `Built with: ${r.tools.join(', ')}.`,
+        ...(plain ? [...picture, ...real] : [...real, ...picture]),
         r.walk.length &&
-          `A walk through it, in order:\n${r.walk.map((s) => `${s.n}. \`${s.p}\`: ${s.why}`).join('\n')}`,
+          `The walk, in order (the card shows it; the user can press Next there):\n${r.walk
+            .map(
+              (s) => `${s.n}. \`${s.p}\`${s.role ? ` (${s.role})` : ''}: ${plain ? s.eli5 : s.why}`,
+            )
+            .join('\n')}`,
         r.first?.code &&
-          `Step 1, \`${r.first.p}\` at line ${r.first.line}${r.first.note ? ` (${r.first.note})` : ''}:\n${fence(numbered(r.first.code))}`,
+          `Step 1, ${at(r.first.p, r.first.line)}${r.first.note ? `: ${plain && r.first.noteEli5 ? r.first.noteEli5 : r.first.note}` : ''}\n${fence(numbered(r.first.code))}`,
+        r.quiz &&
+          `A question to check understanding (from ${at(r.quiz.p, r.quiz.line)}; the card asks it, don’t give the answer away): ${r.quiz.ask} Choices: ${r.quiz.choices.join(' / ')}.`,
         `${r.note} Open it in Bento: ${r.url}`,
       ]
         .filter(Boolean)
         .join('\n\n');
+    }
     case 'walk_step': {
       const s = r.step;
       return [
-        `Step ${s.n} of ${s.of} in ${r.repo}: \`${s.p}\`, line ${s.line}.`,
-        s.why,
-        s.note && `That line: ${s.note}`,
+        `Step ${s.n} of ${s.of} in ${r.repo}: ${at(s.p, s.line)}${s.role ? ` (${s.role})` : ''}.`,
+        plain ? `In plain words: ${s.eli5}` : s.why,
+        plain ? s.why : `In plain words: ${s.eli5}`,
+        s.note && `That line: ${plain && s.noteEli5 ? s.noteEli5 : s.note}`,
         s.code && fence(numbered(s.code)),
+        s.also?.length &&
+          `Also in this file: ${s.also.map((a) => `${a.name} (line ${a.line})`).join(', ')}.`,
         s.next ? `Next: \`${s.next}\` (walk_step ${s.n + 1}).` : 'That’s the last step.',
         `This step in Bento: ${s.url}`,
       ]
@@ -172,44 +201,53 @@ function textOf(r) {
     case 'where_to_change':
       if (r.steps.length)
         return [
+          plain && `In plain words: ${r.picture}`,
           `Where “${r.subject || r.question}” is handled in ${r.repo}, step by step:`,
           r.steps
             .map(
-              (s) =>
-                `${s.n}. ${s.title} \`${s.p}\`${s.line ? `:${s.line}` : ''}${s.code ? `\n${fence(s.code)}` : ''}`,
+              (s) => `${s.n}. ${s.title} ${at(s.p, s.line)}${s.code ? `\n${fence(s.code)}` : ''}`,
             )
             .join('\n'),
           `Follow it in Bento: ${r.url}`,
-        ].join('\n\n');
+        ]
+          .filter(Boolean)
+          .join('\n\n');
       if (r.found?.length || r.matches?.length)
         return [
           `Places in ${r.repo}'s code that define “${r.subject || r.question}”:`,
           (r.found?.length ? r.found : r.matches)
             .map(
               (f) =>
-                `- \`${f.p}\`:${f.line}${f.code?.lines ? `\n${fence(numbered(f.code))}` : f.code ? `\n${fence(f.code)}` : ''}`,
+                `- ${at(f.p, f.line)}${f.code?.lines ? `\n${fence(numbered(f.code))}` : f.code ? `\n${fence(f.code)}` : ''}`,
             )
             .join('\n'),
         ].join('\n\n');
       return `Bento found nothing in ${r.repo} for “${r.question}”. Try the words it shows on screen, or a function’s name.`;
     case 'explain_file':
       return [
-        `\`${r.p}\` in ${r.repo} (${r.lines} lines${r.used ? `, ${r.used} files use it` : ''}), at line ${r.line}:`,
+        `${at(r.p, r.line)} in ${r.repo} (${r.lines} lines${r.used ? `, ${r.used} files use it` : ''})${r.role ? `: ${r.role}` : ''}.`,
         fence(numbered(r.code)),
         r.notes.length &&
-          `Read from its code:\n${r.notes.map((n) => `- line ${n.from}${n.to && n.to !== n.from ? `–${n.to}` : ''}: ${n.text}`).join('\n')}`,
+          `Read from its code:\n${r.notes
+            .slice(0, 14)
+            .map(
+              (n) =>
+                `- line ${n.from}${n.to && n.to !== n.from ? `–${n.to}` : ''}: ${plain && n.eli5 ? n.eli5 : n.text}`,
+            )
+            .join('\n')}`,
         `Open it in Bento: ${r.url}`,
       ]
         .filter(Boolean)
         .join('\n\n');
     case 'daily_puzzle':
       return [
-        `Bento Daily #${r.n}: ${r.title} (${r.tier})`,
+        `Bento Daily #${r.n}: ${r.title} (${r.tier}${r.station ? `, ${r.station}` : ''})`,
+        r.picture && `In plain words: ${r.picture}`,
         r.task,
         `Starter code (Python), each line in plain words:\n${fence(r.start.map((l) => (l.plain ? `${l.code.padEnd(36)}# ${l.plain}` : l.code)).join('\n'), 'python')}`,
         r.tests.length && `Examples:\n${r.tests.map((t) => `- ${t.call} → ${t.want}`).join('\n')}`,
         r.hints.length &&
-          `Hints, in order (give one at a time):\n${r.hints.map((h, i) => `${i + 1}. ${h}`).join('\n')}`,
+          `Hints, in order (give one at a time, only when asked):\n${r.hints.map((h, i) => `${i + 1}. ${h}`).join('\n')}`,
         `Solve and check it (tests, edge cases, speed) in the browser: ${r.url}`,
       ]
         .filter(Boolean)
@@ -245,7 +283,10 @@ export async function callTool(name, args = {}) {
     r = await engine.explainFile(argRepo(args), args.path, args.line);
   else if (name === 'daily_puzzle') r = engine.dailyPuzzle(args.n);
   else throw new RpcError(-32602, `No tool named ${name}`);
-  return { content: [{ type: 'text', text: textOf(r) }], structuredContent: r };
+  // (plain pictures first unless asked for real terms; the card starts the same way)
+  const plain = args.eli5 !== false;
+  const data = { ...r, eli5: plain };
+  return { content: [{ type: 'text', text: textOf(r, plain) }], structuredContent: data };
 }
 
 export class RpcError extends Error {

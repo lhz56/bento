@@ -264,10 +264,17 @@ connector) and any MCP client. It reads public repos only, by name, with the sam
 - **Tools** (`server.js` `TOOLS`): `take_apart`, `walk_step`, `where_to_change`, `explain_file`, `daily_puzzle`. Each
   is read-only and answers twice: Markdown for the AI (`textOf`) and `structuredContent` for the card. A repo that can't
   be read is an answer (`isError` with a sentence), not a protocol error.
+- **Two voices** (`mcp/eli5.js`): every answer is also told simply, from what the code shows, never made up: what
+  the project is (a toolbox, a shop, a helper you type to), its layers (an app's shop window, front desk, kitchen and
+  storeroom; Bento's own names otherwise), what each step is on the walk (the front door, the meeting point, the engine
+  room…), and what a line makes (“a recipe called …”, with common names like `req` said plainly). Tools take `eli5`
+  (default true); the AI's text leads with the plain picture and says how to teach with it.
 - **The card** (`mcp/card/`, MCP Apps): one self-contained page at `ui://bento/card.html`
   (`text/html;profile=mcp-app`), linked from every tool by `_meta.ui.resourceUri` (and `openai/outputTemplate` for
-  ChatGPT). It uses `@modelcontextprotocol/ext-apps` `App`: `ontoolresult` draws, `callServerTool('walk_step')` moves
-  the walk, `openLink` opens the same place in `/try`. Repo text only ever goes in as text nodes.
+  ChatGPT). It uses `@modelcontextprotocol/ext-apps` `App`: `ontoolresult` draws (Simple ⇄ Real terms switch),
+  `callServerTool` moves the walk and opens a file from the layer map, a quick check asks about the project's own code
+  (`projectQuestion.js`), `sendMessage` asks the suggested next question, `updateModelContext` tells the AI where the
+  person is, `openLink` opens the same place in `/try`. Repo text only ever goes in as text nodes.
 - **Reading a repo** (`engine.js readProject`): GitHub's tree (with `GITHUB_TOKEN` if set), else jsDelivr, else the
   lists saved with the site; files from raw.githubusercontent, else jsDelivr; at most 220 files. A project read stays in
   memory for six hours; nothing is stored.
