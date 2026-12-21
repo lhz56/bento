@@ -56,7 +56,7 @@ async function inspect(abs) {
 // Never traverse a link, including an intermediate folder replaced by one.
 const SECOND = 1_000_000_000n;
 
-function diskVersions(root, fileMode) {
+function diskVersions(root, fileMode, indexAt = null) {
   const parents = new Map();
   return async (p, index) => {
     if (index?.skip) return index;
@@ -86,10 +86,37 @@ function diskVersions(root, fileMode) {
       (coarse || win
         ? stamp.mtime / SECOND === st.mtimeNs / SECOND
         : stamp.mtime === st.mtimeNs && stamp.ctime === st.ctimeNs)
-    )
-      return index;
+    ) {
+      // Written in the second Git wrote its index, or after, the time can't tell an edit that kept the size: then its
+      // bytes, fingerprinted the way Git does, decide (any size, read in pieces)
+      const racy = (coarse || win) && indexAt != null && st.mtimeNs / SECOND >= indexAt / SECOND;
+      if (!racy || (await blobId(path.join(root, p), index.oid)) === index.oid) return index;
+    }
     return { mode, st };
   };
+}
+
+/** a file's Git object id (SHA-1, or SHA-256 for a 64-character id), streamed, or null */
+async function blobId(abs, like) {
+  const fd = await fs.open(abs, constants.O_RDONLY | (constants.O_NOFOLLOW || 0)).catch(() => null);
+  if (!fd) return null;
+  try {
+    const { size } = await fd.stat();
+    const hash = createHash(String(like || '').length === 64 ? 'sha256' : 'sha1');
+    hash.update(`blob ${size}\0`);
+    const chunk = Buffer.alloc(1 << 20);
+    for (let at = 0; at < size;) {
+      const { bytesRead } = await fd.read(chunk, 0, chunk.length, at);
+      if (!bytesRead) return null;
+      hash.update(chunk.subarray(0, bytesRead));
+      at += bytesRead;
+    }
+    return hash.digest('hex');
+  } catch {
+    return null;
+  } finally {
+    await fd.close();
+  }
 }
 
 async function diskBytes(root, p, st) {
@@ -426,7 +453,7 @@ async function readLocalChanges(folder, git, scan = null, track = null) {
   const paths = [...new Set([...repo.index.keys(), ...repo.base.keys(), ...fresh])];
   if (paths.length > MAX_PATHS) throw new Error(TOO_BIG);
   const candidates = [];
-  const onDisk = diskVersions(root, repo.fileMode);
+  const onDisk = diskVersions(root, repo.fileMode, repo.indexAt);
   // Omitted or replaced files have no reliable on-disk counterpart. Never
   // fall back to their old index imports in a working-copy review.
   const workingTree =

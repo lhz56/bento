@@ -245,7 +245,7 @@ async function snapshot(root, git) {
   const { run, head, revision, blobs } = await checkout(root, git);
   const index = () => run(['ls-files', '-t', '--stage', '--debug', '-z']);
   const getBranch = () => run(['symbolic-ref', '--short', '-q', 'HEAD'], '', true);
-  const [branch, tree, cache, other, fileMode, commit] = await Promise.all([
+  const [branch, tree, cache, other, fileMode, commit, indexPath] = await Promise.all([
     getBranch(),
     head ? run(['ls-tree', '-rz', head]) : Buffer.alloc(0),
     index(),
@@ -253,7 +253,16 @@ async function snapshot(root, git) {
     run(['config', '--bool', '--get', 'core.filemode'], '', true),
     // An unreadable message must not block an otherwise valid working diff.
     describeCommit(run, head).catch(() => null),
+    run(['rev-parse', '--git-path', 'index'], '', true).catch(() => null),
   ]);
+  // When Git last wrote its index: a file written in that second or later may have changed without its time showing it
+  // ("racily clean", local-changes.cjs diskVersions)
+  const indexAt = indexPath?.length
+    ? await fs
+        .stat(path.resolve(root, indexPath.toString().trim()), { bigint: true })
+        .then((st) => st.mtimeNs)
+        .catch(() => null)
+    : null;
   return {
     branch: branch.toString().trim(),
     fileMode: fileMode.toString().trim() !== 'false',
@@ -262,6 +271,7 @@ async function snapshot(root, git) {
     base: treeFiles(tree),
     index: indexFiles(cache),
     fresh: other.toString().split('\0').filter(Boolean),
+    indexAt,
     blobs,
     // Only a matching ancestor in this checkout can become the comparison
     // tree. A stored fingerprint can never select an arbitrary Git object.
