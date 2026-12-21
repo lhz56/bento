@@ -415,6 +415,10 @@ function fileView(r) {
   ];
 }
 
+// "The engine. It works through…" under the heading "The engine": the heading has said it
+const untitled = (text, name) =>
+  name && text?.startsWith(`${name}. `) ? text.slice(name.length + 2) : text;
+
 /** the walk, one step at a time */
 function walkView(r, solo = false) {
   const walk = r.walk || [];
@@ -467,7 +471,7 @@ function walkView(r, solo = false) {
         h('span', { class: 'path dim' }, base(s.p)),
         s.role && !s.name && h('span', { class: 'tag' }, s.role),
       ),
-      h('p', { class: 'lead sm' }, words(pick(s.eli5, s.why))),
+      h('p', { class: 'lead sm' }, words(untitled(pick(s.eli5, s.why), s.name))),
       code(s.code, s.line),
       s.note &&
         h(
