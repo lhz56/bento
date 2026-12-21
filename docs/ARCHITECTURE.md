@@ -276,8 +276,17 @@ connector) and any MCP client. It reads public repos only, by name, with the sam
   (`projectQuestion.js`), `sendMessage` asks the suggested next question, `updateModelContext` tells the AI where the
   person is, `openLink` opens the same place in `/try`. Repo text only ever goes in as text nodes.
 - **Reading a repo** (`engine.js readProject`): GitHub's tree (with `GITHUB_TOKEN` if set), else jsDelivr, else the
-  lists saved with the site; files from raw.githubusercontent, else jsDelivr; at most 220 files. A project read stays in
-  memory for six hours; nothing is stored.
+  lists saved with the site; files from raw.githubusercontent, else jsDelivr; at most 400 files, as `/try` does.
+- **Reading guides** (`guides.js`): for the ~40 projects people try first, what it is, three or four named steps and
+  one question are written down, because curl's or Postgres' real start can't be told from file names. Only the pointing
+  is saved: each step is a file and text to find in it, looked up in the project as it is now, and with fewer than three
+  still there Bento's own reading is used. `node mcp/check-guides.mjs` checks them all.
+- **Packs** (`engine.js packOf`): a project's overview, every step and the files its layers open are worked out once.
+  A request looks in this copy's memory, then the packs saved with the site (`packs.mjs`, made by `pages.yml` on each
+  deploy and weekly, `/try/packs/`), then the CDN (`GET /pack/owner/name`: a day fresh, six more while a new one is
+  made), and only then reads the code. The whole pack rides to the card in `_meta['bento/carry']`, which hosts don't
+  show the AI, so Next, Back and opening a file ask the server nothing. Raise `PACK` when a pack's contents change.
+  `where_to_change` and `explain_file` read the project itself; questions are never kept.
 - **Build and deploy**: `cd mcp && npm run build` bundles the server, the engine and the card into `deploy/api/mcp.js`
   (Vercel project `bento-mcp`); `npm test [url]` checks a server with the official MCP client; `node dev.mjs` serves it
   on this computer with a stand-in chat host at `/harness/index.html`.

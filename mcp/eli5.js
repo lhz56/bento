@@ -59,7 +59,7 @@ export function stepPicture(step, extra = {}) {
     case 'hub':
       return `The meeting point: ${extra.used || 'several'} other files come here for help, so knowing it helps you read them.`;
     case 'core':
-      return `The engine room: most of the work happens here (${extra.lines || 'many'} lines).`;
+      return `The engine room: the biggest piece of the work, ${extra.lines ? `${extra.lines.toLocaleString('en-US')} lines` : 'all in one file'}.`;
     case 'end':
       return 'The storeroom: where it keeps its things and fetches them back.';
     case 'caller':
@@ -68,6 +68,16 @@ export function stepPicture(step, extra = {}) {
       return step.why;
   }
 }
+
+// what each kind of step is called, in the few words that fit on a path
+export const STEP_NAMES = {
+  door: 'Where it starts',
+  work: 'Where the work begins',
+  hub: 'What the others lean on',
+  core: 'Where most of the work is',
+  end: 'Where things are kept',
+  caller: 'Someone using it',
+};
 
 // what common names in code usually hold, so "takes req, res and next" can be said simply
 const NAMES = {
@@ -116,14 +126,20 @@ export function notePicture(note) {
   const text = String(note.text || note);
   // "Makes X, a function that takes a, b and c." (and maybe "Its author says: …")
   const made =
-    /^Makes ([\w$.]+), a function that takes (.+?)\.(?:\s+Its author says: “(.+)”)?$/s.exec(text);
+    /^Makes ([\w$.]+), a function(?: that takes (.+?))?\.(?:\s+Its author says: “(.+)”)?$/s.exec(
+      text,
+    );
   if (made) {
     const [, name, takes, said] = made;
-    const ins =
-      takes === 'nothing'
-        ? 'It needs nothing to start.'
-        : `You give it ${list(takes.split(/, | and /).map((x) => NAMES[x.trim()] || x.trim()))}.`;
-    return `A recipe called “${words(name)}”: a list of steps the computer follows when asked. ${ins}${said ? ` Its writer’s note: “${said}”.` : ''}`;
+    const ins = !takes
+      ? ''
+      : takes === 'nothing'
+        ? ' It needs nothing to start.'
+        : ` You give it ${list(takes.split(/, | and /).map((x) => NAMES[x.trim()] || `“${words(x)}”`))}.`;
+    // (its writer's own words say the most, so they come first)
+    return said
+      ? `“${said.replace(/[.\s]+$/, '')}”, says its writer. It’s a recipe called “${words(name)}”.${ins}`
+      : `A recipe called “${words(name)}”: steps the computer follows when asked.${ins}`;
   }
   const shape = /^Describes the shape of ([\w$.]+)/.exec(text);
   if (shape)

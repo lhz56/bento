@@ -530,6 +530,10 @@ function callerOf(facts, doorPaths) {
     .filter((f) => !!f.lang && !f.vendored && (f.imp || []).some((j) => doors.has(j)))
     .filter((f) => EXAMPLE.test(f.p) || f.sub === 'tests')
     .filter((f) => !/\.(md|json|ya?ml|toml|css|html?)$/.test(f.p) && (f.lines || 0) >= 5)
+    // (a test runner's setup file prepares the tests: it doesn't show the library being used)
+    .filter(
+      (f) => !/(^|\/)(conftest\.py|(jest|vitest|test)?[-_.]?(setup|teardown)[^/]*)$/i.test(f.p),
+    )
     .sort(
       (a, b) =>
         (EXAMPLE.test(a.p) ? 0 : 1) - (EXAMPLE.test(b.p) ? 0 : 1) ||

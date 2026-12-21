@@ -1227,7 +1227,7 @@ const WHY_CODE = {
   pyapp: 'makes the web app',
 };
 const NOT_THE_PROJECT =
-  /(^|\/)(examples?|samples?|demos?|playgrounds?|sandbox|benchmarks?|bench|benchsuite|fuzz|perf|profiling|e2e|integration|docs?|website|site|gallery|scripts?|tools?|devscripts|ci|contrib|extras?|hack|misc|test_suite|testsuite|vendor|templates?|template-[\w-]+)(\/|$)|^utils?\//i;
+  /(^|\/)(examples?|samples?|demos?|tutorials?|devtools|playgrounds?|sandbox|benchmarks?|bench|benchsuite|fuzz|perf|profiling|e2e|integration|docs?|docs_src|website|site|gallery|scripts?|tools?|devscripts|ci|contrib|extras?|hack|misc|test_suite|testsuite|vendor|templates?|template-[\w-]+)(\/|$)|^utils?\//i;
 const START_NAME = /^(main|index|app|server|cli|__main__|manage|run|start|bin)$/;
 /** the line a pattern is first on (1-based), or undefined */
 const lineOf = (text, rx) => {
@@ -1452,6 +1452,16 @@ function rankEntries({ files, idx, all, read, name, declared, layersOk, partial 
         !NOT_THE_PROJECT.test(c.p.slice(dir ? dir.length + 1 : 0)),
     );
     const has = (k) => codes.some((c) => c.code === k);
+    // (a package others install, whose main is a built file Bento can't open: still a library, not the demo beside it)
+    const published =
+      !dir &&
+      !!rootPkg &&
+      !rootPkg.private &&
+      !rootPkg.bin &&
+      !!(rootPkg.main || rootPkg.exports || rootPkg.module) &&
+      !hasHow('framework') &&
+      !d.some((x) => /electron|Dockerfile|Procfile/.test(x.why));
+    if (published) return 'lib';
     if (
       hasHow('framework') ||
       d.some(
@@ -2327,6 +2337,14 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
   const serverOk =
     anyDep(SERVER_DEPS) || serves || doors.length >= 2 || (tiny && doors.length >= 1);
   if (!serverOk) for (const f of serverFiles) f.layer = 'logic';
+  // (a model.py that builds a neural network is the brains, not where things are kept)
+  for (const f of own)
+    if (
+      f.layer === 'data' &&
+      /\.py$/.test(f.p) &&
+      f.ext.some((e) => /^(torch|tensorflow|keras|jax|flax|mlx)$/.test(e))
+    )
+      f.layer = 'logic';
 
   // entry points: the files you'd open first
   const ENTRY =

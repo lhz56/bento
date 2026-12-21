@@ -39,7 +39,10 @@ await build({
   format: 'esm',
   target: 'node20',
   outfile: out('deploy/api/mcp.js'),
-  define: { 'process.env.BENTO_CARD': JSON.stringify(card) },
+  define: {
+    'process.env.BENTO_CARD': JSON.stringify(card),
+    'process.env.BENTO_SELF': JSON.stringify('https://bento-mcp.vercel.app'),
+  },
   banner: {
     js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
   },
@@ -52,9 +55,10 @@ fs.writeFileSync(
       rewrites: [
         { source: '/mcp', destination: '/api/mcp' },
         { source: '/', destination: '/api/mcp' },
+        { source: '/pack/:owner/:name', destination: '/api/mcp' },
         { source: '/.well-known/openai-apps-challenge', destination: '/api/mcp' },
       ],
-      functions: { 'api/mcp.js': { maxDuration: 60, memory: 1024 } },
+      functions: { 'api/mcp.js': { maxDuration: 60 } },
     },
     null,
     2,

@@ -139,9 +139,45 @@ const nextFilled = (lines, n) => {
   return i;
 };
 
+// what a function takes when its brackets run over several lines: everything up to the one that closes them (null when
+// they aren't found, so a note never says "takes nothing" about brackets it couldn't read)
+function paramsOver(lines, i, name) {
+  const text = lines.slice(i, i + 24).join('\n');
+  const at = text.indexOf('(', text.indexOf(name) + name.length);
+  if (at < 0) return null;
+  let depth = 0;
+  for (let j = at; j < text.length; j++) {
+    if ('([{'.includes(text[j])) depth++;
+    else if (')]}'.includes(text[j]) && --depth === 0) return text.slice(at + 1, j);
+  }
+  return null;
+}
+// (split on the commas between what it takes, not the ones inside a type: cb: (a, b) => void is one thing)
+const eachParam = (params) => {
+  const out = [''];
+  let depth = 0;
+  for (const c of params) {
+    if ('([{<'.includes(c)) depth++;
+    else if (')]}>'.includes(c)) depth = Math.max(0, depth - 1);
+    if (c === ',' && !depth) out.push('');
+    else out[out.length - 1] += c;
+  }
+  return out;
+};
+
 const takes = (params) => {
-  const names = String(params || '')
-    .split(',')
+  if (params == null) return '';
+  const names = eachParam(
+    params
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(\/\/|#).*$/gm, '')
+      .trim(),
+  )
+    // (a thing taken apart as it comes in, { children }: Props, is its own names)
+    .flatMap((p) => {
+      const apart = /^\s*(?:\.\.\.)?[{[]([^{}[\]]*)[}\]]/.exec(p);
+      return apart ? apart[1].split(',') : [p];
+    })
     .map((p) =>
       p
         .trim()
@@ -151,7 +187,8 @@ const takes = (params) => {
         .replace(/[^\w$]/g, ''),
     )
     .filter(Boolean);
-  if (!names.length) return 'takes nothing';
+  if (!names.length)
+    return /[\w$]/.test(params.replace(/\b(self|cls|this)\b/g, '')) ? '' : 'takes nothing';
   const shown = names.slice(0, 4).map((n) => `\`${n}\``);
   const list = shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : shown[0];
   return `takes ${list}${names.length > 4 ? ' and more' : ''}`;
@@ -160,7 +197,10 @@ const takes = (params) => {
 const WHAT = {
   class: (name) => `Makes **${name}**, a class: a blueprint for objects that keep their own data.`,
   type: (name) => `Describes the shape of **${name}**: which fields it has. It doesn't run.`,
-  function: (name, params) => `Makes **${name}**, a function that ${takes(params)}.`,
+  function: (name, params) => {
+    const what = takes(params);
+    return `Makes **${name}**, a function${what ? ` that ${what}` : ''}.`;
+  },
 };
 
 /**
@@ -212,7 +252,14 @@ export function walkFile(text, lang) {
       if (!m) return;
       const name = m[2];
       if (!name || /^(if|for|while|switch|return|catch|function)$/.test(name)) return;
-      const params = m[3] ?? m[4] ?? m[5] ?? '';
+      const got = m[3] ?? m[4] ?? m[5] ?? '';
+      // (nothing read on its line, or brackets that go on past it: read them whole)
+      const params =
+        what === 'function' &&
+        m[5] == null &&
+        (!got.trim() || !/\)/.test(l.slice(l.indexOf('(') + 1)) || /[{[<(]/.test(got))
+          ? paramsOver(lines, i, name)
+          : got;
       const said = commentNear(lines, i, kind === 'python');
       defs.push({
         from: i + 1,

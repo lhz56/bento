@@ -7,7 +7,7 @@
 // answer as JSON. handle() is the whole protocol; api/mcp.js and dev.mjs only carry requests to it.
 import * as engine from './engine.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 const PROTOCOLS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 export const CARD_URI = 'ui://bento/card.html';
 export const CARD_MIME = 'text/html;profile=mcp-app';
@@ -154,12 +154,14 @@ function textOf(r, plain = true) {
     case 'take_apart': {
       const picture = [
         `In plain words: ${r.picture}`,
-        r.layers.length &&
+        // (a guide tells its own story: a second picture beside it would only muddle it)
+        !r.guided &&
+          r.layers.length > 1 &&
           `${r.what === 'app' ? 'Its parts, as a shop' : 'Its parts'}: ${r.layers.map((l) => `${l.eli5} (${l.does}): ${l.top.map((p) => `\`${p}\``).join(', ')}`).join('; ')}.`,
       ];
       const real = [
         r.summary,
-        r.layers.length &&
+        r.layers.length > 1 &&
           `Layers: ${r.layers.map((l) => `${l.real}, ${l.files} files (${l.top.map((p) => `\`${p}\``).join(', ')})`).join('; ')}.`,
         r.tools.length && `Built with: ${r.tools.join(', ')}.`,
         r.starts && `Starts at ${at(r.starts.p, r.starts.line)} (${r.starts.why}).`,
@@ -170,7 +172,8 @@ function textOf(r, plain = true) {
         r.walk.length &&
           `The walk, in order (the card shows it; the user can press Next there):\n${r.walk
             .map(
-              (s) => `${s.n}. \`${s.p}\`${s.role ? ` (${s.role})` : ''}: ${plain ? s.eli5 : s.why}`,
+              (s) =>
+                `${s.n}. ${s.name ? `${s.name}, ` : ''}\`${s.p}\`${s.role ? ` (${s.role})` : ''}: ${plain ? s.eli5 : s.why}`,
             )
             .join('\n')}`,
         r.first?.code &&
@@ -185,7 +188,7 @@ function textOf(r, plain = true) {
     case 'walk_step': {
       const s = r.step;
       return [
-        `Step ${s.n} of ${s.of} in ${r.repo}: ${at(s.p, s.line)}${s.role ? ` (${s.role})` : ''}.`,
+        `Step ${s.n} of ${s.of} in ${r.repo}${s.name ? ` (${s.name})` : ''}: ${at(s.p, s.line)}${s.role ? ` (${s.role})` : ''}.`,
         plain ? `In plain words: ${s.eli5}` : s.why,
         plain ? s.why : `In plain words: ${s.eli5}`,
         s.note && `That line: ${plain && s.noteEli5 ? s.noteEli5 : s.note}`,
@@ -270,8 +273,10 @@ const argRepo = (args) => {
 /** run one tool: the AI's text, the card's data */
 export async function callTool(name, args = {}) {
   let r;
-  if (name === 'take_apart') r = await engine.takeApart(argRepo(args));
-  else if (name === 'walk_step') r = await engine.walkStep(argRepo(args), args.step);
+  let carry = null; // what only the card needs: the rest of the walk and its files, so moving on is instant
+  if (name === 'take_apart') ({ answer: r, carry } = await engine.takeApart(argRepo(args)));
+  else if (name === 'walk_step')
+    ({ answer: r, carry } = await engine.walkStep(argRepo(args), args.step));
   else if (name === 'where_to_change') {
     const q = String(args.question || '')
       .trim()
@@ -286,7 +291,12 @@ export async function callTool(name, args = {}) {
   // (plain pictures first unless asked for real terms; the card starts the same way)
   const plain = args.eli5 !== false;
   const data = { ...r, eli5: plain };
-  return { content: [{ type: 'text', text: textOf(r, plain) }], structuredContent: data };
+  return {
+    content: [{ type: 'text', text: textOf(r, plain) }],
+    structuredContent: data,
+    // (_meta goes to the card and not to the AI, so it costs no one any tokens)
+    ...(carry ? { _meta: { 'bento/carry': carry } } : {}),
+  };
 }
 
 export class RpcError extends Error {
@@ -421,12 +431,14 @@ export async function serve(req, ctx) {
     'access-control-expose-headers': 'mcp-session-id, mcp-protocol-version',
   };
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  const pack = /^\/pack\/([\w.-]+\/[\w.-]+)$/.exec(new URL(req.url).pathname);
+  if (pack && (req.method === 'GET' || req.method === 'HEAD')) return servePack(pack[1]);
   // (no server-sent stream to open: every answer comes back with its request)
   if (req.method !== 'POST')
     return new Response(
       JSON.stringify({ name: 'Bento MCP', mcp: 'POST JSON-RPC here', site: engine.SITE }),
       {
-        status: req.method === 'GET' ? 405 : 405,
+        status: 405,
         headers: { ...cors, 'content-type': 'application/json', allow: 'POST, OPTIONS' },
       },
     );
@@ -445,4 +457,31 @@ export async function serve(req, ctx) {
   );
   if (!answers.length) return new Response(null, { status: 202, headers: cors });
   return Response.json(many ? answers : answers[0], { headers: cors });
+}
+
+// A project's pack, kept by the CDN for a day (and served while a newer one is made): engine.js packOf asks for it
+// here, so however many people open a project, its code is read about once a day.
+async function servePack(name) {
+  const keep = (secs, stale = 0) => ({
+    'cache-control': 'public, max-age=0',
+    'vercel-cdn-cache-control': `max-age=${secs}${stale ? `, stale-while-revalidate=${stale}` : ''}`,
+  });
+  const full = engine.repoOf(name);
+  if (!full)
+    return Response.json(
+      { why: 'badrepo', message: 'No such project.' },
+      { status: 404, headers: keep(3600) },
+    );
+  try {
+    const made = await engine.makePack(full);
+    return Response.json(made, { headers: made.thin ? keep(900) : keep(86400, 6 * 86400) });
+  } catch (e) {
+    if (!(e instanceof engine.BentoError)) throw e;
+    // (a project that isn't there stays gone for a few minutes; "GitHub is busy" is never kept)
+    const gone = e.why === '404' || e.why === 'empty' || e.why === 'private';
+    return Response.json(
+      { why: e.why, message: e.message },
+      { status: gone ? 404 : 503, headers: gone ? keep(300) : { 'cache-control': 'no-store' } },
+    );
+  }
 }

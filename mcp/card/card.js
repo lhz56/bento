@@ -7,7 +7,7 @@
 import { App } from '@modelcontextprotocol/ext-apps';
 
 const root = document.getElementById('bento');
-const app = new App({ name: 'Bento', version: '1.2.0' }, {}, { autoResize: true });
+const app = new App({ name: 'Bento', version: '1.3.0' }, {}, { autoResize: true });
 let ready = false;
 
 // ---------------------------------------------------------------- making elements, safely
@@ -83,6 +83,7 @@ let shown = null; // the tool's result
 let view = { name: 'home' }; // what's open: home, walk, layer, file, quiz
 let step = null; // the step of the walk on screen
 let picked = null; // the answer to the quick check
+let carry = { steps: [], files: {} }; // the rest of the walk and its files, sent along so moving on is instant
 const pick = (plain, real) => (simple ? plain || real : real || plain);
 const go = (v) => {
   view = v;
@@ -153,6 +154,23 @@ const bar = (label, right) =>
     right,
   );
 
+// a line of code, lightly coloured: comments fade back, words the language owns and texts stand out a little. It reads
+// one line at a time and only colours, so a wrong guess is a wrong colour and never a wrong word.
+const INK =
+  /(\/\/.*$|\/\*.*?(?:\*\/|$)|^\s*\*(?:\s.*|\/)?$|(?:^|\s)#(?!include|define|if|endif|else|\[).*$|^\s*(?:"""|''').*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\b(async|await|break|case|catch|class|const|continue|def|default|defer|elif|else|enum|except|export|extends|extern|finally|fn|for|from|func|function|go|if|impl|import|in|interface|is|let|match|mut|new|not|or|and|package|pass|pub|raise|return|self|static|struct|switch|this|throw|try|type|typedef|use|var|while|with|yield|int|void|bool|char|True|False|None|true|false|null|nil|undefined)\b/g;
+function inked(l) {
+  if (!l) return ' ';
+  const out = [];
+  let last = 0;
+  for (const m of l.matchAll(INK)) {
+    if (m.index > last) out.push(l.slice(last, m.index));
+    out.push(h('span', { class: m[1] ? 'c' : m[2] ? 's' : 'k' }, m[0]));
+    last = m.index + m[0].length;
+  }
+  out.push(l.slice(last));
+  return out;
+}
+
 /** lines of code, numbered, one lit: a few lines around the one that matters */
 function code(c, lit, max = 7) {
   if (!c?.lines?.length) return null;
@@ -168,7 +186,7 @@ function code(c, lit, max = 7) {
         'div',
         { class: no === lit ? 'ln on' : 'ln' },
         h('span', { class: 'no' }, no),
-        h('span', { class: 'tx' }, l || ' '),
+        h('span', { class: 'tx' }, inked(l)),
       );
     }),
   );
@@ -178,7 +196,7 @@ const foot = (url) =>
   h(
     'footer',
     { class: 'foot' },
-    h('span', null, 'Read from the code · no AI'),
+    h('span', null, shown?.guided ? 'Lines read from the code' : 'Read from the code · no AI'),
     h('button', { class: 'link', onclick: () => open(url) }, 'Open in Bento', icon('out', 'i sm')),
   );
 
@@ -189,6 +207,8 @@ const repoName = (r) => r.repo.split('/')[1];
 function home(r) {
   const layers = r.layers || [];
   const walkLen = r.walk?.length || 0;
+  // (its own story as a path when there's a guide, or when its layers wouldn't say much; an app shows its layers)
+  const path = walkLen > 0 && (r.guided || layers.length < 3);
   return [
     head({
       img: r.avatar,
@@ -199,7 +219,10 @@ function home(r) {
         .join('  ·  '),
     }),
     h('p', { class: 'lead' }, words(simple ? r.picture : r.description || r.picture)),
+    // (a guide's picture says what it's for; Bento's own only says what kind of thing it is)
+    simple && !r.guided && r.description && h('p', { class: 'own' }, `“${r.description}”`),
     layers.length > 0 &&
+      !path &&
       h(
         'div',
         { class: 'stack', role: 'list', 'aria-label': 'Its parts' },
@@ -234,13 +257,32 @@ function home(r) {
           ),
         ),
       ),
+    path &&
+      h(
+        'div',
+        { class: 'stack', role: 'list', 'aria-label': 'How it works, in order' },
+        r.walk.map((s, i) =>
+          h(
+            'button',
+            { class: 'tier stop', role: 'listitem', onclick: () => startWalk(r, i) },
+            h('span', { class: 'dot n' }, i + 1),
+            h(
+              'div',
+              { class: 'tier-t' },
+              h('b', simple ? null : { class: 'mono' }, simple ? s.name || base(s.p) : base(s.p)),
+              h('span', { class: 'file' }, simple ? base(s.p) : s.p.slice(0, -base(s.p).length)),
+            ),
+            icon('next', 'i chev'),
+          ),
+        ),
+      ),
     h(
       'div',
       { class: 'actions' },
       walkLen > 0 &&
         h(
           'button',
-          { class: 'btn grow', onclick: () => go({ name: 'walk' }) },
+          { class: 'btn grow', onclick: () => startWalk(r, 0) },
           icon('walk', 'i fill'),
           simple ? 'Walk me through it' : 'Reading order',
           h('span', { class: 'pill' }, `${walkLen} steps`),
@@ -254,6 +296,21 @@ function home(r) {
     ),
     foot(r.url),
   ];
+}
+
+/** the walk, opened at a step */
+function startWalk(r, i) {
+  step = carry.steps[i] || (i === 0 ? r.first : null);
+  if (step) return go({ name: 'walk' });
+  // (no steps came along: a host that keeps them back)
+  step = r.first;
+  go({ name: 'walk' });
+  ask('walk_step', { repo: r.repo, step: i + 1 })
+    .then((res) => {
+      step = res?.structuredContent?.step || step;
+      draw();
+    })
+    .catch(() => {});
 }
 
 /** a layer's files: each opens */
@@ -304,49 +361,53 @@ function layerView(r) {
 /** a file, opened from a layer */
 function fileView(r) {
   const p = view.p;
-  const box = h(
-    'div',
-    { class: 'file-view' },
-    h('div', { class: 'wait' }, h('span', { class: 'spin' }), `Opening ${base(p)}…`),
-  );
-  ask('explain_file', { repo: r.repo, path: p })
-    .then((res) => {
-      const f = res?.structuredContent;
-      if (view.name !== 'file' || view.p !== p) return;
-      if (!f || f.kind !== 'explain_file') throw new Error('no file');
-      const near = [...(f.notes || [])]
-        .sort((a, b) => Math.abs(a.from - f.line) - Math.abs(b.from - f.line))
-        .slice(0, 2)
-        .sort((a, b) => a.from - b.from);
-      box.replaceChildren(
-        ...clean([
+  const box = h('div', { class: 'file-view' });
+  const show = (f) => {
+    const near = [...(f.notes || [])]
+      .sort((a, b) => Math.abs(a.from - f.line) - Math.abs(b.from - f.line))
+      .slice(0, 2)
+      .sort((a, b) => a.from - b.from);
+    box.replaceChildren(
+      ...clean([
+        h(
+          'div',
+          { class: 'where' },
+          h('span', { class: 'path' }, `${base(f.p)}:${f.line}`),
+          f.role && h('span', { class: 'tag' }, f.role),
+        ),
+        code(f.code, f.line),
+        near.length > 0 &&
           h(
-            'div',
-            { class: 'where' },
-            h('span', { class: 'path' }, `${base(f.p)}:${f.line}`),
-            f.role && h('span', { class: 'tag' }, f.role),
-          ),
-          code(f.code, f.line),
-          near.length > 0 &&
-            h(
-              'ul',
-              { class: 'notes' },
-              near.map((x) =>
-                h(
-                  'li',
-                  null,
-                  h('span', { class: 'at' }, x.from),
-                  h('span', null, words(pick(x.eli5, x.text))),
-                ),
+            'ul',
+            { class: 'notes' },
+            near.map((x) =>
+              h(
+                'li',
+                null,
+                h('span', { class: 'at' }, x.from),
+                h('span', null, words(pick(x.eli5, x.text))),
               ),
             ),
-        ]),
-      );
-      tell(`The user opened ${f.p} in ${r.repo}.`);
-    })
-    .catch(() =>
-      box.replaceChildren(h('p', { class: 'muted' }, `Couldn’t open ${base(p)} just now.`)),
+          ),
+      ]),
     );
+    tell(`The user opened ${f.p} in ${r.repo}.`);
+  };
+  const have = carry.files[p];
+  if (have) show(have);
+  else {
+    box.append(h('div', { class: 'wait' }, h('span', { class: 'spin' }), `Opening ${base(p)}…`));
+    ask('explain_file', { repo: r.repo, path: p })
+      .then((res) => {
+        const f = res?.structuredContent;
+        if (view.name !== 'file' || view.p !== p) return;
+        if (!f || f.kind !== 'explain_file') throw new Error('no file');
+        show(f);
+      })
+      .catch(() =>
+        box.replaceChildren(h('p', { class: 'muted' }, `Couldn’t open ${base(p)} just now.`)),
+      );
+  }
   return [
     bar('Back', h('span', { class: 'of' }, short(p, 34))),
     box,
@@ -361,11 +422,14 @@ function walkView(r, solo = false) {
   if (!s) return home(r);
   const moveTo = async (i) => {
     if (i < 0 || i >= walk.length || i === s.n - 1) return;
-    root.querySelector('.walk-body')?.classList.add('busy');
     try {
-      const res = await ask('walk_step', { repo: r.repo, step: i + 1 });
-      if (res?.structuredContent?.step) {
-        step = res.structuredContent.step;
+      let to = carry.steps[i];
+      if (!to) {
+        root.querySelector('.walk-body')?.classList.add('busy');
+        to = (await ask('walk_step', { repo: r.repo, step: i + 1 }))?.structuredContent?.step;
+      }
+      if (to) {
+        step = to;
         draw();
         tell(
           `The user is on step ${step.n} of ${step.of} of the walk through ${r.repo}: ${step.p}, line ${step.line}.`,
@@ -399,8 +463,9 @@ function walkView(r, solo = false) {
       h(
         'div',
         { class: 'where' },
-        h('span', { class: 'path' }, base(s.p)),
-        s.role && h('span', { class: 'tag' }, s.role),
+        s.name && h('h2', { class: 'stepname' }, s.name),
+        h('span', { class: 'path dim' }, base(s.p)),
+        s.role && !s.name && h('span', { class: 'tag' }, s.role),
       ),
       h('p', { class: 'lead sm' }, words(pick(s.eli5, s.why))),
       code(s.code, s.line),
@@ -434,9 +499,12 @@ function walkView(r, solo = false) {
           )
         : h(
             'button',
-            { class: 'btn grow done', onclick: () => go({ name: 'home' }) },
+            {
+              class: 'btn grow done',
+              onclick: () => go({ name: r.quiz && picked == null ? 'quiz' : 'home' }),
+            },
             icon('check'),
-            `Done: the ${s.of} parts that matter`,
+            r.quiz && picked == null ? 'Done. One question?' : `Done: all ${s.of} steps`,
           ),
       h(
         'button',
@@ -456,6 +524,16 @@ function walkView(r, solo = false) {
   ];
 }
 
+// the lines a question's answer is in: its step of the walk when it has one, else the project in Bento
+function seeWhy(r, q) {
+  const i = carry.steps.findIndex((s) => s.p === q.p && s.line === q.line);
+  if (i >= 0) startWalk(r, i);
+  else
+    open(
+      `https://takeitapart.app/try/?repo=${r.repo}&file=${encodeURIComponent(q.p)}&line=${q.line}`,
+    );
+}
+
 /** a question about the project's own code */
 function quizView(r) {
   const q = r.quiz;
@@ -464,7 +542,7 @@ function quizView(r) {
   return [
     bar(repoName(r), h('span', { class: 'of' }, 'Quick check')),
     h('p', { class: 'lead sm' }, words(q.ask)),
-    h('pre', { class: 'snip' }, dedent(q.code)),
+    q.code && h('pre', { class: 'snip' }, dedent(q.code)),
     h(
       'div',
       { class: 'choices' },
@@ -494,7 +572,18 @@ function quizView(r) {
         h('b', null, picked === q.correct ? 'Right. ' : 'Not quite. '),
         words(q.why),
       ),
-    h('p', { class: 'src' }, `From ${q.p}, line ${q.line}`),
+    answered
+      ? h(
+          'div',
+          { class: 'actions' },
+          h(
+            'button',
+            { class: 'btn grow', onclick: () => go({ name: 'home' }) },
+            `Back to ${short(repoName(r), 22)}`,
+          ),
+          h('button', { class: 'btn ghost', onclick: () => seeWhy(r, q) }, 'See it in the code'),
+        )
+      : h('p', { class: 'src' }, `From ${q.p}, line ${q.line}`),
   ];
 }
 
@@ -710,7 +799,13 @@ function body(r) {
 
 function draw() {
   if (!shown) return;
+  // (someone moving with the keyboard stays where they were: the same button on the next view, or the way back)
+  const was = root.contains(document.activeElement) ? document.activeElement.className : null;
   root.replaceChildren(h('div', { class: `card k-${shown.kind} v-${view.name}` }, body(shown)));
+  if (was != null) {
+    const same = [...root.querySelectorAll('button')].find((b) => b.className === was);
+    (same || root.querySelector('.btn.grow, .back'))?.focus({ preventScroll: true });
+  }
 }
 
 // while it works: what it's doing, in Bento's words
@@ -738,6 +833,8 @@ app.ontoolresult = (res) => {
   view = { name: 'home' };
   step = null;
   picked = null;
+  const more = res._meta?.['bento/carry'];
+  carry = { steps: more?.steps || [], files: more?.files || {} };
   draw();
 };
 const theme = (ctx) => {

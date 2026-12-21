@@ -223,12 +223,14 @@ export function guessRole(filePath) {
     return `A piece of the screen: ${displayName(filePath.p).replace(/[-_]/g, ' ')}`;
   if (/^use[a-z]/i.test(name) || /hooks?\//.test(lowerPath))
     return 'A reusable bit of screen behaviour';
-  if (/utils?|helpers?|lib\//.test(lowerPath) && filePath.used > 3)
+  if (/(^|[/_.-])(utils?|utilities|helpers?)([/_.-]|$)/.test(lowerPath) && filePath.used > 3)
     return 'Small helpers used all over the app';
-  if (/models?|schema/.test(lowerPath)) return 'Describes the shape of the stored data';
+  if (/models?|schema/.test(lowerPath) && filePath.layer === 'data')
+    return 'Describes the shape of the stored data';
   if (/migrations?/.test(lowerPath)) return 'A change to the database structure';
   if (/store|state/.test(lowerPath)) return 'Keeps track of data the app shares';
-  if (/auth|login|session/.test(lowerPath)) return 'Handles logging in and who you are';
+  if (/(^|[/_.-])(auth\w*|login|sign-?in)([/_.-]|$)/.test(lowerPath))
+    return 'Handles logging in and who you are';
   // (a file only a package script names starts that command, not the program)
   if (filePath.runBy) return `Run by the project’s “${filePath.runBy}” script`;
   if (filePath.entry) return 'Where the program starts';

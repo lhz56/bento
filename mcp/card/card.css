@@ -187,6 +187,9 @@ code {
 }
 
 /* words */
+p.lead {
+  margin: 0;
+}
 .lead {
   font: 500 18px/1.38 var(--serif);
   letter-spacing: -0.005em;
@@ -292,6 +295,54 @@ button.tier:focus-visible {
   color: var(--ink-3);
   width: 14px;
   height: 14px;
+}
+
+/* the path: a project's own story, a stop at a time */
+.dot.n {
+  width: 24px;
+  height: 24px;
+  margin-left: -5px;
+  display: grid;
+  place-items: center;
+  font: 800 12px var(--round);
+  color: var(--violet-ink);
+  --c: var(--violet-soft);
+}
+.tier.stop {
+  padding-block: 10px;
+}
+.tier.stop .tier-t {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tier.stop .file {
+  font: 500 12px var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.tier.stop b {
+  flex: none;
+  max-width: 100%;
+}
+.tier.stop b.mono {
+  font: 600 13px var(--mono);
+}
+.own {
+  font-size: 13.5px;
+  color: var(--ink-3);
+  margin-top: -6px !important;
+}
+.stepname {
+  margin: 0;
+  font: 700 17px/1.3 var(--round);
+}
+.path.dim {
+  color: var(--ink-3);
+  font-weight: 500;
 }
 
 /* buttons */
@@ -429,6 +480,20 @@ button.tier:focus-visible {
   white-space: nowrap;
 }
 
+/* a view arrives: a short fade, so a change of step is seen without being a show */
+.walk-body > :not(.dots),
+.file-view > *,
+.v-layer > .files,
+.v-quiz > .choices {
+  animation: arrive 0.18s ease-out both;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
 /* where a file is */
 .where {
   display: flex;
@@ -451,6 +516,15 @@ button.tier:focus-visible {
 }
 
 /* code */
+.tx .c {
+  color: var(--ink-3);
+}
+.tx .k {
+  color: var(--violet-ink);
+}
+.tx .s {
+  color: var(--mint-ink);
+}
 .code {
   background: var(--panel);
   border-radius: 12px;
@@ -774,7 +848,7 @@ button.tier:focus-visible {
   color: var(--butter-ink);
   font-family: var(--round);
 }
-.k-daily_puzzle > .actions:last-child {
+.card > .actions:last-child {
   padding-bottom: var(--pad);
 }
 
@@ -810,6 +884,10 @@ button.tier:focus-visible {
   .walk-body {
     transition: none;
   }
+  .card > *,
+  .walk-body > * {
+    animation: none !important;
+  }
 }
 .err {
   padding-bottom: var(--pad);
@@ -828,7 +906,11 @@ button.tier:focus-visible {
     font-size: 16.5px;
   }
   .count,
-  .pill {
+  .pill,
+  .tier.stop .file {
     display: none;
+  }
+  .choices:has(> :nth-child(3)) {
+    grid-template-columns: 1fr;
   }
 }

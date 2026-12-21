@@ -6,6 +6,7 @@ import { detectStack, guessRole, mainLanguage, projectParts } from '../src/atlas
 import { projectQuestion } from '../src/atlas/projectQuestion.js';
 import { STATIONS } from '../src/puzzles.js';
 import * as eli5 from './eli5.js';
+import { guideOf, lineAt } from './guides.js';
 import { lineFor, withEntries } from '../src/atlas/questions.js';
 import { dailyAt, dailyNo, TODAY_URL, shareUrl } from '../src/daily.js';
 import { defLine, guidedTour, overviewAnswer } from '../src/atlas/structure.js';
@@ -24,7 +25,7 @@ const SAVED = 'https://takeitapart.app/try/lists';
 export const SITE = 'https://takeitapart.app';
 
 // a server reads less of a project than a laptop would: enough for its shape, quickly
-const MAX_FILES = 220;
+const MAX_FILES = 400;
 const MAX_FILE = 300_000;
 const MAX_TOTAL = 6_000_000;
 const AT_ONCE = 24;
@@ -154,7 +155,8 @@ export async function readProject(full) {
     return { full: meta.full || full, meta, facts, texts, all: all.length };
   })();
   OPEN.set(key, { at: Date.now(), ready });
-  while (OPEN.size > 24) OPEN.delete(OPEN.keys().next().value);
+  // (each holds a project's text, a few megabytes: only the last few; its answers are kept as packs, below)
+  while (OPEN.size > 8) OPEN.delete(OPEN.keys().next().value);
   ready.catch(() => OPEN.delete(key));
   return ready;
 }
@@ -178,66 +180,133 @@ export function excerptAt(text, line, before = 3, after = 8) {
 
 /** what a file is for, in a few words (analyze.js guessRole), or null when it can only guess its folder */
 const roleOf = (file) => {
+  if (file?.entry) return 'Where it starts';
   const r = file ? guessRole(file) : '';
   return r && !/^(Code|A file)\b/i.test(r) ? r : null;
 };
 const fileName = (p) => String(p).split('/').pop();
 
-/** a walk's steps, each with its plain picture */
-function walkOf(project, tour) {
-  const entry = (project.facts.entries || [])[0];
-  return tour.map((s, i) => {
-    const file = project.facts.files.find((f) => f.p === s.p);
-    return {
-      n: i + 1,
-      p: s.p,
-      kind: s.kind,
-      why: s.why,
-      role: roleOf(file),
-      eli5: eli5.stepPicture(s, {
-        from: s.kind === 'door' && entry && entry.p !== s.p ? fileName(entry.p) : null,
-        used: file?.used,
-        lines: file?.lines,
+/** a project's walk: its reading guide (guides.js) if it has one whose places are all still there, else Bento's own reading */
+async function walkOf(project) {
+  const { facts, texts } = project;
+  const guide = guideOf(project.full);
+  if (guide) {
+    const found = await Promise.all(
+      guide.steps.map(async ([name, p, at, plain, real]) => {
+        if (!texts.has(p)) {
+          const text = await fetchText(project.full, p);
+          if (text != null) texts.set(p, text);
+        }
+        const line = texts.has(p) ? lineAt(texts.get(p), at) : 0;
+        return line ? { name, p, line, kind: 'guide', why: real, eli5: plain, role: null } : null;
       }),
-    };
-  });
+    );
+    const steps = found.filter(Boolean);
+    if (steps.length >= 3)
+      return { guide, steps: steps.map((s, i) => ({ n: i + 1, ...s })), kept: found };
+  }
+  const entry = (facts.entries || [])[0];
+  const tour = guidedTour(/** @type {any} */ (withEntries(facts))).filter(
+    // (an empty __init__.py is a door with nothing behind it to show)
+    (s) => (texts.get(s.p) ?? 'x').trim(),
+  );
+  if (tour.length < 3) return { guide: null, steps: [], kept: [] };
+  return {
+    guide: null,
+    kept: [],
+    steps: tour.map((s, i) => {
+      const file = facts.files.find((f) => f.p === s.p);
+      return {
+        n: i + 1,
+        p: s.p,
+        name: eli5.STEP_NAMES[s.kind] || null,
+        kind: s.kind,
+        line: s.line,
+        find: s.find,
+        why: s.why,
+        role: s.kind === 'caller' ? null : roleOf(file),
+        eli5: eli5.stepPicture(s, {
+          from: s.kind === 'door' && entry && entry.p !== s.p ? fileName(entry.p) : null,
+          used: file?.used,
+          lines: file?.lines,
+        }),
+      };
+    }),
+  };
 }
 
+// the first line of a file that is code: past its licence, comments and blank lines
+function firstCode(text) {
+  const lines = String(text).split('\n');
+  let block = null;
+  for (let i = 0; i < Math.min(lines.length, 200); i++) {
+    const l = lines[i].trim();
+    if (block) {
+      if (l.includes(block)) block = null;
+      continue;
+    }
+    const doc = /^("""|''')/.exec(l)?.[1];
+    if (l.startsWith('/*') && !l.includes('*/')) block = '*/';
+    else if (doc && !l.slice(3).includes(doc)) block = doc;
+    else if (l && !doc && !/^(\/\/|\/\*|#(?!include|define|\[)|\*|--|['"]use )/.test(l))
+      return i + 1;
+  }
+  return 1;
+}
+const PASSES_ON =
+  /^\s*(export\s+(\*|\{|type\s+\{)|import\b|from\b|pub\s+(use|mod)\b|module\.exports)/;
+
 /** one step of the walk, with its lines and what the line there makes, in both voices */
-function stepOf(project, tour, i) {
-  const step = tour[i];
-  const walk = walkOf(project, tour);
-  const text = project.texts.get(step.p);
-  const line = step.line || (text ? defLine(text, step.p, step.find || 'main') : null) || 1;
-  const file = project.facts.files.find((f) => f.p === step.p);
+function stepOf(project, steps, i) {
+  const { p, find, ...step } = steps[i];
+  const text = project.texts.get(p);
+  const file = project.facts.files.find((f) => f.p === p);
+  const line =
+    step.line || (text ? defLine(text, p, find || 'main') : null) || firstCode(text || '');
   const notes = text
-    ? walkFile(text.slice(0, 60000), file?.lang).filter((n) => n.label !== 'Brings in')
+    ? walkFile(text.slice(0, 400_000), file?.lang).filter((n) => n.label !== 'Brings in')
     : [];
   const near = (d) => notes.find((n) => n.from === line + d);
-  const note = near(0) || near(-1) || near(1) || near(-2) || near(2) || null;
+  // (a guide's words are about this very line; anything else says what the line makes)
+  let note = step.kind === 'guide' ? null : near(0) || near(-1) || near(1) || near(-2) || near(2);
+  const at = String(text || '').split('\n')[line - 1] || '';
+  if (!note && step.kind === 'door' && PASSES_ON.test(at))
+    note = {
+      text: 'This file gathers what other files make and hands it on under one name.',
+      simple:
+        'A shop counter: the things on it are made in other files, and you pick them up here.',
+    };
   // (the other things this file makes, for "what else is in here")
   const also = notes
-    .filter((n) => n !== note && /^Makes /.test(n.text))
+    .filter((n) => n !== note && n.from !== line && /^Makes /.test(n.text))
     .slice(0, 4)
     .map((n) => ({ line: n.from, name: n.label }));
   return {
-    ...walk[i],
-    of: tour.length,
+    ...step,
+    p,
+    of: steps.length,
     line,
     lang: file?.lang || null,
-    lines: file?.lines || null,
+    lines: file?.lines || (text ? text.split('\n').length : null),
     used: file?.used || 0,
     note: note ? note.text : null,
-    noteEli5: note ? eli5.notePicture(note) : null,
+    noteEli5: note ? note.simple || eli5.notePicture(note) : null,
     also,
-    code: text ? excerptAt(text, line) : null,
-    next: tour[i + 1]?.p || null,
-    url: `${SITE}/try/?repo=${project.full}&step=${i + 1}`,
+    code: text ? excerptAt(text, line, step.kind === 'guide' ? 1 : 3, 10) : null,
+    next: steps[i + 1]?.p || null,
+    // (the file at the line, not "step n": Bento's own walk there can be another one)
+    url: `${SITE}/try/?repo=${project.full}&file=${encodeURIComponent(p)}&line=${line}`,
   };
 }
 
 /** the project's layers (what you see, the front door, the brains, memory), each with its files, in both voices */
 function layersOf(facts, walk) {
+  const onWalk = (f) => walk.some((s) => s.p === f.p);
+  const thin = (f) =>
+    (f.lines || 0) < 15 ||
+    /(^|\/)(__init__|__main__|utils?|helpers?|types?|constants?)\.\w+$|\.(h|hh|hpp|sql|css|d\.ts)$/.test(
+      f.p,
+    );
   const code = facts.files.filter(
     (f) => f.lang && !f.vendored && f.sub !== 'tests' && f.sub !== 'docs' && eli5.LAYERS[f.layer],
   );
@@ -248,6 +317,9 @@ function layersOf(facts, walk) {
       const top = [...files]
         .sort(
           (a, b) =>
+            // (the walk's own files first; a list of exports or a drawer of helpers last)
+            Number(onWalk(b)) - Number(onWalk(a)) ||
+            Number(thin(a)) - Number(thin(b)) ||
             Number(!!b.entry) - Number(!!a.entry) ||
             (b.used || 0) - (a.used || 0) ||
             (b.lines || 0) - (a.lines || 0),
@@ -269,11 +341,20 @@ function layersOf(facts, walk) {
     .filter(Boolean);
 }
 
-/** a question about the project's own code, answered by reading it (projectQuestion.js), or null */
-function quizOf(project) {
+// (questions that only ask what a line looks like teach nothing about the project)
+const DULL = /^(Where does .+ come from|What does this line do with)/;
+
+/** a question about the project: its guide's, or one answered by reading its code (projectQuestion.js), or null */
+function quizOf(project, walked) {
+  const q = walked.guide?.quiz;
+  const about = q && walked.kept[q[4] - 1];
+  if (q && about) {
+    const [ask, choices, correct, why] = q;
+    return { ask, choices, correct, why, code: null, p: about.p, line: about.line };
+  }
   try {
     const q = projectQuestion({ ...project.facts, texts: project.texts });
-    if (!q?.ask || !Array.isArray(q.choices)) return null;
+    if (!q?.ask || !Array.isArray(q.choices) || DULL.test(q.ask)) return null;
     return {
       ask: q.ask,
       choices: q.choices,
@@ -288,13 +369,45 @@ function quizOf(project) {
   }
 }
 
+// what a project is really built with: not itself, not what only tests, builds or hosts it, and something its own
+// code or its own manifest names (a webpack test that packs React doesn't make webpack a React project)
+const ASIDE =
+  /(^|\/)(scripts?|tools?|deps|website|docs?|docs_src|examples?|demos?|playgrounds?|fixtures?|tests?|__tests__|bench\w*|vendor|third_party|require|templates?|template-[\w-]+)\//i;
+const bare = (n) => n.toLowerCase().replace(/(\.?js|[^a-z0-9])/g, '');
+function toolsOf(project) {
+  const self = project.full.split('/').map(bare);
+  return detectStack(project.facts)
+    .filter((t) => !t.workshop && t.cat !== 'host' && !self.includes(bare(t.name)))
+    .filter((t) =>
+      t.used.length
+        ? t.used.some((i) => !ASIDE.test(project.facts.files[i]?.p || ''))
+        : t.evidence.some((e) => !/\(dev\)/.test(e) && !ASIDE.test(e)),
+    )
+    .slice(0, 8)
+    .map((t) => t.name);
+}
+
+// a repo's description as a sentence: no emoji or :shortcodes: in front, its first sentence or two
+const describe = (text) => {
+  const s = String(text || '')
+    .replace(/:[a-z0-9_+-]+:/g, '')
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (s.length <= 180) return s;
+  const cut = s.slice(0, 180);
+  const end = cut.lastIndexOf('. ');
+  return end > 60 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' '))}…`;
+};
+
 /** what a project is and how it fits together: the card for take_apart */
-export async function takeApart(full) {
-  const project = await readProject(full);
-  const { facts, meta } = project;
-  const stack = detectStack(facts);
-  const tools = stack.slice(0, 8).map((t) => t.name);
-  const over = overviewAnswer(facts, meta, tools);
+async function apartOf(project, walked) {
+  const { meta } = project;
+  const { guide, steps } = walked;
+  const facts = guide ? { ...project.facts, kind: guide.is } : project.facts;
+  const tools = toolsOf(project);
+  const said = describe(meta.description || facts.sig?.pkgDesc);
+  const over = overviewAnswer(facts, { ...meta, description: said }, tools);
   const lang = mainLanguage(facts, meta.language);
   const top = (facts.entries || [])[0];
   const parts = projectParts(facts, 6, { top: true }).map((part) => ({
@@ -304,30 +417,40 @@ export async function takeApart(full) {
     top: part.top?.p,
     starts: !!top && part.top?.p === top.p,
   }));
-  const tour = guidedTour(/** @type {any} */ (withEntries(facts)));
-  const walk = walkOf(project, tour);
+  const walk = steps.map(({ n, name, p, why, role, eli5: plain }) => ({
+    n,
+    name,
+    p,
+    why,
+    role,
+    eli5: plain,
+  }));
   const lines = facts.files.reduce((n, f) => n + (f.lines || 0), 0);
-  const name = project.full.split('/')[1].replace(/^./, (c) => c.toUpperCase());
+  const title = project.full.split('/')[1].replace(/^./, (c) => c.toUpperCase());
   return {
     kind: 'take_apart',
     repo: project.full,
-    description: meta.description || '',
+    description: said,
     stars: meta.stars ?? null,
     avatar: meta.avatar || null,
     language: lang?.name || lang || meta.language || null,
     what: facts.kind || null,
     summary: over.a,
-    picture: eli5.projectPicture(facts.kind, name),
+    picture: guide?.simple || eli5.projectPicture(facts.kind, title),
     files: facts.files.length,
     filesInRepo: project.all,
     lines,
-    starts: top ? { p: top.p, why: top.why, line: top.line || null } : null,
+    starts: guide
+      ? { p: steps[0].p, why: 'where to start reading', line: steps[0].line }
+      : top
+        ? { p: top.p, why: top.why, line: top.line || null }
+        : null,
+    guided: !!guide,
     layers: layersOf(facts, walk),
     parts,
     tools,
     walk,
-    first: tour.length ? stepOf(project, tour, 0) : null,
-    quiz: quizOf(project),
+    quiz: quizOf(project, walked),
     next: [
       walk[1] && `Walk me through step 2 of ${project.full}`,
       `Quiz me on ${project.full}`,
@@ -336,37 +459,103 @@ export async function takeApart(full) {
         : `In ${project.full}, where is the main logic?`,
     ].filter(Boolean),
     url: `${SITE}/try/?repo=${project.full}`,
-    note: `Read from the code itself (${plural(facts.files.length, 'file')} of ${plural(project.all, 'file')}), with no AI.`,
+    note: guide
+      ? 'Every file and line is read from the project’s code. The reading order is a guide written for this project.'
+      : `Read from the code itself (${plural(facts.files.length, 'file')} of ${plural(project.all, 'file')}), with no AI.`,
   };
+}
+
+// ---------------------------------------------------------------- packs: everything the card can show of a project
+// A project's answers are worked out once and kept as a pack: the overview, each step of its walk and the files its
+// layers open. The card carries the steps and files with it, so moving through a project asks the server nothing.
+//   1. this copy's memory  2. the ones saved with the site (packs.mjs, for the projects people try first)
+//   3. the CDN, a day at a time: /pack/owner/name (server.js) works one out when it has none
+// Raise PACK when what's in a pack changes, so an old saved one isn't used.
+export const PACK = 1;
+const DAY = 86400e3;
+const SAVED_PACKS = 'https://takeitapart.app/try/packs';
+export const packName = (full) => `${full.toLowerCase().replace('/', '__')}.json`;
+// (this server's own address, set when it's built for hosting: build.mjs)
+const SELF = () => process.env.BENTO_SELF || '';
+
+/** work a project's pack out from its code @param {string} full */
+export async function makePack(full) {
+  const project = await readProject(full);
+  const walked = await walkOf(project);
+  const apart = await apartOf(project, walked);
+  const steps = walked.steps.map((_, i) => stepOf(project, walked.steps, i));
+  const files = {};
+  for (const p of new Set(apart.layers.flatMap((l) => l.top)))
+    if (project.texts.has(p)) files[p] = explain(project, p, project.texts.get(p), 0, 3);
+  // (GitHub's hourly limit was used up, so its stars and words are missing: worth asking again sooner)
+  return { v: PACK, at: Date.now(), thin: apart.stars == null, apart, steps, files };
+}
+
+const PACKS = new Map();
+const good = (p, age) =>
+  p?.v === PACK && p.apart && Array.isArray(p.steps) && Date.now() - p.at < age;
+const getJson = async (url, ms) => {
+  const res = await fetch(url, { signal: AbortSignal.timeout(ms) }).catch(() => null);
+  return res ? { status: res.status, body: await res.json().catch(() => null) } : null;
+};
+
+/** a project's pack, from the nearest place that has it @param {string} full */
+export async function packOf(full) {
+  const key = full.toLowerCase();
+  const had = PACKS.get(key);
+  if (had && Date.now() - had.at < TTL) return had.ready;
+  const ready = (async () => {
+    if (SELF()) {
+      if (guideOf(full)) {
+        const saved = await getJson(`${SAVED_PACKS}/${packName(full)}`, 3000);
+        if (good(saved?.body, 10 * DAY)) return saved.body;
+      }
+      const kept = await getJson(`${SELF()}/pack/${key}?v=${PACK}`, 50_000);
+      if (good(kept?.body, 8 * DAY)) return kept.body;
+      if (kept?.body?.why) throw new BentoError(kept.body.message, kept.body.why);
+    }
+    return makePack(full);
+  })();
+  PACKS.set(key, { at: Date.now(), ready });
+  while (PACKS.size > 300) PACKS.delete(PACKS.keys().next().value);
+  ready.catch(() => PACKS.delete(key));
+  return ready;
+}
+
+/** what a project is: its overview, and (for the card only) every step and file it can open */
+export async function takeApart(full) {
+  const { apart, steps, files } = await packOf(full);
+  return { answer: { ...apart, first: steps[0] || null }, carry: { steps, files } };
 }
 
 /** step n of the walk (1 is the first) */
 export async function walkStep(full, n) {
-  const project = await readProject(full);
-  const tour = guidedTour(/** @type {any} */ (withEntries(project.facts)));
-  if (!tour.length)
+  const { apart, steps, files } = await packOf(full);
+  if (!steps.length)
     throw new BentoError(`${full} is too small or too scattered for a walk.`, 'nowalk');
-  const i = Math.max(0, Math.min(tour.length - 1, Math.floor(n || 1) - 1));
+  const i = Math.max(0, Math.min(steps.length - 1, Math.floor(n || 1) - 1));
   return {
-    kind: 'walk_step',
-    repo: project.full,
-    walk: walkOf(project, tour),
-    step: stepOf(project, tour, i),
+    answer: {
+      kind: 'walk_step',
+      repo: apart.repo,
+      guided: apart.guided,
+      walk: apart.walk,
+      step: steps[i],
+    },
+    carry: { steps, files },
   };
 }
 
-/** a file, at a line or where its main thing is defined, with notes read from its code */
-export async function explainFile(full, path, line) {
-  const project = await readProject(full);
-  const p = String(path || '').replace(/^\/+/, '');
-  let text = project.texts.get(p);
-  if (text == null) {
-    text = await fetchText(project.full, p);
-    if (text == null) throw new BentoError(`Couldn’t find ${p} in ${project.full}.`, 'nofile');
-  }
+/** a file, at a line or where its main thing is defined, with notes read from its code (`most`: only the nearest) */
+function explain(project, p, text, line, most = 40) {
   const file = project.facts.files.find((f) => f.p === p);
-  const at = line || defLine(text, p, 'main') || 1;
-  const notes = walkFile(text.slice(0, 60000), file?.lang).slice(0, 40);
+  const at = line || defLine(text, p, 'main') || firstCode(text);
+  let notes = walkFile(text.slice(0, 400_000), file?.lang || core.langOf?.(p)).slice(0, 40);
+  if (notes.length > most)
+    notes = [...notes]
+      .sort((a, b) => Math.abs(a.from - at) - Math.abs(b.from - at))
+      .slice(0, most)
+      .sort((a, b) => a.from - b.from);
   return {
     kind: 'explain_file',
     repo: project.full,
@@ -386,6 +575,18 @@ export async function explainFile(full, path, line) {
     })),
     url: `${SITE}/try/?repo=${project.full}&file=${encodeURIComponent(p)}&line=${at}`,
   };
+}
+
+/** one file of a project, at a line */
+export async function explainFile(full, path, line) {
+  const project = await readProject(full);
+  const p = String(path || '').replace(/^\/+/, '');
+  let text = project.texts.get(p);
+  if (text == null) {
+    text = await fetchText(project.full, p);
+    if (text == null) throw new BentoError(`Couldn’t find ${p} in ${project.full}.`, 'nofile');
+  }
+  return explain(project, p, text, line);
 }
 
 /** "where would I change …?": from the words on screen to the code behind them */

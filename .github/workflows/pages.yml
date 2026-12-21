@@ -3,12 +3,17 @@ name: site
 # in the browser at /try (npm run build:web, src/web.js).
 on:
   workflow_dispatch:
+  # once a week with no change too: the saved lists and packs below are of projects that keep moving
+  schedule:
+    - cron: '23 9 * * 1'
   push:
     branches: [main]
     paths:
       [
         'site/**',
         'src/**',
+        'mcp/*.js',
+        'mcp/packs.mjs',
         'public/**',
         'index.html',
         'vite.config.js',
@@ -58,6 +63,12 @@ jobs:
       - name: Save the file lists of the projects the site links to
         continue-on-error: true
         run: node scripts/repo-lists.mjs _site/try/lists
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      # what the MCP server says about the projects people try first, worked out here so it doesn't have to (mcp/packs.mjs)
+      - name: Save the packs the MCP server answers from
+        continue-on-error: true
+        run: node mcp/packs.mjs _site/try/packs
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/configure-pages@v6

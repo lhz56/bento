@@ -57,10 +57,10 @@ ok(
 );
 
 assert.equal(apart.eli5, true, 'plain pictures are the default');
-assert.match(apart.picture, /toolbox/);
+assert.match(apart.picture, /receptionist/, 'Express has a guide');
+assert.ok(apart.guided && apart.walk.every((s) => s.name));
 assert.ok(apart.layers.length && apart.layers.every((l) => l.top.length && l.eli5 && l.real));
 assert.ok(apart.walk.every((s) => s.eli5));
-assert.ok(apart.first.noteEli5);
 ok(
   `…in plain words: “${apart.picture}”, ${apart.layers.length} layer(s), a quick check: ${apart.quiz ? 'yes' : 'none'}`,
 );
@@ -73,6 +73,19 @@ assert.ok(
   real.content[0].text.indexOf('In plain words') >
     real.content[0].text.indexOf('Fast, unopinionated'),
 );
+// the card gets the whole walk and the files it can open, and the AI's side stays small
+const carry = real._meta?.['bento/carry'];
+assert.equal(carry?.steps.length, apart.walk.length);
+assert.ok(apart.layers.flatMap((l) => l.top).every((p) => carry.files[p]?.code));
+assert.ok(JSON.stringify(real.structuredContent).length < 9000);
+ok(
+  `the card has all ${carry.steps.length} steps and ${Object.keys(carry.files).length} files with it`,
+);
+const curl = await call('take_apart', { repo: 'curl/curl' });
+assert.equal(curl.first.p, 'src/tool_main.c');
+const fast = await call('take_apart', { repo: 'fastapi/fastapi' });
+assert.equal(fast.what, 'lib');
+ok('curl starts at tool_main.c, FastAPI is a library');
 ok('eli5: false puts the real terms first');
 
 const app = await call('take_apart', { repo: 'shadcn-ui/taxonomy' });

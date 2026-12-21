@@ -97,9 +97,10 @@
           Your AI app sends Bento what it’s asked to look up: a public repo’s name, a file path or
           line, and the question it was asked about that repo (for example “the Sign In button”).
           Bento reads that public repo from GitHub and jsDelivr and sends back what it found. It
-          keeps a project it has read in memory for up to six hours so the next question is fast; it
-          stores nothing else, has no accounts and uses no AI of its own. It runs on Vercel, which
-          keeps standard request logs (such as the time and IP address of a request) under
+          keeps what it worked out about a public project (its walk and the lines shown) for up to a
+          week, so the next person gets it at once, and never your question; it stores nothing else,
+          has no accounts and uses no AI of its own. It runs on Vercel, which keeps standard request
+          logs (such as the time and IP address of a request) under
           <a href="https://vercel.com/legal/privacy-policy">its privacy policy</a>. Don’t send it
           private code or secrets: it only reads public projects.
         </p>
