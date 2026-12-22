@@ -358,12 +358,16 @@ function layerView(r) {
   ];
 }
 
+// a note further from the line than this is about something else
+const NEAR = 15;
+
 /** a file, opened from a layer */
 function fileView(r) {
   const p = view.p;
   const box = h('div', { class: 'file-view' });
   const show = (f) => {
     const near = [...(f.notes || [])]
+      .filter((x) => Math.abs(x.from - f.line) <= NEAR)
       .sort((a, b) => Math.abs(a.from - f.line) - Math.abs(b.from - f.line))
       .slice(0, 2)
       .sort((a, b) => a.from - b.from);
@@ -654,6 +658,7 @@ function whereCard(r) {
 
 function fileCard(r) {
   const near = [...(r.notes || [])]
+    .filter((x) => Math.abs(x.from - r.line) <= NEAR)
     .sort((a, b) => Math.abs(a.from - r.line) - Math.abs(b.from - r.line))
     .slice(0, 3)
     .sort((a, b) => a.from - b.from);

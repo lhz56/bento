@@ -471,7 +471,7 @@ async function apartOf(project, walked) {
 //   1. this copy's memory  2. the ones saved with the site (packs.mjs, for the projects people try first)
 //   3. the CDN, a day at a time: /pack/owner/name (server.js) works one out when it has none
 // Raise PACK when what's in a pack changes, so an old saved one isn't used.
-export const PACK = 1;
+export const PACK = 2;
 const DAY = 86400e3;
 const SAVED_PACKS = 'https://takeitapart.app/try/packs';
 export const packName = (full) => `${full.toLowerCase().replace('/', '__')}.json`;
@@ -546,11 +546,36 @@ export async function walkStep(full, n) {
   };
 }
 
+const NAMED_FN = /^(\s*)(?:[\w$]+\.)+([\w$]+)\s*=\s*(async\s+)?function\s*\*?\s*[\w$]*\s*\(/;
+
+/** the notes on the lines from `at` on, about as many as a card shows, with the comment just above them */
+function notesHere(text, at, lang) {
+  const lines = String(text || '').split('\n');
+  let top = at - 1;
+  while (top > 0 && at - top < 30 && /^\s*(\/\/|\/?\*|#)/.test(lines[top - 1])) top--;
+  // (`res.cookie = function (…)` makes cookie, said the way a plain function is)
+  const part = lines
+    .slice(top, at + 14)
+    .map((l) => l.replace(NAMED_FN, (_, sp, name, wait) => `${sp}${wait || ''}function ${name}(`));
+  return walkFile(part.join('\n'), lang)
+    .filter((n) => n.label !== 'Brings in' && n.from + top >= at)
+    .map((n) => ({ ...n, from: n.from + top, ...(n.to ? { to: n.to + top } : {}) }));
+}
+
 /** a file, at a line or where its main thing is defined, with notes read from its code (`most`: only the nearest) */
 function explain(project, p, text, line, most = 40) {
   const file = project.facts.files.find((f) => f.p === p);
   const at = line || defLine(text, p, 'main') || firstCode(text);
-  let notes = walkFile(text.slice(0, 400_000), file?.lang || core.langOf?.(p)).slice(0, 40);
+  const lang = file?.lang || core.langOf?.(p);
+  // (a file's notes name each kind of thing once, where it first shows up, so the part being looked at is
+  // read for itself too, and its notes come before the rest)
+  const here = notesHere(text, at, lang);
+  let notes = [
+    ...here,
+    ...walkFile(text.slice(0, 400_000), lang).filter((n) => !here.some((x) => x.from === n.from)),
+  ]
+    .slice(0, 40)
+    .sort((a, b) => a.from - b.from);
   if (notes.length > most)
     notes = [...notes]
       .sort((a, b) => Math.abs(a.from - at) - Math.abs(b.from - at))

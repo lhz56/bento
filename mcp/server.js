@@ -7,14 +7,14 @@
 // answer as JSON. handle() is the whole protocol; api/mcp.js and dev.mjs only carry requests to it.
 import * as engine from './engine.js';
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.3.1';
 const PROTOCOLS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 export const CARD_URI = 'ui://bento/card.html';
 export const CARD_MIME = 'text/html;profile=mcp-app';
 
 const INSTRUCTIONS = [
   'Bento reads public GitHub projects with no AI and answers with facts from the code: what a project is, its layers, a short walk through the files that matter, the exact lines behind a feature, a question that checks understanding, and a daily coding puzzle.',
-  'Use take_apart first for any "how does <repo> work / where do I start reading / explain this codebase" question, then walk_step to go through it a step at a time. Use where_to_change when someone asks where something is handled or would be changed. Use explain_file for a file (and line) they name. Use daily_puzzle when they want to practise.',
+  'Use take_apart first for any "how does <repo> work / where do I start reading / explain this codebase" question, then walk_step to go through it a step at a time. Use where_to_change when someone asks where something is handled or would be changed. Use explain_file for a file (and line) they name. Use daily_puzzle when they want to practise (hints, not the answer, unless they ask).',
   'How to teach with it: Bento shows the user a card with the facts, so don’t repeat the card. Start with the plain picture Bento gives (“In plain words”), then one or two real details from the lines it found, quoted with their file and line, then one question or a next step. Keep it short. Use real terms only when the user sounds experienced or asks; eli5: false asks Bento for real terms first.',
   'Bento only reads public repos by name: never send private code or secrets to it.',
 ].join('\n\n');
@@ -48,7 +48,7 @@ export const TOOLS = [
     name: 'take_apart',
     title: 'Take a project apart',
     description:
-      'Read a public GitHub repo and explain it: what it is (in plain words and real terms), its layers (what you see, the front door, the brains, memory) with their files, the tools it is built with, a short walk (3–5 files, in order) opened at the first step with the line that matters, and a question about its own code to check understanding. Use it whenever someone wants to understand, learn from or start reading a codebase.',
+      'Read a public GitHub repo and explain it: what it is (in plain words and real terms), its layers (what you see, the front door, the brains, memory) with their files, the tools it is built with, a short walk (3–5 files, in order) opened at the first step with the line that matters, and a question about its own code to check understanding. For understanding, learning from or starting to read a codebase.',
     inputSchema: {
       type: 'object',
       properties: { repo: REPO_ARG, eli5: ELI5_ARG },
@@ -62,7 +62,7 @@ export const TOOLS = [
     name: 'walk_step',
     title: 'Next step of the walk',
     description:
-      'One step of the walk through a repo (from take_apart): the file, the line that matters, what that line makes, and why this file is on the walk. Step 1 is where the project starts.',
+      'One step of the short walk through a repo: the file, the line that matters, what that line makes, and why this file is on the walk. Step 1 is where the project starts.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -124,7 +124,7 @@ export const TOOLS = [
     name: 'daily_puzzle',
     title: 'Today’s coding puzzle',
     description:
-      'Today’s Bento puzzle, the same one for everyone: a short coding problem with working starter code (each line in plain words), example tests and hints, and a link to solve and check it in the browser. Give hints, not the answer, unless asked.',
+      'Today’s Bento puzzle, the same one for everyone: a short coding problem with working starter code (each line in plain words), example tests and hints, and a link to solve and check it in the browser.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -231,8 +231,10 @@ function textOf(r, plain = true) {
         `${at(r.p, r.line)} in ${r.repo} (${r.lines} lines${r.used ? `, ${r.used} files use it` : ''})${r.role ? `: ${r.role}` : ''}.`,
         fence(numbered(r.code)),
         r.notes.length &&
-          `Read from its code:\n${r.notes
+          `Read from its code:\n${[...r.notes]
+            .sort((x, y) => Math.abs(x.from - r.line) - Math.abs(y.from - r.line))
             .slice(0, 14)
+            .sort((x, y) => x.from - y.from)
             .map(
               (n) =>
                 `- line ${n.from}${n.to && n.to !== n.from ? `–${n.to}` : ''}: ${plain && n.eli5 ? n.eli5 : n.text}`,

@@ -123,6 +123,10 @@ const file = await call('explain_file', {
   line: 748,
 });
 assert.equal(file.line, 748);
+assert.ok(
+  file.notes.some((n) => n.from === 748 && /^Makes cookie/.test(n.text)),
+  'the line asked about has its own note',
+);
 ok(`explain_file lib/response.js:748 with ${file.notes.length} notes`);
 
 const pz = await call('daily_puzzle', {});
