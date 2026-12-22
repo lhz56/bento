@@ -104,7 +104,7 @@ Already using a coding agent? In **Settings → Use Bento from your AI agent**, 
 
 ### Ask about any repo from ChatGPT or Claude.
 
-Add Bento to ChatGPT, Claude, Claude Code, Codex or Cursor with one address: `https://bento-mcp.vercel.app/mcp` ([setup](https://takeitapart.app/ai/)). Then ask “Take apart expressjs/express” or “In shadcn-ui/taxonomy, where would I change the Sign In button?” and Bento answers in the chat with a card: the project's parts, a short walk through the files that matter, and the exact lines behind a feature. It reads public repos only, with no AI of its own ([what it sees](https://takeitapart.app/privacy/), [code](mcp/)).
+Add Bento to ChatGPT, Claude, Claude Code, Codex or Cursor with one address: `https://mcp.takeitapart.app/mcp` ([setup](https://takeitapart.app/ai/)). Then ask “Take apart expressjs/express” or “In shadcn-ui/taxonomy, where would I change the Sign In button?” and Bento answers in the chat with a card: the project's parts, a short walk through the files that matter, and the exact lines behind a feature. It reads public repos only, with no AI of its own ([what it sees](https://takeitapart.app/privacy/), [code](mcp/)).
 
 ### Walk through a pull request.
 

@@ -252,7 +252,7 @@ Shortcuts go through `src/platform.js`: `mod(e)` is ⌘ on a Mac and Ctrl elsewh
 
 ## Bento in ChatGPT and Claude (the hosted MCP server)
 
-`mcp/` is Bento as a remote MCP server at `https://bento-mcp.vercel.app/mcp`, for ChatGPT (an app), Claude (a custom
+`mcp/` is Bento as a remote MCP server at `https://mcp.takeitapart.app/mcp`, for ChatGPT (an app), Claude (a custom
 connector) and any MCP client. It reads public repos only, by name, with the same engine as `/try`, and no AI:
 
 ```
