@@ -36,7 +36,7 @@
     <link rel="icon" href="/img/icon-96.png" type="image/png" sizes="96x96" />
     <link rel="icon" href="img/logo.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
-    <link rel="stylesheet" href="style.css?v=07d4b029c6" />
+    <link rel="stylesheet" href="style.css?v=8dbc7c5e86" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -113,6 +113,14 @@
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "No. Bento runs in your browser at takeitapart.app/try, on a computer, phone or iPad. The ready-made lessons and taking apart any public GitHub repo work there without an AI. The Mac app adds your own questions with your AI plan, private projects, and folders on your computer."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does Bento work inside Claude? Is there an MCP server?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Bento is in Claude’s directory as Bento Code, and it’s free with no sign-up. Ask Claude about any public GitHub project and Bento answers in the chat with a card. It’s an MCP server, so it also works in Claude Code, Codex, Cursor and other apps that support MCP."
                 }
               },
               {
@@ -417,6 +425,41 @@
         </div>
       </section>
 
+      <section class="feature" id="in-chat">
+        <div class="copy">
+          <h2>Bento works in Claude<span data-flag-slot="chatgpt-h"></span>, too.</h2>
+          <template data-flag="chatgpt" data-into="chatgpt-h"> and ChatGPT</template>
+          <p>
+            Ask about any public GitHub project. Bento reads the code and answers right in the chat,
+            with a card you can click through. Free, with no sign-up.
+          </p>
+          <div class="ctas chat">
+            <a class="btn sm" href="https://claude.ai/directory/connectors/bento-code"
+              >Add to Claude</a
+            >
+            <span data-flag-slot="chatgpt-b"></span>
+            <a class="btn ghost sm" href="/ai/">Claude Code, Codex, Cursor (MCP)</a>
+          </div>
+          <template data-flag="chatgpt" data-into="chatgpt-b"
+            ><a class="btn sm" href="https://chatgpt.com/plugins">Add to ChatGPT</a></template
+          >
+        </div>
+        <div class="window">
+          <div class="chrome" aria-hidden="true">
+            <i></i><i></i><i></i><span class="url">claude.ai</span>
+          </div>
+          <video
+            src="media/in-claude.mp4"
+            poster="media/in-claude.jpg"
+            muted
+            loop
+            playsinline
+            preload="none"
+            aria-label="Screen recording of Claude: asked how React works, Bento answers with a card and walks through the code step by step, then finds the lines behind a Sign In button"
+          ></video>
+        </div>
+      </section>
+
       <section class="feature" id="more">
         <div class="copy">
           <h2>And everything else.</h2>
@@ -522,6 +565,17 @@
             </p>
           </details>
           <details>
+            <summary>Does Bento work inside Claude? Is there an MCP server?</summary>
+            <p>
+              Yes. Bento is
+              <a href="https://claude.ai/directory/connectors/bento-code"
+                >in Claude’s directory as Bento Code</a
+              >, and it’s free with no sign-up. Ask Claude about any public GitHub project and Bento
+              answers in the chat with a card. It’s an MCP server, so it also works in Claude Code,
+              Codex, Cursor and other apps that support MCP. <a href="/ai/">How to set it up</a>.
+            </p>
+          </details>
+          <details>
             <summary>Which projects can I take apart?</summary>
             <p>
               Any public repository on GitHub, from a small script to the Linux kernel. Bento
@@ -614,6 +668,6 @@
       </p>
     </footer>
 
-    <script src="main.js?v=0e6e39fde4" defer></script>
+    <script src="main.js?v=da94c2a7b9" defer></script>
   </body>
 </html>

@@ -330,6 +330,13 @@ h2 {
   color: var(--fg-2);
 }
 
+.ctas.chat {
+  margin-top: 24px;
+}
+.ctas.chat > span:empty {
+  display: none;
+}
+
 /* tabs */
 .tabs {
   display: flex;

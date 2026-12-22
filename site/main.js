@@ -5,6 +5,16 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// things that aren't out yet: a <template data-flag="x"> joins the page only when x is true here, so nobody reads about
+// it early. To look at one before then, add ?preview=x to the address.
+// chatgpt: Bento Code is in OpenAI's review. Turn it on once it's published there.
+const FLAGS = { chatgpt: false };
+const preview = new URLSearchParams(location.search).get('preview');
+$$('template[data-flag]').forEach((t) => {
+  if (!FLAGS[t.dataset.flag] && preview !== t.dataset.flag) return;
+  $(`[data-flag-slot="${t.dataset.into}"]`)?.replaceWith(t.content.cloneNode(true));
+});
+
 // recordings: play in view, pause out of it
 const vids = new IntersectionObserver(
   (es) =>
