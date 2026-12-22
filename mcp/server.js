@@ -334,7 +334,16 @@ export async function handle(msg, ctx) {
             title: 'Bento',
             version: VERSION,
             websiteUrl: engine.SITE,
-            icons: [{ src: `${engine.SITE}/favicon.ico`, mimeType: 'image/x-icon' }],
+            // (a PNG first: some chat apps can't show an .ico)
+            icons: [
+              {
+                src: `${engine.SITE}/img/apple-touch-icon.png`,
+                mimeType: 'image/png',
+                sizes: ['180x180'],
+              },
+              { src: `${engine.SITE}/img/icon-96.png`, mimeType: 'image/png', sizes: ['96x96'] },
+              { src: `${engine.SITE}/favicon.ico`, mimeType: 'image/x-icon' },
+            ],
           },
           instructions: INSTRUCTIONS,
         });
