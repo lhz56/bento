@@ -201,6 +201,8 @@ ${body}
         <a href="/compare/">Bento vs DeepWiki</a>
         <a href="/badge/">Badge for your README</a>
         <a href="/#faq">FAQ</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="/terms/">Terms</a>
         <a href="https://github.com/lhz56/bento/issues">Report a problem</a>
       </nav>
       <p class="count-note">

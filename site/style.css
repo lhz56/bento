@@ -352,6 +352,7 @@ h2 {
   background: var(--bg-2);
 }
 .tabs button {
+  flex: none;
   position: relative;
   overflow: hidden;
   height: 36px;
@@ -646,6 +647,11 @@ h2 {
   }
   .tabs {
     justify-content: flex-start;
+    gap: 2px;
+  }
+  .tabs button {
+    padding: 0 8px;
+    font-size: 13px;
   }
   .facts {
     grid-template-columns: 1fr;

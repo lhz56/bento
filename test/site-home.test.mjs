@@ -198,7 +198,9 @@ check(
 check(
   (hero.match(/data-dl/g) || []).length >= 1 &&
     /closest\('\.hero \.ctas, \.last \.ctas'\)/.test(main) &&
-    /\$\('\.hero \.fine'\)/.test(main),
+    // (the download's own line, never the one under the recording)
+    /\$\('\.hero \.fine:not\(\.made\)'\)/.test(main) &&
+    /class="fine made"/.test(hero),
   'main.js still picks the download for the visitor’s computer',
 );
 const ids = new Set([...home.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));

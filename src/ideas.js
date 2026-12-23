@@ -263,7 +263,7 @@ export const IDEAS = [
     vs: 'comparing raw audio samples',
     lang: 'python',
     repo: null,
-    link: 'https://www.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf',
+    link: 'https://www.princeton.edu/~cuff/ele201/files/Wang03-shazam.pdf',
     brief:
       'Avery Li-Chun Wang’s 2003 paper "An Industrial-Strength Audio Search Algorithm" describes Shazam’s method: turn audio into a spectrogram, keep only the strongest peaks (a "constellation map"), then pair nearby peaks and hash each pair as (frequency1, frequency2, time gap). Matching a clip means looking up those hashes and checking that many matches agree on the same time offset. Peaks survive background noise far better than raw waveforms.',
     code: 'Skip real audio: make a fake "song" as a list of (time, frequency) peaks for 3 songs. Build a hash index of peak pairs → (song, time). Take a 10-step slice of one song, drop 30% of its peaks and add random noise peaks, then vote by (song, offset). show() votes per song as bars. Contrast with naive exact matching of the slice, which fails with noise.',
@@ -281,7 +281,7 @@ export const IDEAS = [
     vs: 'a perfectly random shuffle',
     lang: 'javascript',
     repo: null,
-    link: 'https://engineering.atspotify.com/2014/02/how-to-shuffle-songs',
+    link: 'https://web.archive.org/web/20231228205625/https://engineering.atspotify.com/2014/02/how-to-shuffle-songs/',
     brief:
       'In a 2014 Spotify engineering blog post ("How to shuffle songs?"), Lukáš Poláček explained that listeners complained shuffle was not random because truly random orders often clump songs by the same artist. Spotify switched to an algorithm that spreads each artist’s songs roughly evenly across the playlist (with random offsets), inspired by dithering. A Fisher–Yates shuffle is the standard truly-random shuffle.',
     code: 'Make a playlist of 20 songs from 4 artists with uneven counts. Shuffle it with Fisher–Yates and with a "spread" shuffle (place each artist’s songs at even intervals with a random offset and jitter, then sort by position). Count back-to-back same-artist pairs for each over 200 trials and show() the averages as bars; also show() one sample order of each as a grid coloured by artist name.',
@@ -430,7 +430,7 @@ export const IDEAS = [
     vs: 'collecting every followed account’s posts when you open the app',
     lang: 'python',
     repo: null,
-    link: 'https://www.infoq.com/presentations/Twitter-Timelines-Scale/',
+    link: 'https://www.infoq.com/presentations/Twitter-Timeline-Scalability/',
     brief:
       'In the 2012 talk "Timelines at Scale", Twitter engineer Raffi Krikorian described fan-out on write: when someone tweets, the tweet ID is inserted into the in-memory (Redis) home timeline of each follower, so reading a timeline is a quick lookup. For accounts with huge follower counts this fan-out is too expensive, so their tweets are merged in at read time instead (a hybrid approach). The trade-off: more work and memory at write time in exchange for fast reads, which vastly outnumber writes.',
     code: 'Simulate 200 users following random others, plus one celebrity followed by everyone. Implement: (a) fan-out on read: build a timeline by scanning everyone you follow; (b) fan-out on write: push each post into followers’ timelines; (c) hybrid: fan-out on write except the celebrity, whose posts are merged at read time. Count work units for 500 posts and 5,000 timeline reads, and show() write work and read work for all three as bars.',

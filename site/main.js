@@ -307,7 +307,7 @@ if (handheld || otherComputer) {
   if (windows || linux) $('.hero .fine.also')?.remove();
   const eyebrow = $('.hero .eyebrow');
   if (eyebrow) eyebrow.textContent = 'Free and open source · in your browser';
-  const fine = $('.hero .fine');
+  const fine = $('.hero .fine:not(.made)');
   if (fine)
     fine.textContent = windows
       ? 'The Windows app is an early build and not signed yet, so Windows asks before it runs. No account needed.'
