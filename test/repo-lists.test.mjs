@@ -71,7 +71,7 @@ test('a list GitHub cut short is filled in with the project’s main folders', a
     [blob('agents/a.py'), blob('base/half.cc')],
     async (sha, deep) => {
       asked.push(sha);
-      return deep ? [blob('main.cc')] : [...top, blob('README.md')];
+      return { tree: deep ? [blob('main.cc')] : [...top, blob('README.md')] };
     },
     3,
   );
@@ -85,6 +85,18 @@ test('a list GitHub cut short is filled in with the project’s main folders', a
     'chrome/main.cc',
     'content/main.cc',
   ]);
+  // (zlib is still missing: the project's own code, so what it is can't be told)
+  assert.deepEqual([sizes.cut, sizes.part], [true, true]);
+  // with every folder that matters in, it's a whole project again, and only its count is "at least"
+  const enough = await fillTree(
+    [blob('agents/a.py'), blob('base/half.cc')],
+    async (sha, deep) => ({
+      tree: deep ? [blob('main.cc')] : top,
+      truncated: sha === 'sha-docs',
+    }),
+    12,
+  );
+  assert.deepEqual([enough.cut, enough.part], [true, false]);
   // GitHub not answering the second time: what came is still there
   assert.equal((await fillTree([blob('a/b.js')], async () => null)).size, 1);
 });

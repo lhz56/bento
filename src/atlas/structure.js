@@ -11,7 +11,7 @@ import { areaOf, projectParts, READS_IMPORTS } from './analyze.js';
  *   then?: string }} Entry
  * @typedef {{ files: FileFact[], entries?: Entry[], entryConf?: 'sure' | 'likely' | 'unsure', kind?: string,
  *   mainPart?: string, family?: string[], parts?: { dir: string, name: string, kind: string }[], langs?: Record<string, number>,
- *   readOf?: number, readOfMore?: boolean, readme?: string, sig?: any, name?: string }} Facts
+ *   readOf?: number, readOfMore?: boolean, part?: boolean, readme?: string, sig?: any, name?: string }} Facts
  * @typedef {{ p: string, why?: string, line?: number, then?: string, note?: string, step?: number }} Found
  * @typedef {'start' | 'first' | 'flow' | 'overview' | 'search'} Intent
  */
@@ -379,7 +379,7 @@ export function overviewAnswer(facts, meta = {}, tools = []) {
   ];
   const kind = KIND[facts.kind || ''];
   // (too big for GitHub to list whole: what it is can't be told from the part that came)
-  if (facts.readOfMore)
+  if (facts.part)
     return {
       intent: 'overview',
       conf: 'unsure',

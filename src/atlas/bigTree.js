@@ -10,6 +10,7 @@
  */
 export function partOnly(facts) {
   facts.readOfMore = true;
+  facts.part = true;
   facts.kind = null;
   facts.entries = [];
   facts.entryConf = 'unsure';
@@ -39,28 +40,55 @@ const worth = (dirs, max) => {
 /**
  * The files of a list GitHub cut short, with the missing folders asked for.
  * @param {{ path: string, type: string, size?: number }[]} tree the entries that came
- * @param {(sha: string, deep: boolean) => Promise<any[] | null>} ask one tree's entries by its name (null if it fails)
+ * @param {(sha: string, deep: boolean) => Promise<{ tree: any[], truncated?: boolean } | null>} ask one tree by its
+ *   name (null if it fails)
  * @param {number} [max] how many folders to ask for
- * @returns {Promise<Map<string, number>>} path → size
+ * @returns {Promise<Map<string, number> & { cut?: boolean, part?: boolean }>} path → size. cut: some files are still
+ *   missing, so the count is "at least". part: some of the project's own code is, not only its tests and docs.
  */
-export async function fillTree(tree, ask, max = 8) {
+export async function fillTree(tree, ask, max = 12) {
   const sizes = new Map(tree.filter((x) => x.type === 'blob').map((x) => [x.path, x.size || 0]));
-  const top = await ask('HEAD', false);
-  if (!top) return sizes;
-  for (const x of top) if (x.type === 'blob') sizes.set(x.path, x.size || 0);
-  // (the list goes in order: every folder up to the last one that came is whole, that one may be cut in the middle)
-  const seen = [
-    ...new Set(tree.filter((x) => x.path.includes('/')).map((x) => x.path.split('/')[0])),
-  ];
-  const whole = new Set(seen.slice(0, -1));
-  const missing = top.filter((x) => x.type === 'tree' && !whole.has(x.path));
-  const sha = new Map(missing.map((x) => [x.path, x.sha]));
-  await Promise.all(
-    worth([...sha.keys()], max).map(async (dir) => {
-      const inside = await ask(/** @type {string} */ (sha.get(dir)), true);
-      for (const x of inside || [])
-        if (x.type === 'blob') sizes.set(`${dir}/${x.path}`, x.size || 0);
-    }),
-  );
-  return sizes;
+  /** folders that are still short of files @type {string[]} */
+  const missing = [];
+  let left = max;
+  // one folder whose list came short ('' is the whole project): its own files, then the folders in it that didn't come.
+  // One of those can be short too (a repo that keeps everything in packages/): then the same again, inside it.
+  /** @param {string} at @param {string} name @param {{ path: string, type: string }[]} came @param {number} deep */
+  const fill = async (at, name, came, deep) => {
+    const own = await ask(name, false);
+    if (!own) return void missing.push(at);
+    for (const x of own.tree) if (x.type === 'blob') sizes.set(at + x.path, x.size || 0);
+    // (the list goes in order: every folder up to the last one that came is whole, that one may be cut in the middle)
+    const seen = new Set(
+      came.filter((x) => x.path.includes('/')).map((x) => x.path.slice(0, x.path.indexOf('/'))),
+    );
+    const whole = new Set([...seen].slice(0, -1));
+    const sha = new Map(
+      own.tree.filter((x) => x.type === 'tree' && !whole.has(x.path)).map((x) => [x.path, x.sha]),
+    );
+    const now = worth([...sha.keys()], Math.max(0, left));
+    left -= now.length;
+    for (const dir of sha.keys()) if (!now.includes(dir)) missing.push(at + dir);
+    /** @type {[string, any[]][]} */
+    const short = [];
+    await Promise.all(
+      now.map(async (dir) => {
+        const inside = await ask(/** @type {string} */ (sha.get(dir)), true);
+        for (const x of inside?.tree || [])
+          if (x.type === 'blob') sizes.set(`${at}${dir}/${x.path}`, x.size || 0);
+        if (inside?.truncated) short.push([dir, inside.tree]);
+        else if (!inside) missing.push(at + dir);
+      }),
+    );
+    for (const [dir, inside] of short)
+      if (deep > 0 && left > 1 && !ASIDE.test(dir)) {
+        left--;
+        await fill(`${at}${dir}/`, /** @type {string} */ (sha.get(dir)), inside, deep - 1);
+      } else missing.push(at + dir);
+  };
+  await fill('', 'HEAD', tree, 1);
+  return Object.assign(sizes, {
+    cut: missing.length > 0,
+    part: missing.some((p) => !p.split('/').some((dir) => ASIDE.test(dir))),
+  });
 }

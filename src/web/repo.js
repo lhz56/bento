@@ -118,19 +118,34 @@ export async function nearby(full) {
   return same[0] && same[0].stargazers_count >= 100 ? same[0].full_name : null;
 }
 
+/**
+ * The file list saved with the site (scripts/repo-lists.mjs): the projects it links to and other well-known big ones,
+ * which jsDelivr won't list (over 50 MB: Node, Next.js, Django…) and GitHub may cut short.
+ * @param {string} full @returns {Promise<(Map<string, number> & { cut?: boolean, part?: boolean }) | null>}
+ */
+async function savedList(full) {
+  const res = await fetch(`./lists/${listName(full)}`).catch(() => null);
+  const list = res?.ok ? await res.json().catch(() => null) : null;
+  return Array.isArray(list?.files)
+    ? Object.assign(new Map(list.files), { cut: !!list.cut, part: !!list.part })
+    : null;
+}
+
 /** every file's path and size @returns {Promise<Map<string, number>>} */
 async function listFiles(full) {
   const res = await ask(`${API}/${full}/git/trees/HEAD?recursive=1`);
   if (res.ok) {
     const { tree, truncated } = await res.json();
+    // (cut short: the site's saved list is whole for the big projects people know, and costs no requests)
     if (truncated) {
-      const more = await fillTree(tree, async (sha, deep) => {
+      const list = await savedList(full);
+      if (list) return list;
+      return fillTree(tree, async (sha, deep) => {
         const r = await gh(`${API}/${full}/git/trees/${sha}${deep ? '?recursive=1' : ''}`).catch(
           () => null,
         );
-        return r?.ok ? (await r.json()).tree : null;
+        return r?.ok ? r.json() : null;
       });
-      return Object.assign(more, { cut: true });
     }
     return new Map(tree.filter((x) => x.type === 'blob').map((x) => [x.path, x.size || 0]));
   }
@@ -153,14 +168,8 @@ async function listFiles(full) {
     const { files } = await mirror.json();
     return new Map(files.map((f) => [f.name.replace(/^\//, ''), f.size || 0]));
   }
-  // the mirror won't list a project over 50 MB (Node, Next.js, Django…): the projects the site links to have
-  // their file list saved with the site (scripts/repo-lists.mjs)
-  const saved = await fetch(`./lists/${listName(full)}`).catch(() => null);
-  if (saved?.ok) {
-    const list = await saved.json().catch(() => null);
-    if (Array.isArray(list?.files))
-      return Object.assign(new Map(list.files), { saved: true, cut: !!list.cut });
-  }
+  const saved = await savedList(full);
+  if (saved) return Object.assign(saved, { saved: true });
   const reset = +res.headers.get('x-ratelimit-reset') * 1000;
   const mins = reset > Date.now() ? Math.ceil((reset - Date.now()) / 60000) : 0;
   // (when the limit lifts is known: the page tries again by itself then)
@@ -239,7 +248,9 @@ export async function analyze(root, name) {
     name,
     max: MAX_FILES,
   });
-  if (/** @type {any} */ (sizes).cut) partOnly(facts);
+  // (GitHub didn't list every file: the count on the map is "at least")
+  if (/** @type {any} */ (sizes).cut) facts.readOfMore = true;
+  if (/** @type {any} */ (sizes).part) partOnly(facts);
   if (!facts.files.length) throw fail(`There’s no code in ${full} that Bento can read.`, 'empty');
   return facts;
 }

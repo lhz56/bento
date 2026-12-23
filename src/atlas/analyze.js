@@ -394,10 +394,10 @@ export function mainLanguage(facts, github) {
 /**
  * One honest line when the picture is only a map by folder: Bento can't follow this language's imports, or GitHub
  * listed only part of the project.
- * @param {{ langs?: Record<string, number>, readOfMore?: boolean }} facts @param {string | null} [github]
+ * @param {{ langs?: Record<string, number>, part?: boolean }} facts @param {string | null} [github]
  */
 export function mapNote(facts, github) {
-  if (facts.readOfMore)
+  if (facts.part)
     return 'GitHub lists only part of a project this big, so this is a map of some of its folders.';
   const main = mainLanguage(facts, github);
   if (!main || READS_IMPORTS.has(main) || MARKUP.has(main)) return '';

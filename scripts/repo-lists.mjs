@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
+import { fillTree } from '../src/atlas/bigTree.js';
+
 const require = createRequire(import.meta.url);
 const core = require('../electron/atlas-core.cjs');
 const out = process.argv[2];
@@ -83,20 +85,30 @@ for (const full of [...repos].sort()) {
     continue;
   }
   const { tree, truncated } = await res.json();
-  // (too big for GitHub to list whole, over 10 MB of names: Bento reads part of it live instead)
-  if (truncated) {
-    console.warn(`${full}: too big to save`);
-    continue;
-  }
+  // (GitHub stops short of the end of a long list: the folders it left out are asked for one by one)
+  const all = truncated
+    ? await fillTree(
+        tree,
+        async (sha, deep) => {
+          const r = await fetch(
+            `https://api.github.com/repos/${full}/git/trees/${sha}${deep ? '?recursive=1' : ''}`,
+            { headers },
+          ).catch(() => null);
+          return r?.ok ? r.json() : null;
+        },
+        40,
+      )
+    : new Map(tree.filter((x) => x.type === 'blob').map((x) => [x.path, x.size || 0]));
+  const { cut, part } = /** @type {any} */ (all);
   // (what /try would keep of it anyway: no deeper than 13 folders, nothing it skips)
-  const files = tree
-    .filter((x) => x.type === 'blob')
-    .filter((x) => {
-      const parts = x.path.split('/');
-      return parts.length <= 13 && !parts.some(core.skipName);
-    })
-    .map((x) => [x.path, x.size || 0]);
-  fs.writeFileSync(path.join(out, listName(full)), JSON.stringify({ full, at: Date.now(), files }));
+  const files = [...all].filter(([p]) => {
+    const parts = p.split('/');
+    return parts.length <= 13 && !parts.some(core.skipName);
+  });
+  if (cut)
+    console.warn(`${full}: ${part ? 'only part of it' : 'all but some tests or docs'} listed`);
+  const list = { full, at: Date.now(), files, ...(cut ? { cut } : {}), ...(part ? { part } : {}) };
+  fs.writeFileSync(path.join(out, listName(full)), JSON.stringify(list));
   saved++;
 }
 console.log(`${saved} of ${repos.size} file lists saved in ${out}`);

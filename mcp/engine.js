@@ -86,19 +86,17 @@ async function listFiles(full) {
   const res = await gh(`${API}/${full}/git/trees/HEAD?recursive=1`).catch(() => null);
   if (res?.ok) {
     const { tree, truncated } = await res.json();
-    if (truncated) {
-      const more = await fillTree(
+    if (truncated)
+      return fillTree(
         tree,
         async (sha, deep) => {
           const r = await gh(`${API}/${full}/git/trees/${sha}${deep ? '?recursive=1' : ''}`).catch(
             () => null,
           );
-          return r?.ok ? (await r.json()).tree : null;
+          return r?.ok ? r.json() : null;
         },
-        token() ? 16 : 6,
+        token() ? 30 : 6,
       );
-      return Object.assign(more, { cut: true });
-    }
     return new Map(tree.filter((x) => x.type === 'blob').map((x) => [x.path, x.size || 0]));
   }
   if (res?.status === 404)
@@ -119,7 +117,8 @@ async function listFiles(full) {
   );
   if (saved?.ok) {
     const list = await saved.json().catch(() => null);
-    if (Array.isArray(list?.files)) return Object.assign(new Map(list.files), { cut: !!list.cut });
+    if (Array.isArray(list?.files))
+      return Object.assign(new Map(list.files), { cut: !!list.cut, part: !!list.part });
   }
   throw new BentoError('GitHub is busy right now. Try again in a few minutes.', 'rate');
 }
@@ -166,7 +165,9 @@ export async function readProject(full) {
       name,
       max: MAX_FILES,
     });
-    if (/** @type {any} */ (sizes).cut) partOnly(facts);
+    if (/** @type {any} */ (sizes).cut) facts.readOfMore = true;
+    // (a project with a guide of its own says what it is and where it starts)
+    if (/** @type {any} */ (sizes).part && !guideOf(full)) partOnly(facts);
     if (!facts.files.length)
       throw new BentoError(`There’s no code in ${full} that Bento can read.`, 'empty');
     return { full: meta.full || full, meta, facts, texts, all: all.length };
@@ -437,7 +438,7 @@ async function apartOf(project, walked) {
     summary: over.a,
     picture:
       guide?.simple ||
-      (facts.readOfMore
+      (facts.part
         ? `${title} is like a whole city. This is a look at a few of its streets, not a map of all of it.`
         : eli5.projectPicture(facts.kind, title)),
     files: facts.files.length,
