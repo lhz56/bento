@@ -319,6 +319,10 @@ export async function checkWhereToChange({
       await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
       await page.setViewportSize({ width: 320, height: 720 });
       try {
+        // (the phone's page takes over a moment after the resize, with a panel of its own: typing before that is lost)
+        await page.locator('.app.phone .ph-where .where-change').waitFor();
+        const head = panel.locator('.wc-head');
+        if (!(await panel.locator('.wc-ask input').count())) await head.click();
         const box = panel.locator('.wc-ask input');
         await box.fill('the Create account button');
         await box.press('Enter');
