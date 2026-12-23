@@ -1,10 +1,11 @@
 // Learn on the web version: where the demo (Showcase.jsx) ends, and where someone who has seen it
 // starts. A box for any GitHub project, and a few to open with one press.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { api } from '../bridge.js';
 import { bestBuiltin, projectNames, namesALesson } from '../findProject.js';
 import { t } from '../i18n.js';
 import { DOWNLOAD, needsMac, used } from '../web.js';
-import { invalidPull, parsePull, PULL_HELP } from '../atlas/githubLinks.js';
+import { invalidPull, otherHost, parseOwner, parsePull, PULL_HELP } from '../atlas/githubLinks.js';
 import { forProjects } from '../atlas/changeChallenges.js';
 import { useFollowing } from '../hooks/useFollowing.js';
 import ChallengePick from './ChallengePick.jsx';
@@ -23,6 +24,44 @@ const KNOWN = [
 const IOS = /iPhone|iPad/.test(navigator.userAgent);
 const STANDALONE =
   matchMedia('(display-mode: standalone)').matches || /** @type {any} */ (navigator).standalone;
+
+/**
+ * The best-known projects of the person or team whose GitHub page was pasted.
+ * @param {string | null} owner @returns {{ items: any[] | null, error: string | null }}
+ */
+function useTheirs(owner) {
+  const [got, setGot] = useState(
+    /** @type {{ owner: string | null, items: any[] | null, error: string | null }} */ ({
+      owner: null,
+      items: null,
+      error: null,
+    }),
+  );
+  useEffect(() => {
+    if (!owner) return undefined;
+    let live = true;
+    // (typed by hand, it changes with every letter: asked once it's been still a moment)
+    const timer = setTimeout(() => {
+      api
+        .ghSearch(`user:${owner}`, { limit: 6 })
+        .then((items) => live && setGot({ owner, items, error: null }))
+        .catch(
+          (e) =>
+            live &&
+            setGot({
+              owner,
+              items: /\(422\)/.test(e.message) ? [] : null,
+              error: /\(422\)/.test(e.message) ? null : e.message,
+            }),
+        );
+    }, 350);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [owner]);
+  return got.owner === owner ? got : { items: null, error: null };
+}
 
 export default function WebStart({
   builtins,
@@ -53,10 +92,15 @@ export default function WebStart({
   const value = text.trim();
   const repo = parseRepo(value);
   const badPull = invalidPull(value);
-  const site = !repo && parseSite(value);
+  const elsewhere = !repo ? otherHost(value) : null;
+  const owner = !repo ? parseOwner(value) : null;
+  const theirs = useTheirs(owner);
+  const site = !repo && !elsewhere && parseSite(value);
   const ready =
     !repo &&
     !badPull &&
+    !elsewhere &&
+    !owner &&
     !site &&
     value.length > 5 &&
     !projectNames(value).some((n) => !namesALesson(n, builtins))
@@ -64,7 +108,7 @@ export default function WebStart({
       : null;
   const go = (e) => {
     e.preventDefault();
-    if (!value || badPull) return box.current?.focus();
+    if (!value || badPull || elsewhere || owner) return box.current?.focus();
     const blob = parseBlob(value);
     setText('');
     box.current?.blur();
@@ -95,7 +139,7 @@ export default function WebStart({
             spellCheck={false}
             enterKeyHint="go"
           />
-          <button className="wst-go" disabled={!value || badPull}>
+          <button className="wst-go" disabled={!value || badPull || !!elsewhere || !!owner}>
             {parsePull(value) ? t('Review') : repo ? t('Open') : t('Go')}
           </button>
         </form>
@@ -103,6 +147,48 @@ export default function WebStart({
           <p className="pull-help" id="web-pull-help" role="status">
             {PULL_HELP}
           </p>
+        )}
+        {elsewhere && (
+          <p className="pull-help" role="status">
+            {elsewhere}
+          </p>
+        )}
+        {owner && (
+          <div className="wst-theirs" role="status">
+            {theirs.error ? (
+              <p className="pull-help">{theirs.error}</p>
+            ) : !theirs.items ? (
+              <p className="pull-help">
+                {t('Looking for projects by')} {owner}…
+              </p>
+            ) : !theirs.items.length ? (
+              <p className="pull-help">
+                {owner} {t('has no public projects on GitHub.')}
+              </p>
+            ) : (
+              <>
+                <p className="pull-help">
+                  {t('Pick a project by')} <b>{owner}</b>
+                </p>
+                <div className="wst-known">
+                  {theirs.items.map((r) => (
+                    <button
+                      key={r.full}
+                      type="button"
+                      onClick={() => {
+                        choose('paste');
+                        setText('');
+                        onOpenRepo(r.full);
+                      }}
+                    >
+                      <b>{r.full.split('/')[1]}</b>
+                      <span>{r.description || r.language || r.full}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
         )}
         <Updates projects={projects} onOpen={onOpenRepo} compact />
         <Yours projects={yours} onOpen={onOpenYours || onOpenRepo} />

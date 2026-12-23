@@ -12,6 +12,47 @@ const core = require('../electron/atlas-core.cjs');
 const out = process.argv[2];
 if (!out) throw new Error('usage: node scripts/repo-lists.mjs <out dir>');
 
+// projects people know that jsDelivr won't list (checked December 2026)
+const BIG = [
+  'PostHog/posthog',
+  'angular/angular',
+  'apache/spark',
+  'appwrite/appwrite',
+  'bevyengine/bevy',
+  'blender/blender',
+  'calcom/cal.com',
+  'denoland/deno',
+  'elastic/elasticsearch',
+  'facebook/react-native',
+  'flutter/flutter',
+  'freeCodeCamp/freeCodeCamp',
+  'getsentry/sentry',
+  'ghostty-org/ghostty',
+  'godotengine/godot',
+  'golang/go',
+  'google-gemini/gemini-cli',
+  'grafana/grafana',
+  'home-assistant/core',
+  'huggingface/transformers',
+  'immich-app/immich',
+  'kubernetes/kubernetes',
+  'langgenius/dify',
+  'microsoft/vscode',
+  'n8n-io/n8n',
+  'neovim/neovim',
+  'odoo/odoo',
+  'opencv/opencv',
+  'oven-sh/bun',
+  'python/cpython',
+  'pytorch/pytorch',
+  'rust-lang/rust',
+  'supabase/supabase',
+  'tensorflow/tensorflow',
+  'torvalds/linux',
+  'twentyhq/twenty',
+  'zed-industries/zed',
+];
+
 // every project a page on the site opens in /try
 const walk = (dir) =>
   fs
@@ -21,6 +62,8 @@ const repos = new Set();
 for (const f of walk('site').filter((f) => f.endsWith('.html')))
   for (const m of fs.readFileSync(f, 'utf8').matchAll(/try\/\?repo=([\w.-]+\/[\w.-]+)/g))
     repos.add(m[1]);
+// and the big ones people paste that no page links to (jsDelivr refuses each of these)
+for (const full of BIG) repos.add(full);
 
 /** the name a list is saved under: the same for any capitals (src/web/repo.js listName) */
 const listName = (full) => `${full.toLowerCase().replace('/', '__')}.json`;
@@ -39,7 +82,12 @@ for (const full of [...repos].sort()) {
     console.warn(`${full}: ${res?.status || 'unreachable'}`);
     continue;
   }
-  const { tree } = await res.json();
+  const { tree, truncated } = await res.json();
+  // (too big for GitHub to list whole, over 10 MB of names: Bento reads part of it live instead)
+  if (truncated) {
+    console.warn(`${full}: too big to save`);
+    continue;
+  }
   // (what /try would keep of it anyway: no deeper than 13 folders, nothing it skips)
   const files = tree
     .filter((x) => x.type === 'blob')

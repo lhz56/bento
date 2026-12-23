@@ -58,6 +58,50 @@ test('a big project the site links to opens from its saved file list, any capita
   assert.ok(facts.files.some((f) => f.p === 'lib/app.js'));
 });
 
+test('a list GitHub cut short is filled in with the project’s main folders', async () => {
+  const { fillTree } = await import('../src/atlas/bigTree.js');
+  const asked = [];
+  const blob = (path) => ({ path, type: 'blob', size: 5 });
+  const top = ['agents', 'base', 'chrome', 'content', 'docs', 'zlib'].map((path) => ({
+    path,
+    type: 'tree',
+    sha: `sha-${path}`,
+  }));
+  const sizes = await fillTree(
+    [blob('agents/a.py'), blob('base/half.cc')],
+    async (sha, deep) => {
+      asked.push(sha);
+      return deep ? [blob('main.cc')] : [...top, blob('README.md')];
+    },
+    3,
+  );
+  // (agents came whole; base was where the list stopped, so it's asked for again)
+  assert.deepEqual(asked, ['HEAD', 'sha-base', 'sha-chrome', 'sha-content']);
+  assert.deepEqual([...sizes.keys()].sort(), [
+    'README.md',
+    'agents/a.py',
+    'base/half.cc',
+    'base/main.cc',
+    'chrome/main.cc',
+    'content/main.cc',
+  ]);
+  // GitHub not answering the second time: what came is still there
+  assert.equal((await fillTree([blob('a/b.js')], async () => null)).size, 1);
+});
+
+test('links that aren’t a GitHub project say so, or show whose projects they are', async () => {
+  const { otherHost, parseOwner } = await import('../src/atlas/githubLinks.js');
+  assert.match(otherHost('https://gitlab.com/gitlab-org/gitlab'), /GitLab/);
+  assert.match(otherHost('codeberg.org/forgejo/forgejo'), /Codeberg/);
+  for (const s of ['https://github.com/a/b', 'https://stripe.com', 'gitlab.com', 'how git works'])
+    assert.equal(otherHost(s), null, s);
+  assert.equal(parseOwner('https://github.com/lhz56'), 'lhz56');
+  assert.equal(parseOwner('github.com/orgs/vercel/repositories'), 'vercel');
+  assert.equal(parseOwner('https://github.com/lhz56?tab=repositories'), 'lhz56');
+  for (const s of ['https://github.com/a/b', 'github.com/trending', 'lhz56', 'github.com'])
+    assert.equal(parseOwner(s), null, s);
+});
+
 test('one with no saved list still says when GitHub will let it try again', async () => {
   lists = new Map();
   await assert.rejects(

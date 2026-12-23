@@ -2,6 +2,7 @@
 // jsDelivr, a public mirror, when GitHub's hourly limit for this connection is used up). The reading itself is the Mac
 // app's (electron/atlas-core.cjs). No server of Bento's and no AI is involved.
 import * as coreNs from '../../electron/atlas-core.cjs';
+import { fillTree, partOnly } from '../atlas/bigTree.js';
 import { gh, getToken } from './github.js';
 
 // (bundled, its names are on the namespace; in Node, which the tests run in, they're on its default)
@@ -121,7 +122,16 @@ export async function nearby(full) {
 async function listFiles(full) {
   const res = await ask(`${API}/${full}/git/trees/HEAD?recursive=1`);
   if (res.ok) {
-    const { tree } = await res.json();
+    const { tree, truncated } = await res.json();
+    if (truncated) {
+      const more = await fillTree(tree, async (sha, deep) => {
+        const r = await gh(`${API}/${full}/git/trees/${sha}${deep ? '?recursive=1' : ''}`).catch(
+          () => null,
+        );
+        return r?.ok ? (await r.json()).tree : null;
+      });
+      return Object.assign(more, { cut: true });
+    }
     return new Map(tree.filter((x) => x.type === 'blob').map((x) => [x.path, x.size || 0]));
   }
   if (res.status === 409) throw fail(`${full} is empty: there’s no code in it yet.`, 'empty');
@@ -136,7 +146,9 @@ async function listFiles(full) {
       { suggest: await nearby(full).catch(() => null) },
     );
   // GitHub's hourly limit for this connection: the mirror has most projects' file lists
-  const mirror = await fetch(`${LIST}/${full}@HEAD?structure=flat`).catch(() => null);
+  const mirror = await fetch(`${LIST}/${full}@HEAD?structure=flat`, {
+    signal: AbortSignal.timeout(8000), // (a name it hasn't seen can take it half a minute to refuse)
+  }).catch(() => null);
   if (mirror?.ok) {
     const { files } = await mirror.json();
     return new Map(files.map((f) => [f.name.replace(/^\//, ''), f.size || 0]));
@@ -146,7 +158,8 @@ async function listFiles(full) {
   const saved = await fetch(`./lists/${listName(full)}`).catch(() => null);
   if (saved?.ok) {
     const list = await saved.json().catch(() => null);
-    if (Array.isArray(list?.files)) return Object.assign(new Map(list.files), { saved: true });
+    if (Array.isArray(list?.files))
+      return Object.assign(new Map(list.files), { saved: true, cut: !!list.cut });
   }
   const reset = +res.headers.get('x-ratelimit-reset') * 1000;
   const mins = reset > Date.now() ? Math.ceil((reset - Date.now()) / 60000) : 0;
@@ -226,6 +239,7 @@ export async function analyze(root, name) {
     name,
     max: MAX_FILES,
   });
+  if (/** @type {any} */ (sizes).cut) partOnly(facts);
   if (!facts.files.length) throw fail(`There’s no code in ${full} that Bento can read.`, 'empty');
   return facts;
 }

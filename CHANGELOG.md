@@ -5,6 +5,11 @@ Write for learners, not for developers.
 
 ## Unreleased
 
+- **A project opens on its picture**: how it fits together and **Read it in a few steps** come first, on a computer and a phone. The quick question about one of its lines comes after.
+- **The walk opens on code**: a file that only gathers others no longer opens on the comment at its top.
+- **Huge projects say so**: GitHub lists only part of a project like Chromium. Bento now reads more of it, counts “at least”, and doesn’t guess what kind of project it is from a part.
+- **GitHub’s hourly limit gets in the way less** (in your browser): 37 more big projects (Supabase, VS Code, Linux, Rust…) open without it, and a free GitHub token lifts it for the rest.
+- **Paste someone’s GitHub page** to pick one of their projects. A GitLab, Bitbucket or Codeberg link now says Bento reads GitHub.
 - **Windows: Explain my changes no longer shows big unchanged files as edited**, and still catches a quick edit that keeps a file’s size (checked by its contents, the way Git does).
 - **Bento in ChatGPT and Claude**: one address (`https://mcp.takeitapart.app/mcp`) adds Bento to ChatGPT, Claude, Claude Code, Codex or Cursor. Ask about any public repo and Bento answers in the chat with a card you can use there: its parts, a walk through the files that matter (Next and Back inside the card), the exact lines behind a feature, a file with notes read from its code, and today’s puzzle with hints. Every answer comes in two voices, Simple (explain it like I’m 5, the default: a library is a toolbox, an app is a shop with a window, a front desk, a kitchen and a storeroom) and Real terms, with a map of the project’s layers whose files open in the card, a quick check on the project’s own code, and the next question one tap away. No AI of Bento’s own; public repos only. Setup: takeitapart.app/ai/, privacy: takeitapart.app/privacy/.
 - **Better guides to famous projects in ChatGPT and Claude**: 37 of the projects people ask about most (React, Django, Redis, Git, curl, Postgres…) now open with what they are in plain words, a named path through the code (Express: makes your app, adds a helper to the line, what came in, what goes back out) and a question about how they really work. Moving through a project is instant.

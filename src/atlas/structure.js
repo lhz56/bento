@@ -11,7 +11,7 @@ import { areaOf, projectParts, READS_IMPORTS } from './analyze.js';
  *   then?: string }} Entry
  * @typedef {{ files: FileFact[], entries?: Entry[], entryConf?: 'sure' | 'likely' | 'unsure', kind?: string,
  *   mainPart?: string, family?: string[], parts?: { dir: string, name: string, kind: string }[], langs?: Record<string, number>,
- *   readOf?: number, readme?: string, sig?: any, name?: string }} Facts
+ *   readOf?: number, readOfMore?: boolean, readme?: string, sig?: any, name?: string }} Facts
  * @typedef {{ p: string, why?: string, line?: number, then?: string, note?: string, step?: number }} Found
  * @typedef {'start' | 'first' | 'flow' | 'overview' | 'search'} Intent
  */
@@ -378,6 +378,14 @@ export function overviewAnswer(facts, meta = {}, tools = []) {
     })),
   ];
   const kind = KIND[facts.kind || ''];
+  // (too big for GitHub to list whole: what it is can't be told from the part that came)
+  if (facts.readOfMore)
+    return {
+      intent: 'overview',
+      conf: 'unsure',
+      found,
+      a: `${said ? `**${said.replace(/\s+/g, ' ').trim()}**\n\n` : ''}It’s so big that GitHub lists only part of it, so this is a partial look.`,
+    };
   const lines = [
     said && `**${said.replace(/\s+/g, ' ').trim()}**`,
     [kind && `It’s ${kind}`, tools.length && `built with ${tools.slice(0, 3).join(', ')}`]
@@ -648,4 +656,37 @@ export function defLine(text, p, find = 'main') {
   if (!hit || (!base && !named(dir) && hit === defs.find((d) => d.top)))
     return base ? hit?.at || null : null;
   return hit.at;
+}
+
+/**
+ * The first line of a file that is code: past its licence, comments and blank lines.
+ * @param {string} text @param {boolean} [pastImports] go on past the imports too, when there's anything after them
+ */
+export function firstCode(text, pastImports = false) {
+  const lines = String(text).split('\n');
+  /** @type {string | null} */
+  let block = null;
+  let first = 0; // the first import, for a file that is only imports
+  let bringing = false; // inside an import written over several lines
+  for (let i = 0; i < Math.min(lines.length, 200); i++) {
+    const l = lines[i].trim();
+    if (block) {
+      if (l.includes(block)) block = null;
+      continue;
+    }
+    if (bringing) {
+      if (/^\)|\bfrom\s+['"]|\)$/.test(l)) bringing = false;
+      continue;
+    }
+    const doc = /^("""|''')/.exec(l)?.[1];
+    if (l.startsWith('/*') && !l.includes('*/')) block = '*/';
+    else if (doc && !l.slice(3).includes(doc)) block = doc;
+    else if (l && !doc && !/^(\/\/|\/\*|#(?!include|define|\[)|\*|--|['"]use )/.test(l)) {
+      if (!pastImports || !/^(import|from|use|using|package|#include)\b|^#include/.test(l))
+        return i + 1;
+      first ||= i + 1;
+      bringing = /[{(]$/.test(l);
+    }
+  }
+  return first || 1;
 }

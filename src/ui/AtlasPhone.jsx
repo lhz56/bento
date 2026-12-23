@@ -161,7 +161,7 @@ export default function PhoneAtlas(props) {
       />
     );
 
-  // With a first question, both ways into the code stay ahead of the stats.
+  // What it is, the walk and the picture come first; the question about one of its lines comes after them.
   const walk = five && (
     <div className="ph-five">
       <TourPreview steps={five} facts={facts} onStart={onFive} phone lit />
@@ -181,12 +181,9 @@ export default function PhoneAtlas(props) {
         ago={ago}
         onMore={onMore}
       >
-        {slots.question}
-        {slots.question && walk}
+        {slots.first}
+        {walk}
       </Hero>
-      {!slots.question && walk}
-      {slots.where && <div className="ph-where">{slots.where}</div>}
-      {slots.afterHero}
       <section className="asec" id="sec-how">
         <Head
           title="How it works"
@@ -248,6 +245,9 @@ export default function PhoneAtlas(props) {
           </>
         )}
       </section>
+      {slots.question && <div className="ph-question">{slots.question}</div>}
+      {slots.where && <div className="ph-where">{slots.where}</div>}
+      {slots.afterHero}
       <Parts facts={facts} tools={tools} onPick={(k) => pick('part', k)} />
       <Services tools={tools} narration={narration} onPick={(id) => pick('tool', id)} />
       <Chapter />

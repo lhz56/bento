@@ -50,7 +50,11 @@ export function Hero({
             : main[0],
       `${Math.round((main[1] / totalL) * 100)}% of it`,
     ],
-    ['Files', fmtN(facts.totals.code), sampled ? `read of ${fmtN(facts.readOf)}` : 'of code'],
+    [
+      'Files',
+      fmtN(facts.totals.code),
+      sampled ? `read of ${fmtN(facts.readOf)}${facts.readOfMore ? '+' : ''}` : 'of code',
+    ],
     ['Lines', fmtN(facts.totals.lines), sampled ? 'in those' : 'of code'],
     tools.length > 0 && ['Tools', String(tools.length), 'from outside'],
     pushed && ['Updated', short(pushed), /\d/.test(pushed) ? 'ago' : ''],
@@ -96,6 +100,12 @@ export function Hero({
           </div>
         </div>
       </div>
+      <p className="ph-one">{one}</p>
+      {gist?.analogy ? (
+        <p className="ph-like">{gist.analogy}</p>
+      ) : narrating ? (
+        <div className="shimmer" style={{ width: '72%', height: 16, margin: '12px 2px 0' }} />
+      ) : null}
       {children}
       <div className="ph-stats" role="list" tabIndex={0} aria-label="Its numbers">
         {stats.map(([k, v, s]) => (
@@ -106,12 +116,6 @@ export function Hero({
           </div>
         ))}
       </div>
-      <p className="ph-one">{one}</p>
-      {gist?.analogy ? (
-        <p className="ph-like">{gist.analogy}</p>
-      ) : narrating ? (
-        <div className="shimmer" style={{ width: '72%', height: 16, margin: '12px 2px 0' }} />
-      ) : null}
       {gist?.does?.length > 0 && (
         <Group
           title="What you can do with it"

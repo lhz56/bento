@@ -9,7 +9,8 @@ import * as eli5 from './eli5.js';
 import { guideOf, lineAt } from './guides.js';
 import { lineFor, withEntries } from '../src/atlas/questions.js';
 import { dailyAt, dailyNo, TODAY_URL, shareUrl } from '../src/daily.js';
-import { defLine, guidedTour, overviewAnswer } from '../src/atlas/structure.js';
+import { defLine, firstCode, guidedTour, overviewAnswer } from '../src/atlas/structure.js';
+import { fillTree, partOnly } from '../src/atlas/bigTree.js';
 import { walkFile } from '../src/atlas/walk.js';
 
 // (bundled, its names are on the namespace; in Node, on its default)
@@ -84,7 +85,20 @@ async function metaOf(full) {
 async function listFiles(full) {
   const res = await gh(`${API}/${full}/git/trees/HEAD?recursive=1`).catch(() => null);
   if (res?.ok) {
-    const { tree } = await res.json();
+    const { tree, truncated } = await res.json();
+    if (truncated) {
+      const more = await fillTree(
+        tree,
+        async (sha, deep) => {
+          const r = await gh(`${API}/${full}/git/trees/${sha}${deep ? '?recursive=1' : ''}`).catch(
+            () => null,
+          );
+          return r?.ok ? (await r.json()).tree : null;
+        },
+        token() ? 16 : 6,
+      );
+      return Object.assign(more, { cut: true });
+    }
     return new Map(tree.filter((x) => x.type === 'blob').map((x) => [x.path, x.size || 0]));
   }
   if (res?.status === 404)
@@ -93,7 +107,9 @@ async function listFiles(full) {
       '404',
     );
   if (res?.status === 409) throw new BentoError(`${full} is empty.`, 'empty');
-  const mirror = await fetch(`${LIST}/${full}@HEAD?structure=flat`).catch(() => null);
+  const mirror = await fetch(`${LIST}/${full}@HEAD?structure=flat`, {
+    signal: AbortSignal.timeout(8000), // (a name it hasn't seen can take it half a minute to refuse)
+  }).catch(() => null);
   if (mirror?.ok) {
     const { files } = await mirror.json();
     return new Map(files.map((f) => [f.name.replace(/^\//, ''), f.size || 0]));
@@ -103,7 +119,7 @@ async function listFiles(full) {
   );
   if (saved?.ok) {
     const list = await saved.json().catch(() => null);
-    if (Array.isArray(list?.files)) return new Map(list.files);
+    if (Array.isArray(list?.files)) return Object.assign(new Map(list.files), { cut: !!list.cut });
   }
   throw new BentoError('GitHub is busy right now. Try again in a few minutes.', 'rate');
 }
@@ -150,6 +166,7 @@ export async function readProject(full) {
       name,
       max: MAX_FILES,
     });
+    if (/** @type {any} */ (sizes).cut) partOnly(facts);
     if (!facts.files.length)
       throw new BentoError(`There’s no code in ${full} that Bento can read.`, 'empty');
     return { full: meta.full || full, meta, facts, texts, all: all.length };
@@ -235,24 +252,6 @@ async function walkOf(project) {
   };
 }
 
-// the first line of a file that is code: past its licence, comments and blank lines
-function firstCode(text) {
-  const lines = String(text).split('\n');
-  let block = null;
-  for (let i = 0; i < Math.min(lines.length, 200); i++) {
-    const l = lines[i].trim();
-    if (block) {
-      if (l.includes(block)) block = null;
-      continue;
-    }
-    const doc = /^("""|''')/.exec(l)?.[1];
-    if (l.startsWith('/*') && !l.includes('*/')) block = '*/';
-    else if (doc && !l.slice(3).includes(doc)) block = doc;
-    else if (l && !doc && !/^(\/\/|\/\*|#(?!include|define|\[)|\*|--|['"]use )/.test(l))
-      return i + 1;
-  }
-  return 1;
-}
 const PASSES_ON =
   /^\s*(export\s+(\*|\{|type\s+\{)|import\b|from\b|pub\s+(use|mod)\b|module\.exports)/;
 
@@ -436,7 +435,11 @@ async function apartOf(project, walked) {
     language: lang?.name || lang || meta.language || null,
     what: facts.kind || null,
     summary: over.a,
-    picture: guide?.simple || eli5.projectPicture(facts.kind, title),
+    picture:
+      guide?.simple ||
+      (facts.readOfMore
+        ? `${title} is like a whole city. This is a look at a few of its streets, not a map of all of it.`
+        : eli5.projectPicture(facts.kind, title)),
     files: facts.files.length,
     filesInRepo: project.all,
     lines,
@@ -461,7 +464,7 @@ async function apartOf(project, walked) {
     url: `${SITE}/try/?repo=${project.full}`,
     note: guide
       ? 'Every file and line is read from the project’s code. The reading order is a guide written for this project.'
-      : `Read from the code itself (${plural(facts.files.length, 'file')} of ${plural(project.all, 'file')}), with no AI.`,
+      : `Read from the code itself (${plural(facts.files.length, 'file')} of ${facts.readOfMore ? 'more than ' : ''}${plural(project.all, 'file')}), with no AI.`,
   };
 }
 

@@ -836,7 +836,8 @@ export default function Atlas({
           changed={changed?.byBox || null}
           since={since}
           slots={{
-            question,
+            first: !imported && snake,
+            question: imported,
             where,
             afterHero: question ? plainCard : null,
             grow: atlas.src?.kind === 'github' ? <Grow full={atlas.src.full || meta.full} /> : null,
@@ -897,7 +898,7 @@ export default function Atlas({
                       }
                     >
                       {facts.readOf > facts.totals.files
-                        ? `files read of ${fmtN(facts.readOf)}`
+                        ? `files read of ${fmtN(facts.readOf)}${facts.readOfMore ? '+' : ''}`
                         : 'code files'}
                     </span>
                   </div>
@@ -924,8 +925,8 @@ export default function Atlas({
                 )}
               </div>
             </div>
-            {question}
-            {where}
+            {/* (Snake's page is its question; anywhere else the picture comes first) */}
+            {!imported && snake}
             <BigPicture
               appName={(meta.full || atlas.name).split('/').pop()}
               onMakePath={onMakePath}
@@ -947,6 +948,8 @@ export default function Atlas({
               facts={facts}
             />
             {note && !narrating && <p className="map-note">{note}</p>}
+            {imported}
+            {where}
             {tools.length > 0 && (
               <div className="stack-strip">
                 <span className="mini-h">built with</span>

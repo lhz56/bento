@@ -73,9 +73,11 @@ export function AtlasLoading({ atlas, facts, onRetry, onBig, asked, onIdeaInstea
               Try again
             </button>
           </div>
-          {WEB && atlas.src?.kind === 'github' && /on GitHub/.test(atlas.error || '') && (
-            <GitHubToken onSaved={onRetry} />
-          )}
+          {WEB &&
+            atlas.src?.kind === 'github' &&
+            (retryAt || /on GitHub/.test(atlas.error || '')) && (
+              <GitHubToken onSaved={onRetry} limit={!!retryAt} />
+            )}
         </div>
       ) : (
         <div className="al-steps">

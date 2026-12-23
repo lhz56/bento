@@ -2,7 +2,14 @@
 // popular projects, and see the projects you opened before.
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icons.jsx';
-import { invalidPull, parsePull, parseRepo, PULL_HELP } from '../atlas/githubLinks.js';
+import {
+  invalidPull,
+  otherHost,
+  parseOwner,
+  parsePull,
+  parseRepo,
+  PULL_HELP,
+} from '../atlas/githubLinks.js';
 import Yours, { yoursOf } from './Yours.jsx';
 import Updates from './Updates.jsx';
 import ChallengePick from './ChallengePick.jsx';
@@ -124,10 +131,16 @@ export default function Explore({
   const repo = parseRepo(query);
   const pull = parsePull(query);
   const badPull = invalidPull(query);
-  const site = !repo && parseSite(query);
+  const elsewhere = !repo ? otherHost(query) : null;
+  const owner = !repo ? parseOwner(query) : null;
+  const site = !repo && !elsewhere && parseSite(query);
   const submit = (e) => {
     e.preventDefault();
-    if (badPull) return;
+    if (badPull || elsewhere) return;
+    if (owner) {
+      setShelf(null);
+      return search(`user:${owner}`);
+    }
     const blob = parseBlob(query);
     if (blob && onOpenAt) return onOpenAt(blob.full, blob.path);
     if (repo) return onOpenRepo(repo);
@@ -197,7 +210,7 @@ export default function Explore({
             aria-describedby={badPull ? 'ex-pull-help' : undefined}
             placeholder={`Try “${ASK[ph % ASK.length]}”`}
           />
-          <button className="send" disabled={!query.trim() || badPull}>
+          <button className="send" disabled={!query.trim() || badPull || !!elsewhere}>
             {repo ? (
               <>
                 Take apart <b>{pull ? `#${pull.number}` : repo.split('/')[1]}</b>
@@ -215,6 +228,11 @@ export default function Explore({
         {badPull && (
           <p className="pull-help" id="ex-pull-help" role="status">
             {PULL_HELP}
+          </p>
+        )}
+        {elsewhere && (
+          <p className="pull-help" role="status">
+            {elsewhere}
           </p>
         )}
 

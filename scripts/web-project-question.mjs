@@ -41,9 +41,18 @@ export async function checkProjectQuestion({
       });
       const since = counted.length,
         sent = asked.length;
-      await countedAction('try:project-question', open);
+      // (it comes after the picture, and counts once it's on screen: on a phone, after a scroll)
       const box = page.locator('.project-question');
-      await box.waitFor();
+      await countedAction('try:project-question', async () => {
+        await open();
+        await box.waitFor();
+        const picture = page.locator(device.hasTouch ? '#sec-how' : '.bigpic');
+        assert(
+          (await picture.boundingBox()).y < (await box.boundingBox()).y,
+          'the picture comes before the question',
+        );
+        await box.scrollIntoViewIfNeeded();
+      });
       assert.match(await box.innerText(), /When total is exactly 80/);
       assert.equal(await page.locator('.coach-tip').count(), 0);
       const answer = box.getByRole('button', { name: device.hasTouch ? 'No' : 'Yes', exact: true });

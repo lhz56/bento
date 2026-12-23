@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { used } from '../../web.js';
 import { NEW_TOKEN, getToken, looksLikeToken, setToken } from '../../web/github.js';
 
-/** @param {{ onSaved: () => void, pull?: boolean }} props */
-export default function GitHubToken({ onSaved, pull = false }) {
+/** @param {{ onSaved: () => void, pull?: boolean, limit?: boolean }} props (limit: this connection's hourly share is used up) */
+export default function GitHubToken({ onSaved, pull = false, limit = false }) {
   const had = !!getToken();
   const access = 'Allow read access to Pull requests and Contents for this repository.';
   const [open, setOpen] = useState(!had);
@@ -30,9 +30,19 @@ export default function GitHubToken({ onSaved, pull = false }) {
     );
   return (
     <form className="ght" onSubmit={save}>
-      <b>{pull ? 'Add a GitHub token' : 'Private? Add a GitHub token'}</b>
+      <b>
+        {limit
+          ? 'Don’t want to wait? Add a GitHub token'
+          : pull
+            ? 'Add a GitHub token'
+            : 'Private? Add a GitHub token'}
+      </b>
       <span>
-        {pull ? access : 'Read-only, for the repos you choose.'}{' '}
+        {limit
+          ? 'Free, and it gives you your own, much bigger limit. No permissions needed.'
+          : pull
+            ? access
+            : 'Read-only, for the repos you choose.'}{' '}
         <a href={NEW_TOKEN} target="_blank" rel="noopener noreferrer">
           Make one on GitHub ↗
         </a>

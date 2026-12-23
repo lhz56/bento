@@ -216,6 +216,9 @@
   /* (a solid button with words on it: --accent-ink keeps them readable, as the tokens say) */
   background: var(--accent-ink);
   color: var(--on-ink);
+  height: 36px;
+  padding: 0 18px;
+  font-size: 14px;
 }
 
 /* the preview, where a reading order would be */
@@ -240,7 +243,15 @@
   color: var(--accent);
 }
 .t5-pre.phone {
+  justify-content: center;
   margin: 0 0 18px;
+}
+.ph-five .t5-pre-go {
+  padding: 11px 22px;
+  border-radius: 99px;
+  background: var(--accent-ink);
+  color: var(--on-ink);
+  font-size: 16px;
 }
 .ph-five {
   padding: 18px 16px 0;

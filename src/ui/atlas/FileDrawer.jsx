@@ -1,7 +1,7 @@
 // A file opened from the Atlas: its code, what it does, and the ripple (what uses it, and what that touches).
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { displayName, LAYER, langColor } from '../../atlas/analyze.js';
-import { defLine } from '../../atlas/structure.js';
+import { defLine, firstCode } from '../../atlas/structure.js';
 import { walkFile } from '../../atlas/walk.js';
 import { used } from '../../web.js';
 import Brand from '../Brand.jsx';
@@ -217,7 +217,10 @@ export function Drawer({
   }, [fromQuestion, asked, text, unread, proof, mine]);
   // the line to open at: the one asked for, or (a step of the 5-step walk) the one its code says matters
   const line = useMemo(
-    () => (stale || unread ? null : asked || (find && text ? defLine(text, p, find) : null)),
+    () =>
+      stale || unread
+        ? null
+        : asked || (find && text ? defLine(text, p, find) || firstCode(text, true) : null),
     [stale, unread, asked, find, text, p],
   );
   const five = !!tour?.five;

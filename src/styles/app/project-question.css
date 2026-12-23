@@ -1,3 +1,16 @@
+/* under the picture, with room between them */
+.map-note + .project-question,
+.bigpic + .project-question,
+.bigpic + .where-change,
+.map-note + .where-change {
+  margin-top: 26px;
+}
+.ph-question {
+  margin: 22px 17px 0;
+}
+.ph-question .project-question {
+  margin: 0;
+}
 /* A short reading on the map. The sample and the question stay side by side
    where they fit, then stack in the same reading order on a small screen. */
 .project-question {
@@ -320,9 +333,15 @@
   .app.phone .ph-hero .ph-five .t5-map {
     display: none;
   }
+  /* (just the button: its own background is the card) */
   .app.phone .ph-hero .ph-five .t5-pre {
-    min-height: 48px;
-    padding: 8px 12px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .app.phone .ph-hero .ph-five .t5-pre-go {
+    width: 100%;
+    text-align: center;
   }
 }
 

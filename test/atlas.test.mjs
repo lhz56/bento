@@ -1336,7 +1336,14 @@ fs.rmSync(root, { recursive: true, force: true });
 }
 // "Read it in 5 steps": the line each step opens at, found in its code
 {
-  const { defLine } = await import('../src/atlas/structure.js');
+  const { defLine, firstCode } = await import('../src/atlas/structure.js');
+  const barrel = "/**\n * @module\n */\nimport {\n  Hono,\n} from './hono'\n\nexport { Hono }";
+  check('a file with no definitions opens on its code, not its comments', firstCode(barrel) === 4);
+  check('and past its imports, on what it hands out', firstCode(barrel, true) === 8);
+  check(
+    'a file that is only imports opens on the first',
+    firstCode('# x\nfrom . import a', true) === 2,
+  );
   const js =
     "var bodyParser = require('body-parser');\nvar mixin = require('merge');\n\nfunction createApplication() {\n  return 1;\n}\nexports = module.exports = createApplication;";
   check('a step opens at its first function, not a require', defLine(js, 'lib/express.js') === 4);
