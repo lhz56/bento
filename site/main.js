@@ -271,7 +271,7 @@ const WINDOWS_BUILD =
 if (handheld || otherComputer) {
   // (only the home page has these two; the other pages have just the download links)
   const tryIt = $('[data-try]');
-  if (tryIt && handheld) tryIt.textContent = 'Open the app right here';
+  if (tryIt && handheld) tryIt.textContent = 'Try it in your browser';
   $$('[data-dl]').forEach((a) => {
     const ctas = a.closest('.hero .ctas, .last .ctas');
     if (ctas) {
@@ -303,8 +303,8 @@ if (handheld || otherComputer) {
     a.textContent = 'Try it';
     a.href = '/try/';
   });
-  // (their own build is the button now, so the line pointing at it goes)
-  if (windows || linux) $('.hero .fine.also')?.remove();
+  // (their own build is the button now, and a phone can't install one, so the line pointing at them goes)
+  $('.hero .fine.also')?.remove();
   const eyebrow = $('.hero .eyebrow');
   if (eyebrow) eyebrow.textContent = 'Free and open source · in your browser';
   const fine = $('.hero .fine:not(.made)');
@@ -313,7 +313,7 @@ if (handheld || otherComputer) {
       ? 'The Windows app is an early build and not signed yet, so Windows asks before it runs. No account needed.'
       : linux
         ? 'The Linux app is an early AppImage: mark it as runnable, then open it. No account needed.'
-        : 'Opens in your browser. The full app is for Mac, with early Windows and Linux builds. No account needed.';
+        : 'No account needed. The full app is for Mac, with early Windows and Linux builds.';
 }
 if (handheld) {
   const send = $('[data-send]');
