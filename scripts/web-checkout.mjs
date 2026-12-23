@@ -359,7 +359,10 @@ export async function checkCheckout({ page, device, step, base, counted, counted
             .locator('a[href$=".exe"]')
             .evaluateAll((links) => links.map((a) => a.href));
           assert(links.length >= 4 && links.every((h) => h === dest));
-          assert.match(await windows.locator('.hero .fine').first().textContent(), /not signed/);
+          assert.match(
+            await windows.locator('.hero .fine:not(.made)').first().textContent(),
+            /not signed/,
+          );
         } finally {
           await windows.close();
         }
