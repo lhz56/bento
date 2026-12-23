@@ -14,6 +14,7 @@ export function Hero({
   narrating,
   ago,
   onMore,
+  first = null,
   children,
 }) {
   const gist = narration?.gist;
@@ -100,6 +101,8 @@ export function Hero({
           </div>
         </div>
       </div>
+      {/* (Snake: its question, whole on the first screen, before the words about the project) */}
+      {first}
       <p className="ph-one">{one}</p>
       {gist?.analogy ? (
         <p className="ph-like">{gist.analogy}</p>

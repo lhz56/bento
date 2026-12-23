@@ -170,6 +170,7 @@ export default function PhoneAtlas(props) {
   return (
     <>
       <Hero
+        first={slots.first}
         atlas={atlas}
         facts={facts}
         narration={narration}
@@ -181,7 +182,6 @@ export default function PhoneAtlas(props) {
         ago={ago}
         onMore={onMore}
       >
-        {slots.first}
         {walk}
       </Hero>
       <section className="asec" id="sec-how">
