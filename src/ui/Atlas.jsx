@@ -32,6 +32,7 @@ import { AtlasLoading } from './atlas/AtlasLoading.jsx';
 import { Detective } from './atlas/Detective.jsx';
 import { Drawer } from './atlas/FileDrawer.jsx';
 import { useProjectQuestion } from './atlas/ProjectQuestion.jsx';
+import { useGuide } from './atlas/useGuide.js';
 import { useSnakeChallenge } from './atlas/SnakeChallenge.jsx';
 import WhereToChange from './atlas/WhereToChange.jsx';
 import { FileList } from './atlas/FileExplorer.jsx';
@@ -120,7 +121,7 @@ export default function Atlas({
   onIdeaInstead,
   onPlanIssue,
   onMakePath,
-  atlas,
+  atlas: given,
   onStopReading,
   onBig,
   onOthers,
@@ -146,6 +147,9 @@ export default function Atlas({
   news,
   onNewsDone,
 }) {
+  // (a famous project has a reading guide: its own picture, walk and question)
+  const guide = useGuide(given, readFile);
+  const atlas = guide.atlas;
   const facts = atlas.facts;
   const narration = atlas.narr;
   const meta = atlas.meta || {};
@@ -269,10 +273,14 @@ export default function Atlas({
     setDrawerLine(typeof line === 'number' && line > 0 ? line : null);
     setDrawerFind(null);
   };
-  const { question: imported, pending: choosingQuestion } = useProjectQuestion(atlas, (item) => {
-    openFile(item.p, item.line);
-    setDrawerProof(item);
-  });
+  const { question: imported, pending: choosingQuestion } = useProjectQuestion(
+    atlas,
+    (item) => {
+      openFile(item.p, item.line);
+      setDrawerProof(item);
+    },
+    guide.question,
+  );
   // (the built-in Snake map has its own first question, about its real server)
   const snake = useSnakeChallenge(atlas, (source) => {
     openFile(source.p, source.line);
@@ -316,8 +324,8 @@ export default function Atlas({
   const since = news?.at ? dayWord(news.at) : '';
   // "Read it in 5 steps": with no AI's reading order, a walk through it from its structure (Tour5.jsx)
   const five = useMemo(
-    () => (facts ? guidedTour(/** @type {any} */ (withEntries(facts))) : []),
-    [facts],
+    () => guide.steps || (facts ? guidedTour(/** @type {any} */ (withEntries(facts))) : []),
+    [facts, guide.steps],
   );
   const aiTour = (narration?.tour || []).filter((t) => pathIdx.has(t.p));
   const offerFive = five.length >= 3 && !aiTour.length;
@@ -349,7 +357,7 @@ export default function Atlas({
     if (drawer) fileOpened(atlas.key, drawer);
   }, [drawer, atlas.key]);
   useEffect(() => {
-    if (!facts) return;
+    if (!facts || guide.pending) return;
     // a link to a step of the walk (?step=3) or to a file at a line (?file=…&line=…)
     if (initialStep && five.length) {
       goFive(Math.min(five.length, initialStep) - 1);
@@ -359,7 +367,7 @@ export default function Atlas({
       onInitialFileShown?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- opens the asked-for file once, when it and the project's facts are in; pathIdx comes from facts
-  }, [initialFile, initialStep, facts, atlas.src?.root]);
+  }, [initialFile, initialStep, facts, guide.pending, atlas.src?.root]);
 
   useEffect(() => {
     const el = scroller.current;
@@ -410,6 +418,8 @@ export default function Atlas({
 
   const narrating = atlas.status === 'narrating';
   const gist = narration?.gist;
+  // what it's like: the AI's words, else its guide's
+  const like = gist?.analogy || guide.simple;
   const langs = facts
     ? Object.entries(facts.langs)
         .filter(([, n]) => n > 0)
@@ -435,7 +445,7 @@ export default function Atlas({
   // and that download's progress used to bring the steps back over it for a second
   const shown = useRef(false);
   // (no facts is always the loading screen: reading a project again can take them away from a page already shown)
-  const holding = !facts || (!shown.current && hold && worked.current);
+  const holding = !facts || (!shown.current && ((hold && worked.current) || guide.pending));
   if (facts && !holding) shown.current = true;
   useEffect(() => {
     if (!facts || !holding) return;
@@ -619,6 +629,7 @@ export default function Atlas({
         asked={asked}
         onIdeaInstead={onIdeaInstead}
         onOpenRepo={onOpenRepo}
+        simple={guide.simple}
       />
     );
 
@@ -815,6 +826,7 @@ export default function Atlas({
           mainLang={mainLang}
           mapNote={note}
           narrating={narrating}
+          like={like}
           role={role}
           pathIdx={pathIdx}
           onOpen={openFile}
@@ -879,8 +891,8 @@ export default function Atlas({
                     facts.sig?.pkgDesc ||
                     `What is ${atlas.name.split('/').pop()}?`}
                 </h1>
-                {gist?.analogy ? (
-                  <p className="analogy">{gist.analogy}</p>
+                {like ? (
+                  <p className="analogy">{like}</p>
                 ) : narrating ? (
                   <div className="shimmer" style={{ width: '62%', height: 16 }} />
                 ) : null}

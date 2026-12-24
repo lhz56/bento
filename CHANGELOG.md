@@ -5,6 +5,8 @@ Write for learners, not for developers.
 
 ## Unreleased
 
+- **Famous projects have a guide**: Linux, React, Django, Git, Postgres and 33 more open with what they are in plain words (shown while the code is still loading), a few named steps through the files that matter, and a question about how they really work.
+- **A link to a line deep in a long file** now opens at that line.
 - **A project opens on its picture**: how it fits together and **Read it in a few steps** come first, on a computer and a phone. The quick question about one of its lines comes after.
 - **The walk opens on code**: a file that only gathers others no longer opens on the comment at its top.
 - **Huge projects say so**: GitHub lists only part of a project like Chromium. Bento now reads more of it, counts “at least”, and doesn’t guess what kind of project it is from a part.

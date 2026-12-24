@@ -159,6 +159,10 @@
   letter-spacing: -0.6px;
   margin-bottom: 22px;
 }
+.al-simple {
+  margin: -8px 0 24px;
+  max-width: 620px;
+}
 .al-steps {
   display: flex;
   flex-direction: column;

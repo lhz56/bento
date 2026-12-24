@@ -402,8 +402,9 @@ export function overviewAnswer(facts, meta = {}, tools = []) {
 }
 
 /**
- * @typedef {{ p: string, kind: 'door' | 'work' | 'hub' | 'core' | 'end' | 'caller', why: string, line?: number,
- *   find?: string }} TourStep
+ * @typedef {{ p: string, kind: 'door' | 'work' | 'hub' | 'core' | 'end' | 'caller' | 'guide', why: string,
+ *   line?: number, find?: string, name?: string, real?: string }} TourStep
+ *   (name and real, the step's title and its real terms, are only on a guide's steps: atlas/guides.js)
  */
 // (a file of test helpers or mocks is never a step, whatever leans on it)
 const TESTISH =

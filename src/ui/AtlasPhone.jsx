@@ -42,6 +42,7 @@ export default function PhoneAtlas(props) {
     mainLang,
     mapNote,
     narrating,
+    like,
     role,
     pathIdx,
     onOpen,
@@ -179,6 +180,7 @@ export default function PhoneAtlas(props) {
         langs={langs}
         totalL={totalL}
         narrating={narrating}
+        like={like}
         ago={ago}
         onMore={onMore}
       >

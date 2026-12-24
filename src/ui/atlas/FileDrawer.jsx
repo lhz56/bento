@@ -342,8 +342,14 @@ export function Drawer({
     const near = (d) => notes.find((n) => n.from === line + d);
     return near(0) || near(-1) || near(1) || near(-2) || near(2) || null;
   }, [five, text, line, file?.lang]);
-  // (a step found deep in a long file: show enough of it to reach that step)
-  const cap = fromQuestion && tracing ? 140000 : 60000;
+  // (a line deep in a long file: show enough of it to reach that line, and some after it)
+  const cap = useMemo(() => {
+    const least = fromQuestion && tracing ? 140000 : 60000;
+    if (!line || !text || text.length <= least) return least;
+    let end = 0;
+    for (let n = 1; n < line && end >= 0; n++) end = text.indexOf('\n', end) + 1 || -1;
+    return Math.max(least, end + 20000);
+  }, [fromQuestion, tracing, line, text]);
   if (!file) return null;
   const idx = pathIdx.get(p);
   // who uses it: the files on the map, then (a big project) the first few from outside the map's sample

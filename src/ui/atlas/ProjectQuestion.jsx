@@ -8,10 +8,11 @@ import ChangePlay from './ChangePlay.jsx';
 import { AltRun, SampleVisual } from './BehaviorSample.jsx';
 import '../../styles/app/project-question.css';
 
-export function useProjectQuestion(atlas, onOpen) {
+/** @param {any} atlas @param {(item: any) => void} onOpen @param {any} [given] a question written for this project */
+export function useProjectQuestion(atlas, onOpen, given = null) {
   const { facts, src, featured } = atlas;
   const enabled = !!(
-    facts?.heads?.length &&
+    (given || facts?.heads?.length) &&
     !featured &&
     src?.root &&
     (src.kind === 'github' || src.kind === 'local')
@@ -21,6 +22,10 @@ export function useProjectQuestion(atlas, onOpen) {
   // excerpt must never keep someone out of the rest of their project.
   useEffect(() => {
     if (!enabled) return;
+    if (given) {
+      setState({ facts, item: given, picked: null });
+      return;
+    }
     let live = true;
     optionalPart(() => import('../../atlas/projectQuestion.js'))
       .then((reader) => {
@@ -32,7 +37,7 @@ export function useProjectQuestion(atlas, onOpen) {
     return () => {
       live = false;
     };
-  }, [enabled, facts]);
+  }, [enabled, facts, given]);
   const pending = enabled && state?.facts !== facts;
   if (!enabled || pending || !state?.item) return { question: null, pending };
   const publicWeb = WEB && src.kind === 'github' && atlas.meta?.isPrivate === false;

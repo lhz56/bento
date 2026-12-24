@@ -4,7 +4,16 @@ import { WEB, aiReady, used } from '../../web.js';
 import { AskedBanner } from './AskBar.jsx';
 import GitHubToken from './GitHubToken.jsx';
 
-export function AtlasLoading({ atlas, facts, onRetry, onBig, asked, onIdeaInstead, onOpenRepo }) {
+export function AtlasLoading({
+  atlas,
+  facts,
+  onRetry,
+  onBig,
+  asked,
+  onIdeaInstead,
+  onOpenRepo,
+  simple,
+}) {
   const steps = [
     ['clone', WEB ? 'Bringing the code into your browser' : 'Bringing the code onto your Mac'],
     ['read', 'Reading every file and following the imports'],
@@ -38,6 +47,8 @@ export function AtlasLoading({ atlas, facts, onRetry, onBig, asked, onIdeaInstea
       <div className="al-name" aria-hidden="true">
         {atlas.name}
       </div>
+      {/* (something worth reading while a big project comes in) */}
+      {simple && atlas.status !== 'error' && <p className="analogy al-simple">{simple}</p>}
       {atlas.status === 'big' ? (
         <div className="big-warn">
           <b>This one is huge.</b> GitHub lists {atlas.meta?.full} at{' '}

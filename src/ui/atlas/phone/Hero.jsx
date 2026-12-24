@@ -12,6 +12,7 @@ export function Hero({
   langs,
   totalL,
   narrating,
+  like,
   ago,
   onMore,
   first = null,
@@ -104,8 +105,8 @@ export function Hero({
       {/* (Snake: its question, whole on the first screen, before the words about the project) */}
       {first}
       <p className="ph-one">{one}</p>
-      {gist?.analogy ? (
-        <p className="ph-like">{gist.analogy}</p>
+      {like ? (
+        <p className="ph-like">{like}</p>
       ) : narrating ? (
         <div className="shimmer" style={{ width: '72%', height: 16, margin: '12px 2px 0' }} />
       ) : null}

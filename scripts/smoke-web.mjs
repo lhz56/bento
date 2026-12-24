@@ -257,6 +257,17 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   };
   // a small shop: enough files for its 5-step walk (door → where the work starts → the hub → the work → its data)
   const lines = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('\n');
+  // a famous project, as small as its reading guide (atlas/guides.js) needs: one line of it sits deep in a long file
+  const EXPRESS = {
+    'package.json': '{"name":"express","main":"lib/express.js"}',
+    'lib/express.js':
+      "var app = require('./application');\nvar req = require('./request');\nvar res = require('./response');\n\nexports = module.exports = createApplication;\n\nfunction createApplication() {\n  return [app, req, res];\n}\n",
+    'lib/application.js': `var app = exports = module.exports = {};\n${'// one more line of a long file, to push the next one far down\n'.repeat(1500)}app.use = function use(fn) {\n  return this;\n};\n`,
+    'lib/request.js':
+      'var req = module.exports = {};\n\nreq.get =\nreq.header = function header(name) {\n  return name;\n};\n',
+    'lib/response.js':
+      'var res = module.exports = {};\n\nres.send = function send(body) {\n  return this;\n};\n',
+  };
   const SHOP = {
     'package.json':
       '{"name":"shop","main":"src/index.js","scripts":{"start":"node src/index.js"},"dependencies":{"express":"4"}}',
@@ -281,17 +292,21 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   const filesOf = (url) =>
     /\/HungryTurtleCode\/multiplayerSnake\b/.test(url)
       ? snake
-      : /\bme\/signup\b/.test(url)
-        ? signup
-        : /\bme\/shop\b/.test(url)
+      : /\/expressjs\/express\b/.test(url)
+        ? EXPRESS
+        : /\/pallets\/flask\b/.test(url)
           ? SHOP
-          : /\bme\/basket\b/.test(url)
-            ? basket
-            : /\bme\/(?:limiter|vault)\b/.test(url)
-              ? limiter
-              : /\bme\/wrapped\b/.test(url)
-                ? wrapped
-                : FILES;
+          : /\bme\/signup\b/.test(url)
+            ? signup
+            : /\bme\/shop\b/.test(url)
+              ? SHOP
+              : /\bme\/basket\b/.test(url)
+                ? basket
+                : /\bme\/(?:limiter|vault)\b/.test(url)
+                  ? limiter
+                  : /\bme\/wrapped\b/.test(url)
+                    ? wrapped
+                    : FILES;
   const asked = [];
   let limited = false; // GitHub's hourly limit reached
   // a private repo of yours: GitHub answers only with your token, and only through its API
@@ -570,6 +585,15 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     if (/\/repos\/me\/basket\b/.test(url))
       return route.fulfill(
         json({ full_name: 'me/basket', description: 'A small basket', private: false, owner: {} }),
+      );
+    if (/\/repos\/(expressjs\/express|pallets\/flask)\b/.test(url))
+      return route.fulfill(
+        json({
+          full_name: /flask/.test(url) ? 'pallets/flask' : 'expressjs/express',
+          description: 'A famous one',
+          private: false,
+          owner: {},
+        }),
       );
     if (/\/repos\/me\/shop\b/.test(url))
       return route.fulfill(
@@ -1668,6 +1692,53 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         if (!counted.some((b) => b.includes(c))) throw new Error(`${c} wasn’t counted`);
       if (counted.some((b) => /shop|prices|cart\.js/.test(b))) throw new Error('a name was sent');
       await noSheet();
+    },
+  );
+
+  await step(
+    'a famous project opens with its guide: its picture in words, named steps and its own question',
+    async () => {
+      const phone = /iPhone/.test(label);
+      await page.goto(`${base}/try/?repo=expressjs/express`);
+      await page.locator('.plain-card').waitFor({ timeout: 15000 });
+      const like = await page.locator(phone ? '.ph-like' : '.over-text .analogy').innerText();
+      if (!/receptionist/.test(like)) throw new Error(`its picture: ${like}`);
+      const ask = await page.locator('.project-question h2').innerText();
+      if (!/without calling next\(\)/.test(ask)) throw new Error(`its question: ${ask}`);
+      const go = page.locator(phone ? '.ph-five .t5-pre' : '.bigpic .t5-go');
+      if (!/Read it in 4 steps/.test(await go.innerText())) throw new Error('not 4 steps');
+      await go.evaluate((el) => el.click());
+      const card = page.locator('.drawer .t5-card');
+      const lit = (want) =>
+        page.locator('.drawer .cm-hl-step', { hasText: want }).waitFor({ timeout: 15000 });
+      await card.waitFor({ timeout: 15000 });
+      await lit('function createApplication()');
+      if (!/Makes your app/.test(await card.innerText())) throw new Error('its step has no name');
+      if (!/^Next: Adds a helper/.test(await page.locator('.t5-next').innerText()))
+        throw new Error('Next doesn’t name the step');
+      await press('.t5-next');
+      // (this file is long: its line is far past where the drawer used to stop)
+      await lit('app.use = function use');
+      await press('.dr-x');
+      // a link to a step counts the guide's steps
+      await page.goto(`${base}/try/?repo=expressjs/express&step=4`);
+      await page.locator('.drawer .t5-card', { hasText: 'What goes back out' }).waitFor({
+        timeout: 15000,
+      });
+      await lit('res.send = function send');
+      await press('.dr-x');
+      // a guide whose places have moved is left out: Bento's own walk instead
+      await page.goto(`${base}/try/?repo=pallets/flask`);
+      const own = page.locator(phone ? '.ph-five .t5-pre' : '.bigpic .t5-go');
+      await own.waitFor({ timeout: 15000 });
+      await own.evaluate((el) => el.click());
+      await card.waitFor({ timeout: 15000 });
+      if (await page.locator('.t5-title').count()) throw new Error('a guide that no longer fits');
+      await press('.dr-x');
+      if (counted.some((b) => /express|flask/.test(b))) throw new Error('a name was sent');
+      await page.goto(`${base}/try/?repo=me/tiny`);
+      await page.locator('.plain-card').waitFor({ timeout: 15000 });
+      await page.waitForLoadState('networkidle');
     },
   );
 

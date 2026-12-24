@@ -47,6 +47,22 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.t5-num {
+  font: 750 14px var(--round);
+  fill: var(--c);
+  text-anchor: middle;
+}
+.t5-node.next .t5-num {
+  fill: var(--ink-3);
+}
+.t5-node.past .t5-num,
+.t5-node.now .t5-num {
+  fill: var(--on-ink);
+}
+.t5-title {
+  display: block;
+  font: 700 15px/1.35 var(--round);
+}
 .t5-node.next .t5-dot {
   stroke: var(--line);
 }
@@ -139,6 +155,12 @@
   font: 650 11px var(--mono);
   color: var(--violet-ink, var(--violet));
   margin-right: 2px;
+}
+/* (a phone keeps a guide's plain words and gives the room to the code) */
+@media (max-width: 700px), (max-height: 500px) and (max-width: 950px) {
+  .t5-here.t5-real {
+    display: none;
+  }
 }
 .t5-row {
   display: flex;

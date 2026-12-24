@@ -69,7 +69,7 @@ export function TourMap({ steps, at = null, facts, onGo, big = false }) {
         const state = at == null ? 'all' : i < at ? 'past' : i === at ? 'now' : 'next';
         return (
           <g
-            key={s.p}
+            key={i}
             className={`t5-node ${state}`}
             style={{ '--c': color(s.p) }}
             transform={`translate(${x(i)} ${y})`}
@@ -81,8 +81,14 @@ export function TourMap({ steps, at = null, facts, onGo, big = false }) {
             {state === 'now' && <circle r="21" className="t5-halo" />}
             <circle r="15" className="t5-dot" />
             <svg x="-9" y="-9" width="18" height="18" viewBox="0 0 24 24" className="t5-ic">
-              {GLYPH[s.kind] || GLYPH.core}
+              {s.kind !== 'guide' && (GLYPH[s.kind] || GLYPH.core)}
             </svg>
+            {/* (a guide's steps are numbered: it's an order to read in, not a kind of file) */}
+            {s.kind === 'guide' && (
+              <text y="5" className="t5-num">
+                {i + 1}
+              </text>
+            )}
             <text y={big ? 40 : 36} className="t5-name">
               {short(nameOf(s.p))}
             </text>
@@ -152,12 +158,21 @@ export function TourCard({ i, steps, go, facts, full, here = null }) {
         <span className="t5-n">
           {i + 1}/{steps.length}
         </span>
-        <span className="t5-w">{step?.why}</span>
+        <span className="t5-w">
+          {step?.name && <b className="t5-title">{step.name}</b>}
+          {step?.why}
+        </span>
       </div>
-      {here && (
-        <p className="t5-here">
-          <span className="t5-line">Line {here.from}</span> {here.text}
+      {step?.real ? (
+        <p className="t5-here t5-real">
+          <span className="t5-line">Line {step.line}</span> {step.real}
         </p>
+      ) : (
+        here && (
+          <p className="t5-here">
+            <span className="t5-line">Line {here.from}</span> {here.text}
+          </p>
+        )
       )}
       <div className="t5-row">
         <button
@@ -182,7 +197,7 @@ export function TourCard({ i, steps, go, facts, full, here = null }) {
             else go(i + 1);
           }}
         >
-          {last ? 'Done ✓' : `Next: ${short(nameOf(steps[i + 1].p))} →`}
+          {last ? 'Done ✓' : `Next: ${steps[i + 1].name || short(nameOf(steps[i + 1].p))} →`}
         </button>
       </div>
       {link && (
