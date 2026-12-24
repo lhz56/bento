@@ -40,7 +40,7 @@ import { FileList } from './atlas/FileExplorer.jsx';
 import { Donut, Language, Hotspots } from './atlas/Overview.jsx';
 import { Study } from './atlas/Study.jsx';
 import { Toolbelt } from './atlas/Toolbelt.jsx';
-import { GuideMap } from './atlas/Tour5.jsx';
+import { FiveButton, GuideMap } from './atlas/Tour5.jsx';
 import { PlainCard, ShareButton } from './atlas/PlainCard.jsx';
 import FollowProject from './FollowProject.jsx';
 import { mergeTools, findTool } from './atlas/toolModel.js';
@@ -620,7 +620,6 @@ export default function Atlas({
       steps={guide.steps}
       phone={phone}
       moved={moved}
-      onStart={startFive}
       onGo={(i) => {
         used('tour5-map');
         goFive(i);
@@ -831,7 +830,8 @@ export default function Atlas({
         />
       )}
 
-      {(!phone || !question) && plainCard}
+      {/* (a guide says what it is itself: the offer of an AI comes after it) */}
+      {(phone ? !question : !guideMap) && plainCard}
       {news?.n > 0 && atlas.src?.full && (
         <Changed
           news={news}
@@ -911,62 +911,89 @@ export default function Atlas({
         <>
           {/* ------------------------------------------------ overview: a headline, vitals, and the whole system as one picture */}
           <section className="asec a-over" id="sec-overview">
-            <div className="over-top">
-              <div className="over-text">
+            {guideMap ? (
+              // a famous project: what it is, the way in and its numbers in one line; then its parts, as drawings
+              <header className="over-text gh">
                 <div className="kicker">
-                  {gist?.kind || (atlas.src?.kind === 'local' ? 'your project' : 'open source')}
-                  {/* Keep the tour from briefly obscuring a slower first question. */}
-                  {(question || choosingQuestion) && <span data-map-invite="" />}
+                  A short guide · no AI
+                  <span data-map-invite="" />
                 </div>
-                <h1 className={gist || guideIs ? '' : 'pending'}>
-                  {headline || `What is ${atlas.name.split('/').pop()}?`}
-                </h1>
-                {like ? (
-                  <p className="analogy">{like}</p>
-                ) : narrating ? (
-                  <div className="shimmer" style={{ width: '62%', height: 16 }} />
-                ) : null}
-              </div>
-              <div className="vitals">
-                <Donut langs={langs} total={totalL} />
-                <div className="vt-rows">
-                  <div>
-                    <b>{facts.totals.code}</b>
-                    <span
-                      title={
-                        facts.followed
-                          ? `The map shows a sample. Imports were followed in ${fmtN(facts.followed)} more files, so “used by” counts the whole project.`
-                          : undefined
-                      }
-                    >
-                      {facts.readOf > facts.totals.files
-                        ? `files read of ${fmtN(facts.readOf)}${facts.readOfMore ? '+' : ''}`
-                        : 'code files'}
-                    </span>
+                <h1>{headline}</h1>
+                {like && <p className="analogy">{like}</p>}
+                <div className="gh-go">
+                  <FiveButton n={five.length} onStart={startFive} />
+                  <span className="gh-facts">
+                    {[
+                      meta.stars > 0 && `★ ${fmtN(meta.stars)}`,
+                      mainLang,
+                      `${fmtN(facts.readOf || facts.totals.code)}${facts.readOfMore ? '+' : ''} files`,
+                      meta.pushed && `updated ${ago(meta.pushed)}`,
+                    ]
+                      .filter(Boolean)
+                      .map((x) => (
+                        <span key={x}>{x}</span>
+                      ))}
+                  </span>
+                </div>
+              </header>
+            ) : (
+              <div className="over-top">
+                <div className="over-text">
+                  <div className="kicker">
+                    {gist?.kind || (atlas.src?.kind === 'local' ? 'your project' : 'open source')}
+                    {/* Keep the tour from briefly obscuring a slower first question. */}
+                    {(question || choosingQuestion) && <span data-map-invite="" />}
                   </div>
-                  <div>
-                    <b>{fmtN(facts.totals.lines)}</b>
-                    <span>lines</span>
-                  </div>
-                  <div>
-                    <b>{tools.length}</b>
-                    <span>outside tools</span>
-                  </div>
-                  {meta.stars > 0 && (
+                  <h1 className={gist || guideIs ? '' : 'pending'}>
+                    {headline || `What is ${atlas.name.split('/').pop()}?`}
+                  </h1>
+                  {like ? (
+                    <p className="analogy">{like}</p>
+                  ) : narrating ? (
+                    <div className="shimmer" style={{ width: '62%', height: 16 }} />
+                  ) : null}
+                </div>
+                <div className="vitals">
+                  <Donut langs={langs} total={totalL} />
+                  <div className="vt-rows">
                     <div>
-                      <b>★ {fmtN(meta.stars)}</b>
-                      <span>{meta.pushed ? `updated ${ago(meta.pushed)}` : 'stars'}</span>
+                      <b>{facts.totals.code}</b>
+                      <span
+                        title={
+                          facts.followed
+                            ? `The map shows a sample. Imports were followed in ${fmtN(facts.followed)} more files, so “used by” counts the whole project.`
+                            : undefined
+                        }
+                      >
+                        {facts.readOf > facts.totals.files
+                          ? `files read of ${fmtN(facts.readOf)}${facts.readOfMore ? '+' : ''}`
+                          : 'code files'}
+                      </span>
+                    </div>
+                    <div>
+                      <b>{fmtN(facts.totals.lines)}</b>
+                      <span>lines</span>
+                    </div>
+                    <div>
+                      <b>{tools.length}</b>
+                      <span>outside tools</span>
+                    </div>
+                    {meta.stars > 0 && (
+                      <div>
+                        <b>★ {fmtN(meta.stars)}</b>
+                        <span>{meta.pushed ? `updated ${ago(meta.pushed)}` : 'stars'}</span>
+                      </div>
+                    )}
+                  </div>
+                  {gist?.users && (
+                    <div className="vt-who">
+                      <span className="k">for</span>
+                      {gist.users}
                     </div>
                   )}
                 </div>
-                {gist?.users && (
-                  <div className="vt-who">
-                    <span className="k">for</span>
-                    {gist.users}
-                  </div>
-                )}
               </div>
-            </div>
+            )}
             {/* (Snake's page is its question; anywhere else the picture comes first) */}
             {!imported && snake}
             {guideMap || (
@@ -994,6 +1021,7 @@ export default function Atlas({
             {note && !guideMap && !narrating && <p className="map-note">{note}</p>}
             {imported}
             {where}
+            {guideMap && plainCard}
             {tools.length > 0 && (
               <div className="stack-strip">
                 <span className="mini-h">built with</span>

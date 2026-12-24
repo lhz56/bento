@@ -5,6 +5,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { untitled } from '../../atlas/untitled.js';
 import { optionalPart } from '../../web/fresh.js';
 
+// a guide's steps, each in its own color: on its map, along the walk and at its question
+export const STEP_COLOR = ['var(--accent-big)', 'var(--violet)', 'var(--sky)', 'var(--mint)'];
+
 // how long a project waits for its guide's files before it opens with Bento's own walk
 const WAIT = 2500;
 
@@ -76,7 +79,19 @@ export function useGuide(given, readFile) {
     const at = found[about - 1];
     return {
       steps: found.filter(Boolean),
-      question: at ? { ask, choices, correct, why, p: at.p, line: at.line, code: at.code } : null,
+      question: at
+        ? {
+            ask,
+            choices,
+            correct,
+            why,
+            p: at.p,
+            line: at.line,
+            code: at.code,
+            icon: at.icon,
+            tone: STEP_COLOR[(about - 1) % 4],
+          }
+        : null,
     };
   }, [fits, found, guide]);
   const atlas = useMemo(

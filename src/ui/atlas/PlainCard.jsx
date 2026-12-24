@@ -9,9 +9,9 @@ export function PlainCard({ atlas, onExplain, guided = false }) {
   return (
     <div className="plain-card">
       <span>
-        <b>{guided ? 'A short guide, no AI.' : 'A quick map, no AI.'}</b>
+        <b>{guided ? 'Want to go deeper?' : 'A quick map, no AI.'}</b>
         {guided
-          ? 'Written for this project. The code is live from GitHub.'
+          ? 'An AI can explain this project your way, and answer what you ask.'
           : 'Made from file names, sizes and imports.'}
       </span>
       <button

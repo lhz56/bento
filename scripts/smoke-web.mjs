@@ -1587,7 +1587,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       await page.goto(`${base}/try/?repo=me/shop`);
       await page.locator('.plain-card').waitFor({ timeout: 15000 });
       // where it starts is lit on the big picture, and the walk is one press away, on screen without scrolling
-      const go = page.locator(phone ? '.ph-five .t5-pre' : '.bigpic .t5-go');
+      const go = page.locator(phone ? '.ph-five .t5-pre' : '.t5-go');
       await go.waitFor({ timeout: 15000 }).catch(() => {
         throw new Error('no “Read it in 4 steps”');
       });
@@ -1705,7 +1705,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       if (!/receptionist/.test(like)) throw new Error(`its picture: ${like}`);
       const ask = await page.locator('.project-question h2').innerText();
       if (!/without calling next\(\)/.test(ask)) throw new Error(`its question: ${ask}`);
-      const go = page.locator(phone ? '.ph-five .t5-pre' : '.bigpic .t5-go');
+      const go = page.locator(phone ? '.ph-five .t5-pre' : '.t5-go');
       if (!/Read it in 4 steps/.test(await go.innerText())) throw new Error('not 4 steps');
       // its map is the guide's parts, each with a drawing, and none is cut or spills over
       const parts = await page.locator('.gm-card').evaluateAll((els) =>
@@ -1759,7 +1759,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       await press('.dr-x');
       // a guide whose places have moved is left out: Bento's own walk instead
       await page.goto(`${base}/try/?repo=pallets/flask`);
-      const own = page.locator(phone ? '.ph-five .t5-pre' : '.bigpic .t5-go');
+      const own = page.locator(phone ? '.ph-five .t5-pre' : '.t5-go');
       await own.waitFor({ timeout: 15000 });
       await own.evaluate((el) => el.click());
       await card.waitFor({ timeout: 15000 });

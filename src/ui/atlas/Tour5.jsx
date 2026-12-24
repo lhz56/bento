@@ -6,6 +6,7 @@ import { LAYER } from '../../atlas/analyze.js';
 import { shareLink, used, WEB } from '../../web.js';
 import { dailyAt } from '../../daily.js';
 import { Remind } from '../Daily.jsx';
+import { STEP_COLOR } from './useGuide.js';
 
 // what each kind of step is, as a picture: a door, a hand passing on, a hub, a gear, a store, a person using it
 const GLYPH = {
@@ -33,9 +34,6 @@ const GLYPH = {
 };
 
 /** @typedef {import('../../atlas/structure.js').TourStep} TourStep */
-
-// a guide's steps, each in its own color, on its map and along the walk
-const STEP_COLOR = ['var(--accent-big)', 'var(--violet)', 'var(--sky)', 'var(--mint)'];
 
 /**
  * The walk as a picture: one dot per step, the path drawn as far as you've come, this step lit.
@@ -258,14 +256,18 @@ export function TourPreview({ steps, facts, onStart, phone = false, lit = false 
 }
 
 /**
- * A famous project's picture (atlas/guides.js): the parts its guide reads, in order, each with a drawing of what it
- * does. Pressing one opens the walk there.
- * @param {{ steps: TourStep[], onGo: (i: number) => void, onStart?: () => void, phone?: boolean,
- *   moved?: Set<string> | null }} props   moved: the files that changed since you were last here
+ * A famous project's picture (atlas/guides.js): the parts its guide reads, in order, each a drawing of what it does.
+ * Pressing one opens the walk there.
+ * @param {{ steps: TourStep[], onGo: (i: number) => void, phone?: boolean, moved?: Set<string> | null }} props
+ *   moved: the files that changed since you were last here
  */
-export function GuideMap({ steps, onGo, onStart, phone = false, moved = null }) {
-  const map = (
-    <ol className={`guide-map ${phone ? 'phone' : ''}`} style={{ '--n': steps.length }}>
+export function GuideMap({ steps, onGo, phone = false, moved = null }) {
+  return (
+    <ol
+      className={`guide-map ${phone ? 'phone' : 'bigpic'}`}
+      style={{ '--n': steps.length }}
+      aria-label={`The ${steps.length} parts that matter, in order`}
+    >
       {steps.map((s, i) => (
         <li key={i} style={{ '--c': STEP_COLOR[i % 4], '--i': i }}>
           <button className="gm-card" onClick={() => onGo(i)}>
@@ -288,18 +290,5 @@ export function GuideMap({ steps, onGo, onStart, phone = false, moved = null }) 
         </li>
       ))}
     </ol>
-  );
-  if (phone) return map;
-  return (
-    <section className="bigpic">
-      <div className="bp-head">
-        <span className="mini-h">the {steps.length} parts that matter</span>
-        <span className="bp-hint">
-          click any part to read it
-          {onStart && <FiveButton n={steps.length} onStart={onStart} />}
-        </span>
-      </div>
-      {map}
-    </section>
   );
 }

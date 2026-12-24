@@ -109,24 +109,33 @@ function ProjectQuestion({ item, picked, countKey, onPick, onOpen }) {
   }, [exploring]);
   return (
     <section ref={root} className="project-question" aria-labelledby="pq-prompt">
-      <div className="pq-sample">
-        <span className="pq-file" title={item.p}>
-          <span aria-hidden="true">&lt;/&gt;</span>
-          {item.p.split('/').pop()}
-          {excerpts.length === 1 && (
-            <span>
-              {lastLine === item.line ? `Line ${item.line}` : `Lines ${item.line}–${lastLine}`}
-            </span>
-          )}
-        </span>
-        {excerpts.map(({ line, code }) => (
-          <div key={line} className="pq-line">
-            {excerpts.length > 1 && <span aria-label={`Line ${line}`}>{line}</span>}
-            <code>{code}</code>
-          </div>
-        ))}
-        {item.cases && <SampleVisual c={item.cases[0]} revealed={solved} caption />}
-      </div>
+      {/* (a guide's question is about how it works: a drawing first, its line of code once you've answered) */}
+      {item.icon && !solved ? (
+        <div className="pq-sample pq-draw" style={{ '--c': item.tone }} aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d={item.icon} />
+          </svg>
+        </div>
+      ) : (
+        <div className="pq-sample">
+          <span className="pq-file" title={item.p}>
+            <span aria-hidden="true">&lt;/&gt;</span>
+            {item.p.split('/').pop()}
+            {excerpts.length === 1 && (
+              <span>
+                {lastLine === item.line ? `Line ${item.line}` : `Lines ${item.line}–${lastLine}`}
+              </span>
+            )}
+          </span>
+          {excerpts.map(({ line, code }) => (
+            <div key={line} className="pq-line">
+              {excerpts.length > 1 && <span aria-label={`Line ${line}`}>{line}</span>}
+              <code>{code}</code>
+            </div>
+          ))}
+          {item.cases && <SampleVisual c={item.cases[0]} revealed={solved} caption />}
+        </div>
+      )}
       <div className="pq-body">
         <div className="pq-kicker">
           <Icon name="practice" size={16} /> Quick question
