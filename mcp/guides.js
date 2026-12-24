@@ -9,7 +9,7 @@
 // The question: [ask, choices, the right one's index, why, which step it's about]
 
 /** @typedef {[string, string, string, string, string]} Step */
-/** @typedef {{ is: 'app' | 'cli' | 'lib', simple: string, steps: Step[], quiz: [string, string[], number, string, number] }} Guide */
+/** @typedef {{ is: 'app' | 'cli' | 'lib' | 'os', simple: string, steps: Step[], quiz: [string, string[], number, string, number] }} Guide */
 
 /** @type {Record<string, Guide>} */
 export const GUIDES = {
@@ -1551,6 +1551,48 @@ export const GUIDES = {
       1,
       'The letters only have to appear in order. Gaps are fine, though they score lower.',
       3,
+    ],
+  },
+  'torvalds/linux': {
+    is: 'os',
+    simple:
+      'Linux is the building manager of a computer. Programs are the tenants: they never touch the wiring themselves, they ask, and Linux decides who gets the processor, the memory and the disk.',
+    steps: [
+      [
+        'The computer wakes up',
+        'init/main.c',
+        'void start_kernel(void)',
+        'The computer has just been switched on. This wakes every part of Linux, one after another, before any program can run.',
+        'start_kernel() is the first architecture-independent C code: it sets up memory, the scheduler, interrupts and timers, then starts the first process.',
+      ],
+      [
+        'Whose turn is it?',
+        'kernel/sched/core.c',
+        'notrace __schedule(int sched_mode)',
+        'Hundreds of programs share a few processor cores. This picks who goes next, and swaps so fast that they all seem to run at once.',
+        '__schedule() picks the next task from this CPU’s run queue and context-switches to it.',
+      ],
+      [
+        'Hands out memory',
+        'mm/memory.c',
+        '^vm_fault_t handle_mm_fault(',
+        'A program touched memory it was promised but hasn’t been given yet. This finds it a real piece, just in time.',
+        'handle_mm_fault() resolves a page fault: it walks the page tables and fills in the missing page.',
+      ],
+      [
+        'Reads a file',
+        'fs/read_write.c',
+        'SYSCALL_DEFINE3(read,',
+        'A program asks to read a file. The request comes in here, and Linux does the reading for it.',
+        'The read() system call: it goes through ksys_read() and vfs_read() to whichever filesystem or driver owns the file.',
+      ],
+    ],
+    quiz: [
+      'A program wants to read a file from the disk. What does it do?',
+      ['Reads the disk itself', 'Asks Linux to read it', 'Asks another program'],
+      1,
+      'Ordinary programs can’t touch the disk directly. They make a system call, such as read(), and Linux does the work.',
+      4,
     ],
   },
 };

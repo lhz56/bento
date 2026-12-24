@@ -358,6 +358,7 @@ export function overviewAnswer(facts, meta = {}, tools = []) {
     cli: 'a command-line tool',
     lib: 'a library',
     monorepo: 'several projects in one repo',
+    os: 'the core of an operating system',
   };
   const said =
     meta?.description ||
