@@ -21,12 +21,21 @@ export function snakeFiles() {
   );
 }
 
-// Which phases the card passed through since the last call, read from its data-phase.
+// Which phases the card passed through since the last call, read from its data-phase. The page's own clock times them
+// too: from the press that started it (its click, as the browser stamped it) to `done`.
 const watchPhases = (page) =>
   page.evaluate(() => {
     window.__sqPhases = [];
+    window.__sqPressed = window.__sqDone = null;
     const card = document.querySelector('.snake-q');
-    const log = () => window.__sqPhases.push(card.dataset.phase);
+    card.addEventListener('click', (e) => (window.__sqPressed = e.timeStamp), {
+      capture: true,
+      once: true,
+    });
+    const log = () => {
+      window.__sqPhases.push(card.dataset.phase);
+      if (card.dataset.phase === 'done') window.__sqDone ??= performance.now();
+    };
     window.__sqWatch?.disconnect();
     window.__sqWatch = new MutationObserver(log);
     window.__sqWatch.observe(card, { attributes: true, attributeFilter: ['data-phase'] });
@@ -172,11 +181,11 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
 
   await step('a guess plays the move, then the real order: Player 2 wins unchecked', async () => {
     await watchPhases(page);
-    const started = Date.now();
     await press('Draw');
     if (!touch) await focused('.sq-feedback');
     // both snakes leave the board on the same move
-    await page.waitForFunction(() => document.querySelector('.snake-q').dataset.phase === 'move');
+    // (it has begun, or is already past: the move lasts 0.66 s, and a busy runner could look too late and wait forever)
+    await page.waitForFunction(() => window.__sqPhases.includes('move'));
     await page.waitForTimeout(700);
     const heads = await card
       .locator('.sq-head')
@@ -185,8 +194,10 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
     assert(heads[0] === heads[1] && heads[0] < wall, `both heads past the wall: ${heads}, ${wall}`);
     await snap('2-move');
     await settled(page);
-    const took = Date.now() - started;
-    assert(took < 3500, `the reveal took ${took} ms`);
+    // What a person waits: press to answer, 1860 ms by design. Timed in the page, because this script's own round trips
+    // (the tap, two waits, two measurements) took over a second of the old 3500 ms on a busy runner.
+    const took = Math.round(await page.evaluate(() => window.__sqDone - window.__sqPressed));
+    assert(took > 0 && took < 2800, `the reveal took ${took} ms`);
     assert.deepEqual(await phases(page), ['start', 'move', 'c0', 'c1', 'c2', 'done']);
     assert.match(
       await result(),
@@ -212,6 +223,7 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
     assert.equal(await card.locator('.sq-row.sq-p1.sq-out').count(), 1);
     assert.equal(await card.locator('.sq-row.sq-p2.sq-unchecked.sq-won').count(), 1);
     await snap('3-reveal');
+    return `${took} ms`;
   });
 
   await step(
