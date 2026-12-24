@@ -7,10 +7,12 @@
 //   npm run build:web && node scripts/smoke-web.mjs
 // WebKit comes from Playwright (npx playwright-core install webkit chromium); WK=/path/to/pw_run.sh picks another build.
 import { chromium, devices, webkit } from 'playwright-core';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { fakePrivatePull } from '../test/fixtures/private-pull.mjs';
 import { checkCheckout } from './web-checkout.mjs';
@@ -33,6 +35,37 @@ const SITE = path.join(root, 'site');
 if (!fs.existsSync(path.join(WEB_BUILD, 'index.html'))) {
   console.error('No web build: run `npm run build:web` first.');
   process.exit(1);
+}
+
+// Both browsers at the same time, each in a process of its own with its own server and pretend GitHub, so neither can
+// touch the other's. Not on CI: GitHub's small machines are too slow for two, and WebKit's timed steps then fail.
+// SMOKE_ONLY=iPhone (or computer) runs just that one, here.
+if (!process.env.SMOKE_ONLY && !process.env.CI) {
+  const children = new Set();
+  for (const signal of ['SIGINT', 'SIGTERM'])
+    process.on(signal, () => {
+      for (const child of children) child.kill();
+      process.exit(1);
+    });
+  const check = (word) =>
+    new Promise((resolve) => {
+      const child = spawn(process.execPath, process.argv.slice(1), {
+        env: { ...process.env, SMOKE_ONLY: word },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      children.add(child);
+      for (const out of [child.stdout, child.stderr])
+        readline
+          .createInterface({ input: out })
+          .on('line', (line) => line && console.log(`${word.padEnd(8)} ${line}`));
+      child.on('close', (code) => {
+        children.delete(child);
+        resolve(code === 0);
+      });
+    });
+  const passed = await Promise.all(['computer', 'iPhone'].map(check));
+  console.log(passed.every(Boolean) ? '\nBoth browsers passed.' : '\nThe site check failed.');
+  process.exit(passed.every(Boolean) ? 0 : 1);
 }
 
 const TYPES = {
@@ -213,7 +246,7 @@ const browsers = [
   },
 ];
 
-// (SMOKE_ONLY=iPhone runs just the browsers whose label has that word)
+// (SMOKE_ONLY: just the browsers whose label has that word)
 for (const { label, type, device, launch = {} } of browsers.filter(
   (b) => !process.env.SMOKE_ONLY || b.label.includes(process.env.SMOKE_ONLY),
 )) {
