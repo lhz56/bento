@@ -3,7 +3,7 @@
 Each version's section becomes its GitHub release notes, which is what "What's new" in the sidebar opens.
 Write for learners, not for developers.
 
-## Unreleased
+## 0.3.19
 
 - **Famous projects have a guide**: Linux, React, Django, Git, Postgres and 33 more open with what they are in plain words (shown while the code is still loading) and a picture of the parts that matter, each with a drawing. Press one to read its code, or walk through them in order and finish on a question about how it really works.
 - **A link to a line deep in a long file** now opens at that line.
