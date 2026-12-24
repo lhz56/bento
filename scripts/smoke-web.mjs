@@ -5,6 +5,9 @@
 // nothing is counted. GitHub and the AI are played by this script.
 //
 //   npm run build:web && node scripts/smoke-web.mjs
+// While working on one part, run just that part (names in SECTIONS below), in one browser if that's enough:
+//   node scripts/smoke-web.mjs snake
+//   SMOKE_ONLY=iPhone node scripts/smoke-web.mjs pulls follow
 // WebKit comes from Playwright (npx playwright-core install webkit chromium); WK=/path/to/pw_run.sh picks another build.
 import { chromium, devices, webkit } from 'playwright-core';
 import fs from 'node:fs';
@@ -26,6 +29,32 @@ import {
 import { checkQuizJourney } from './web-quiz-journey.mjs';
 import { checkLateEditor, checkSnakeChallenge, snakeFiles } from './web-snake-challenge.mjs';
 import { checkWhereToChange, signupFiles } from './web-where-to-change.mjs';
+
+// The parts of the check, in the order they run. Named on the command line, only those run (after a short start that
+// leaves the page as a returning visitor finds it), and always the two checks for page errors and missing files.
+const SECTIONS = {
+  tour: 'the first visit and the demo',
+  links: 'puzzles, designs, explainer pages, the home page’s box',
+  repo: 'taking a project apart, following it, GitHub’s hourly limit',
+  ask: 'questions with no AI, signing in to one, a private repo',
+  project: 'questions about a project, its walk and guide, coming back to it',
+  pulls: 'pull requests',
+  follow: 'following projects and the feed',
+  home: 'the home page',
+  quiz: 'the pull request challenges',
+  question: 'a project’s own question, and lines that open in view',
+  snake: 'the Snake puzzle, and the editor coming late',
+  where: 'where to change something',
+  checkout: 'the checkout challenge',
+  tabs: 'every tab, and a Python lesson',
+};
+const only = process.argv.slice(2);
+const unknown = only.filter((name) => !Object.hasOwn(SECTIONS, name));
+if (unknown.length) {
+  console.error(`No section called ${unknown.join(', ')}. The sections:`);
+  for (const [name, what] of Object.entries(SECTIONS)) console.error(`  ${name.padEnd(9)} ${what}`);
+  process.exit(1);
+}
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB_BUILD = path.join(root, 'dist-web');
@@ -162,7 +191,10 @@ function printTrail(title) {
   const quiet = Object.entries(trail.quiet).map(([k, n]) => `${k} ×${n}`);
   if (quiet.length) console.log(`   refused on purpose: ${quiet.join(', ')}`);
 }
+let part = ''; // the section the next steps belong to ('' always runs)
+const section = (/** @type {keyof typeof SECTIONS | ''} */ name) => (part = name);
 async function step(name, run) {
+  if (part && only.length && !only.includes(part)) return;
   trail.prev = trail.step;
   trail.step = name;
   trail.stepAt = Date.now();
@@ -765,6 +797,17 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     await page.locator('.guide-card', { hasText: say }).waitFor({ timeout: 25000 });
     await press('.gc-next');
   };
+  if (only.length && only[0] !== 'tour')
+    await step('(start: a returning visitor)', async () => {
+      await page.goto(`${base}/try/`);
+      await page.locator('.wst-box input').waitFor({ timeout: 20000 });
+      await page.evaluate(() => localStorage.setItem('bento.web.seen', '1'));
+      await page.goto(`${base}/try/`);
+      await page.locator('.ex-start-i').first().waitFor();
+      await page.waitForLoadState('networkidle');
+    });
+
+  section('tour');
   await step(
     '/try’s first visit is the box to paste a project in, and the demo is one press away',
     async () => {
@@ -874,6 +917,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       throw new Error('the next visit would be a first one again');
   });
 
+  section('links');
   await step(
     'today’s puzzle is on Explore, and a sent link opens it (or a design), not the demo',
     async () => {
@@ -1080,6 +1124,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     await page.locator('.ex-start-i').first().waitFor();
   });
 
+  section('repo');
   await step('any public repo is taken apart, with no AI', async () => {
     await enter('https://github.com/me/tiny');
     await page.locator('.plain-card').waitFor({ timeout: 15000 });
@@ -1139,6 +1184,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     limited = false;
   });
 
+  section('ask');
   await step(
     'a finished day offers a reminder: a calendar file, or a Google Calendar link',
     async () => {
@@ -1453,6 +1499,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         throw new Error(`the file is off the screen: ${JSON.stringify(at)}`);
     }
   };
+  section('project');
   await step('a question about a project, with no AI, shows where the code says it', async () => {
     await page.evaluate(() => localStorage.removeItem('bento.web.ai'));
     await page.goto(`${base}/try/?repo=me/tiny`);
@@ -1940,6 +1987,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     },
   );
 
+  section('pulls');
   await step('the crash fix on the homepage opens the changed line in one tap', async () => {
     await page.goto(`${base}/`);
     await page.evaluate(() => localStorage.removeItem('bento.web.seen'));
@@ -2248,6 +2296,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     },
   );
 
+  section('follow');
   await step(
     'follow a project, reopen, read a merge and catch a new one without an AI',
     async () => {
@@ -2497,15 +2546,20 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     },
   );
 
+  section('home');
   await checkHome({ page, browser, device, step, base, counted });
+  section('quiz');
   await checkQuizJourney({ page, device, step, root, base, counted, countedAction, asked });
+  section('question');
   await checkProjectQuestion({ page, device, step, base, counted, countedAction, asked, basket });
   // (PQ_SHOTS=folder keeps a picture of each state)
   await checkBehaviorQuestion({ page, device, step, base, counted, shots: process.env.PQ_SHOTS });
   await checkSourceInView({ page, device, step, base });
+  section('snake');
   // (SQ_SHOTS=folder keeps a picture of each state)
   await checkSnakeChallenge({ page, device, step, base, counted, shots: process.env.SQ_SHOTS });
   await checkLateEditor({ context, device, step, base });
+  section('where');
   // (WC_SHOTS=folder keeps a picture of each state)
   await checkWhereToChange({
     page,
@@ -2517,8 +2571,10 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     asked,
     shots: process.env.WC_SHOTS,
   });
+  section('checkout');
   await checkCheckout({ page, device, step, base, counted, countedAction, asked });
 
+  section('tabs');
   await step('/try opens again', async () => {
     await page.goto(`${base}/try/`);
     await page.locator('.ex-start-i').first().waitFor();
@@ -2567,6 +2623,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     await page.getByText('45045').first().waitFor({ state: 'attached', timeout: 90000 });
   });
 
+  section('');
   await step('nothing it asked for was missing', async () => {
     const real = missing.filter((p) => !/favicon/.test(p));
     if (real.length) throw new Error(`404: ${[...new Set(real)].join(', ')}`);
@@ -2583,5 +2640,8 @@ for (const { label, type, device, launch = {} } of browsers.filter(
 }
 
 server.close();
-console.log(failures ? `\n${failures} failed` : '\nThe site and /try work.');
+const passed = only.length
+  ? `\nOnly ${only.join(', ')} ran, and passed. All of it: node scripts/smoke-web.mjs`
+  : '\nThe site and /try work.';
+console.log(failures ? `\n${failures} failed` : passed);
 process.exit(failures ? 1 : 0);
