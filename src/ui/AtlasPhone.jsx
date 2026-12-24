@@ -42,6 +42,7 @@ export default function PhoneAtlas(props) {
     mainLang,
     mapNote,
     narrating,
+    headline,
     like,
     role,
     pathIdx,
@@ -54,6 +55,7 @@ export default function PhoneAtlas(props) {
     onTour,
     five = null,
     onFive,
+    guideMap = null,
     onMore,
     ago,
     altsOf,
@@ -180,6 +182,7 @@ export default function PhoneAtlas(props) {
         langs={langs}
         totalL={totalL}
         narrating={narrating}
+        headline={headline}
         like={like}
         ago={ago}
         onMore={onMore}
@@ -187,30 +190,39 @@ export default function PhoneAtlas(props) {
         {walk}
       </Hero>
       <section className="asec" id="sec-how">
-        <Head
-          title="How it works"
-          sub={
-            !flow.fallback || flow.nodes.some((n) => n.id === 'ui' || n.id === 'server')
-              ? 'From the person using it to everything behind the screen. Tap any box to see what it does.'
-              : 'Its main parts. Tap any box to see what it does.'
-          }
-        />
-        <FlowMap
-          flow={flow}
-          toolOf={toolOf}
-          onPick={(id) => {
-            if (changed?.[id]?.length) used('changes-box');
-            pick('node', id);
-          }}
-          lit={flow.fallback && five ? nodeOf(flow, five[0].p, facts) : null}
-          changed={changed}
-        />
-        {flow.fallback && narrating && (
-          <p className="ph-foot">
-            <span className="lens-spin" /> Drawing the real picture…
-          </p>
+        {guideMap ? (
+          <>
+            <Head title="How it works" sub="The parts that matter, in order. Tap one to read it." />
+            {guideMap}
+          </>
+        ) : (
+          <>
+            <Head
+              title="How it works"
+              sub={
+                !flow.fallback || flow.nodes.some((n) => n.id === 'ui' || n.id === 'server')
+                  ? 'From the person using it to everything behind the screen. Tap any box to see what it does.'
+                  : 'Its main parts. Tap any box to see what it does.'
+              }
+            />
+            <FlowMap
+              flow={flow}
+              toolOf={toolOf}
+              onPick={(id) => {
+                if (changed?.[id]?.length) used('changes-box');
+                pick('node', id);
+              }}
+              lit={flow.fallback && five ? nodeOf(flow, five[0].p, facts) : null}
+              changed={changed}
+            />
+            {flow.fallback && narrating && (
+              <p className="ph-foot">
+                <span className="lens-spin" /> Drawing the real picture…
+              </p>
+            )}
+            {flow.fallback && !narrating && mapNote && <p className="ph-foot">{mapNote}</p>}
+          </>
         )}
-        {flow.fallback && !narrating && mapNote && <p className="ph-foot">{mapNote}</p>}
         {journeys.length > 0 && (
           <Group title="Follow one thing through it">
             {journeys.map((j, i) => (

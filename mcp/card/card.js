@@ -4,6 +4,7 @@
 // terms. It moves through the walk and opens files itself (callServerTool), tells the AI where the person is
 // (updateModelContext), can hand a question to the chat (sendMessage) and opens the same place in Bento (openLink).
 // Every word from a repo goes in as text, never as HTML.
+import { untitled } from '../../src/atlas/untitled.js';
 import { App } from '@modelcontextprotocol/ext-apps';
 
 const root = document.getElementById('bento');
@@ -418,10 +419,6 @@ function fileView(r) {
     foot(`https://takeitapart.app/try/?repo=${r.repo}&file=${encodeURIComponent(p)}`),
   ];
 }
-
-// "The engine. It works through…" under the heading "The engine": the heading has said it
-const untitled = (text, name) =>
-  name && text?.startsWith(`${name}. `) ? text.slice(name.length + 2) : text;
 
 /** the walk, one step at a time */
 function walkView(r, solo = false) {

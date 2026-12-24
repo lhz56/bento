@@ -1701,12 +1701,24 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       const phone = /iPhone/.test(label);
       await page.goto(`${base}/try/?repo=expressjs/express`);
       await page.locator('.plain-card').waitFor({ timeout: 15000 });
-      const like = await page.locator(phone ? '.ph-like' : '.over-text .analogy').innerText();
+      const like = await page.locator(phone ? '.ph-one' : '.over-text h1').innerText();
       if (!/receptionist/.test(like)) throw new Error(`its picture: ${like}`);
       const ask = await page.locator('.project-question h2').innerText();
       if (!/without calling next\(\)/.test(ask)) throw new Error(`its question: ${ask}`);
       const go = page.locator(phone ? '.ph-five .t5-pre' : '.bigpic .t5-go');
       if (!/Read it in 4 steps/.test(await go.innerText())) throw new Error('not 4 steps');
+      // its map is the guide's parts, each with a drawing, and none is cut or spills over
+      const parts = await page.locator('.gm-card').evaluateAll((els) =>
+        els.map((el) => ({
+          name: el.querySelector('b')?.textContent,
+          drawn: !!el.querySelector('svg path[d]'),
+          fits: [...el.querySelectorAll('b, .gm-say')].every(
+            (x) => x.scrollWidth <= x.clientWidth + 1,
+          ),
+        })),
+      );
+      if (parts.length !== 4 || parts.some((x) => !x.name || !x.drawn || !x.fits))
+        throw new Error(`the map: ${JSON.stringify(parts)}`);
       await go.evaluate((el) => el.click());
       const card = page.locator('.drawer .t5-card');
       const lit = (want) =>
@@ -1726,6 +1738,24 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         timeout: 15000,
       });
       await lit('res.send = function send');
+      // the end of the walk leads to its question
+      await press('.t5-next');
+      await page.locator('.drawer .t5-end').waitFor({ timeout: 10000 });
+      await page
+        .locator('.t5-end .btn')
+        .first()
+        .evaluate((el) => el.click());
+      await page.locator('.drawer').waitFor({ state: 'detached' });
+      await page.waitForFunction(() => {
+        const box = document.querySelector('.project-question')?.getBoundingClientRect();
+        return box && box.top < innerHeight && box.bottom > 0;
+      });
+      // a part on the map opens the walk there
+      await page
+        .locator('.gm-card')
+        .nth(2)
+        .evaluate((el) => el.click());
+      await page.locator('.drawer .t5-card', { hasText: '3/4' }).waitFor({ timeout: 15000 });
       await press('.dr-x');
       // a guide whose places have moved is left out: Bento's own walk instead
       await page.goto(`${base}/try/?repo=pallets/flask`);
@@ -1733,7 +1763,8 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       await own.waitFor({ timeout: 15000 });
       await own.evaluate((el) => el.click());
       await card.waitFor({ timeout: 15000 });
-      if (await page.locator('.t5-title').count()) throw new Error('a guide that no longer fits');
+      if (await page.locator('.t5-title, .guide-map').count())
+        throw new Error('a guide that no longer fits');
       await press('.dr-x');
       if (counted.some((b) => /express|flask/.test(b))) throw new Error('a name was sent');
       await page.goto(`${base}/try/?repo=me/tiny`);

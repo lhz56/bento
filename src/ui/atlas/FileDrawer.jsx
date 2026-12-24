@@ -397,6 +397,7 @@ export function Drawer({
             facts={facts}
             full={full}
             here={here}
+            onQuestion={tour.onQuestion}
           />
         )}
         {tour && !five && (

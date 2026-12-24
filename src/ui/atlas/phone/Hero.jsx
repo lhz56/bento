@@ -12,6 +12,7 @@ export function Hero({
   langs,
   totalL,
   narrating,
+  headline,
   like,
   ago,
   onMore,
@@ -61,7 +62,7 @@ export function Hero({
     tools.length > 0 && ['Tools', String(tools.length), 'from outside'],
     pushed && ['Updated', short(pushed), /\d/.test(pushed) ? 'ago' : ''],
   ].filter(Boolean);
-  const one = gist?.one || meta.description || facts.sig?.pkgDesc || `What is ${name}?`;
+  const one = headline || `What is ${name}?`;
   return (
     <section className="asec ph-hero" id="sec-overview">
       <div className="ph-id">

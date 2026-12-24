@@ -4,13 +4,15 @@ import { aiReady, needsMac, shareLink, used, WEB } from '../../web.js';
 import { useState } from 'react';
 import Icon from '../Icons.jsx';
 
-export function PlainCard({ atlas, onExplain }) {
+export function PlainCard({ atlas, onExplain, guided = false }) {
   if (!WEB || atlas.status !== 'plain') return null;
   return (
     <div className="plain-card">
       <span>
-        <b>A quick map, no AI.</b>
-        Made from file names, sizes and imports.
+        <b>{guided ? 'A short guide, no AI.' : 'A quick map, no AI.'}</b>
+        {guided
+          ? 'Written for this project. The code is live from GitHub.'
+          : 'Made from file names, sizes and imports.'}
       </span>
       <button
         className="btn"

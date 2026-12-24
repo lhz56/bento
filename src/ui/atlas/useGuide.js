@@ -2,6 +2,7 @@
 // question about how it works. Each place it points at is looked up in the project's code as it is now; when fewer
 // than three are still there, Bento's own walk is used instead.
 import { useEffect, useMemo, useState } from 'react';
+import { untitled } from '../../atlas/untitled.js';
 import { optionalPart } from '../../web/fresh.js';
 
 // how long a project waits for its guide's files before it opens with Bento's own walk
@@ -21,8 +22,10 @@ export function useGuide(given, readFile) {
   useEffect(() => {
     if (!full || book) return undefined;
     let live = true;
-    optionalPart(() => import('../../atlas/guides.js'))
-      .then((m) => live && setBook(m || { none: true }))
+    optionalPart(() =>
+      Promise.all([import('../../atlas/guides.js'), import('../../atlas/stepIcons.js')]),
+    )
+      .then((m) => live && setBook(m ? { ...m[0], ...m[1] } : { none: true }))
       .catch(() => live && setBook({ none: true }));
     return () => {
       live = false;
@@ -48,7 +51,9 @@ export function useGuide(given, readFile) {
         const line = text ? book.lineAt(text, at) : 0;
         if (!line) return null;
         const code = text.split('\n')[line - 1].replace(/\r$/, '');
-        return { n: i + 1, name, p, line, kind: 'guide', why: plain, real, code };
+        const why = untitled(plain, name);
+        const icon = book.STEP_ICONS[guide.icons.split(' ')[i]];
+        return { name, p, line, kind: 'guide', why, real, icon, card: guide.cards[i], code };
       }),
     ).then((found) => live && setRead({ facts, guide, found }));
     return () => {

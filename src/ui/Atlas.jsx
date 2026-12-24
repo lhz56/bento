@@ -13,6 +13,7 @@ import {
 } from '../atlas/analyze.js';
 import { LANGS, BY_ID, CATS } from '../atlas/catalog.js';
 import { withEntries } from '../atlas/questions.js';
+import { describe } from '../atlas/describe.js';
 import { guidedTour } from '../atlas/structure.js';
 import { t } from '../i18n.js';
 import { aiReady, fileOpened, used } from '../web.js';
@@ -39,6 +40,7 @@ import { FileList } from './atlas/FileExplorer.jsx';
 import { Donut, Language, Hotspots } from './atlas/Overview.jsx';
 import { Study } from './atlas/Study.jsx';
 import { Toolbelt } from './atlas/Toolbelt.jsx';
+import { GuideMap } from './atlas/Tour5.jsx';
 import { PlainCard, ShareButton } from './atlas/PlainCard.jsx';
 import FollowProject from './FollowProject.jsx';
 import { mergeTools, findTool } from './atlas/toolModel.js';
@@ -348,6 +350,18 @@ export default function Atlas({
     setTourAt(null);
     openFile(step.p, step.line, step.find || 'main');
   };
+  // a guide's own question, at the end of its walk: back to the page, at the question
+  const toQuestion =
+    guide.steps && guide.question
+      ? () => {
+          goFive(five.length);
+          setTimeout(() => {
+            const el = scroller.current?.querySelector('.project-question');
+            el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            el?.querySelector('button')?.focus({ preventScroll: true });
+          }, 60);
+        }
+      : null;
   const startFive = () => {
     used('tour5-start');
     goFive(0);
@@ -418,8 +432,10 @@ export default function Atlas({
 
   const narrating = atlas.status === 'narrating';
   const gist = narration?.gist;
-  // what it's like: the AI's words, else its guide's
-  const like = gist?.analogy || guide.simple;
+  // what it is and what it's like: the AI's words, else its guide's (its first sentence, then the rest), else GitHub's
+  const [, guideIs, guideLike] = /^(.+?[.?!]) (.+)$/s.exec(guide.simple || '') || [];
+  const headline = gist?.one || guideIs || describe(meta.description) || facts?.sig?.pkgDesc;
+  const like = gist ? gist.analogy : guideLike;
   const langs = facts
     ? Object.entries(facts.langs)
         .filter(([, n]) => n > 0)
@@ -524,7 +540,7 @@ export default function Atlas({
     return () => document.body.classList.remove('atlas-named');
   }, [phone, holding, top.named]);
 
-  const plainCard = <PlainCard atlas={atlas} onExplain={onRetry} />;
+  const plainCard = <PlainCard atlas={atlas} onExplain={onRetry} guided={!!guide.steps} />;
   // offered on any map with code in it; a featured map waits for its code to download
   const whereReady = !!facts && facts.files.some((f) => f.lang && !f.vendored);
   const where = whereReady ? (
@@ -550,7 +566,7 @@ export default function Atlas({
         walk
           ? { trace: true, i: walk.i, steps: walk.steps, go: (i) => showStep(walk.steps, i) }
           : fiveAt != null
-            ? { five: true, i: fiveAt, steps: five, go: goFive }
+            ? { five: true, i: fiveAt, steps: five, go: goFive, onQuestion: toQuestion }
             : tourAt != null
               ? {
                   i: tourAt,
@@ -594,6 +610,21 @@ export default function Atlas({
       onAsk={ask}
       canWalk={onNeedAI ? () => !aiReady() : null}
       onNeedAI={onNeedAI ? () => onNeedAI(drawer) : null}
+    />
+  );
+
+  // a famous project's picture is its guide: the parts that matter, in order (until an AI has drawn its own)
+  const moved = chgFiles?.length ? new Set(chgFiles.map((f) => f.p)) : null;
+  const guideMap = guide.steps && offerFive && !narration?.flow && (
+    <GuideMap
+      steps={guide.steps}
+      phone={phone}
+      moved={moved}
+      onStart={startFive}
+      onGo={(i) => {
+        used('tour5-map');
+        goFive(i);
+      }}
     />
   );
 
@@ -826,6 +857,7 @@ export default function Atlas({
           mainLang={mainLang}
           mapNote={note}
           narrating={narrating}
+          headline={headline}
           like={like}
           role={role}
           pathIdx={pathIdx}
@@ -845,6 +877,7 @@ export default function Atlas({
           }}
           five={offerFive ? five : null}
           onFive={startFive}
+          guideMap={guideMap}
           changed={changed?.byBox || null}
           since={since}
           slots={{
@@ -885,11 +918,8 @@ export default function Atlas({
                   {/* Keep the tour from briefly obscuring a slower first question. */}
                   {(question || choosingQuestion) && <span data-map-invite="" />}
                 </div>
-                <h1 className={gist ? '' : 'pending'}>
-                  {gist?.one ||
-                    meta.description ||
-                    facts.sig?.pkgDesc ||
-                    `What is ${atlas.name.split('/').pop()}?`}
+                <h1 className={gist || guideIs ? '' : 'pending'}>
+                  {headline || `What is ${atlas.name.split('/').pop()}?`}
                 </h1>
                 {like ? (
                   <p className="analogy">{like}</p>
@@ -939,27 +969,29 @@ export default function Atlas({
             </div>
             {/* (Snake's page is its question; anywhere else the picture comes first) */}
             {!imported && snake}
-            <BigPicture
-              appName={(meta.full || atlas.name).split('/').pop()}
-              onMakePath={onMakePath}
-              build={narration?.build}
-              onBuild={onBuild}
-              flow={flow}
-              changed={changed?.byBox || null}
-              since={since}
-              terms={narration?.terms || []}
-              tools={tools}
-              pathIdx={pathIdx}
-              onOpen={openFile}
-              onAsk={ask}
-              narrating={narrating}
-              role={role}
-              five={offerFive ? five.length : 0}
-              onFive={startFive}
-              lit={five[0]?.p || null}
-              facts={facts}
-            />
-            {note && !narrating && <p className="map-note">{note}</p>}
+            {guideMap || (
+              <BigPicture
+                appName={(meta.full || atlas.name).split('/').pop()}
+                onMakePath={onMakePath}
+                build={narration?.build}
+                onBuild={onBuild}
+                flow={flow}
+                changed={changed?.byBox || null}
+                since={since}
+                terms={narration?.terms || []}
+                tools={tools}
+                pathIdx={pathIdx}
+                onOpen={openFile}
+                onAsk={ask}
+                narrating={narrating}
+                role={role}
+                five={offerFive ? five.length : 0}
+                onFive={startFive}
+                lit={five[0]?.p || null}
+                facts={facts}
+              />
+            )}
+            {note && !guideMap && !narrating && <p className="map-note">{note}</p>}
             {imported}
             {where}
             {tools.length > 0 && (

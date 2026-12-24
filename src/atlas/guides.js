@@ -6,10 +6,12 @@
 // out (and with fewer than three left, Bento's own reading is used). check-guides.mjs checks every one of them.
 //
 // A step: [its name, file, text on the line to open at, in plain words, in real terms]
+// cards: one line for each step, for the picture of them all (the website and the app)
+// icons: a drawn picture for each step, in order (stepIcons.js)
 // The question: [ask, choices, the right one's index, why, which step it's about]
 
 /** @typedef {[string, string, string, string, string]} Step */
-/** @typedef {{ is: 'app' | 'cli' | 'lib' | 'os', simple: string, steps: Step[], quiz: [string, string[], number, string, number] }} Guide */
+/** @typedef {{ is: 'app' | 'cli' | 'lib' | 'os', simple: string, icons: string, cards: string[], steps: Step[], quiz: [string, string[], number, string, number] }} Guide */
 
 /** @type {Record<string, Guide>} */
 export const GUIDES = {
@@ -17,19 +19,26 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'Express is the receptionist for a website. Someone asks for a page, and Express walks the request past each helper until one of them answers.',
+    icons: 'box people in out',
+    cards: [
+      'What runs when you write express().',
+      'Every app.use(…) joins a line each request walks past.',
+      'Easy ways to ask what the visitor sent.',
+      'Hand it text, data or a file and it posts it back.',
+    ],
     steps: [
       [
         'Makes your app',
         'lib/express.js',
         'function createApplication()',
-        'This makes your app. When you write express(), this is what runs, and the app it hands back is just a function waiting for requests.',
+        'When you write express(), this is what runs. What it hands back is just a function waiting for requests.',
         'createApplication() is what express() calls: it returns a function (req, res, next) with the app’s methods mixed in.',
       ],
       [
         'Adds a helper to the line',
         'lib/application.js',
         'app.use = function use',
-        'This is how you add a helper to the line. Every app.use(...) puts one more person in the queue that each request walks past.',
+        'Every app.use(...) puts one more person in the queue that each request walks past.',
         'app.use() mounts middleware: it flattens its arguments and hands each function to the router, wrapping any sub-app.',
       ],
       [
@@ -59,12 +68,19 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'Flask turns Python functions into web pages. You say “this function answers this address”, and it does the rest.',
+    icons: 'box tag route mail',
+    cards: [
+      'Holds every page you add.',
+      '@app.route writes down which function answers where.',
+      'Find the right function, run it, wrap the answer.',
+      'Which address was asked for, and what came with it.',
+    ],
     steps: [
       [
         'The app itself',
         'src/flask/app.py',
         'class Flask(',
-        'This is the app itself. Flask(__name__) in your code makes one of these, and it holds every page you add.',
+        'Flask(__name__) in your code makes one of these, and it holds every page you add.',
         'The Flask class: the WSGI application object that holds the URL map, view functions, config and Jinja environment.',
       ],
       [
@@ -101,19 +117,26 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'FastAPI is a careful waiter for programs. It checks every order is filled in properly before the kitchen sees it, and it writes the menu by itself.',
+    icons: 'box in check list',
+    cards: [
+      'Every address you add hangs off this one thing.',
+      'Read it, check it, run your function, tidy the answer.',
+      'Catches anything missing or wrong before your function runs.',
+      'Describes everything your app can do, by itself.',
+    ],
     steps: [
       [
         'Your app',
         'fastapi/applications.py',
         'class FastAPI(',
-        'This is your app. FastAPI() makes one of these, and every address you add hangs off it.',
+        'FastAPI() makes one of these, and every address you add hangs off it.',
         'The FastAPI class extends Starlette with a router, OpenAPI generation and the docs pages.',
       ],
       [
         'Handles one order',
         'fastapi/routing.py',
         'def get_request_handler(',
-        'This handles one order: read it, check it, run your function, then tidy up the answer.',
+        'Read it, check it, run your function, then tidy up the answer.',
         'get_request_handler() builds the ASGI handler for a route: parse the body, solve dependencies, call the endpoint, serialize the response.',
       ],
       [
@@ -127,7 +150,7 @@ export const GUIDES = {
         'Writes the menu',
         'fastapi/openapi/utils.py',
         'def get_openapi(',
-        'This writes the menu: a full description of what your app can do, made from your own functions.',
+        'A full description of what your app can do, made from your own functions.',
         'get_openapi() walks the routes and builds the OpenAPI schema that the /docs page draws.',
       ],
     ],
@@ -143,6 +166,13 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'Django is a full kit for building websites with Python. The pages, the forms, the logins and the filing cabinet for your data all come in the box.',
+    icons: 'route book data page',
+    cards: [
+      'Find who answers this address, ask them, send it back.',
+      'Turns a web address into one of your functions.',
+      'It waits to ask until you really need the answer.',
+      'Fills the blanks with your data.',
+    ],
     steps: [
       [
         'One visit, start to finish',
@@ -162,7 +192,7 @@ export const GUIDES = {
         'A question for the database',
         'django/db/models/query.py',
         'class QuerySet(',
-        'A question for the database that hasn’t been asked yet. You can keep adding to it, and it only goes and looks when you need the answer.',
+        'It hasn’t been asked yet. You can keep adding to it, and it only goes and looks when you need the answer.',
         'QuerySet is a lazy, chainable database query: it runs SQL only when it’s iterated, sliced or counted.',
       ],
       [
@@ -185,12 +215,19 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'React keeps the screen matching your data. You describe how things should look, and when something changes it repaints only the bits that are different.',
+    icons: 'hook page play gear',
+    cards: [
+      'Surprise: it does almost nothing itself.',
+      'Give it one empty box and it looks after the rest.',
+      'Runs your function and keeps its state in order.',
+      'Works in small pieces, so your typing never waits.',
+    ],
     steps: [
       [
         'The useState you type',
         'packages/react/src/ReactHooks.js',
         'export function useState',
-        'The useState you type in your code. Surprise: it does almost nothing here. It passes the request to the part that’s drawing.',
+        'Surprise: it does almost nothing here. It passes your request to the part that’s drawing the screen.',
         'useState() only forwards to the current dispatcher, which the renderer sets while a component renders.',
       ],
       [
@@ -204,7 +241,7 @@ export const GUIDES = {
         'Calls your component',
         'packages/react-reconciler/src/ReactFiberHooks.js',
         'export function renderWithHooks',
-        'This calls your component. It’s also where useState really lives: each piece of state is kept in order, like numbered coat hooks.',
+        'It’s also where useState really lives: each piece of state is kept in order, like numbered coat hooks.',
         'renderWithHooks() sets the dispatcher (mount or update), calls the component and keeps its hooks as a linked list on the fiber.',
       ],
       [
@@ -227,26 +264,33 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'Next.js builds whole websites out of React pieces. It can cook a page on the server before you arrive, so it shows up ready to read.',
+    icons: 'type door list pot',
+    cards: [
+      'Hears dev, build or start and sends the job on.',
+      'Gets the real server ready, then passes visits to it.',
+      'Which page is this, and is there a saved copy?',
+      'Runs your React on the server and sends the page.',
+    ],
     steps: [
       [
         'The command you type',
         'packages/next/src/bin/next.ts',
         ".command('dev'",
-        'The next command you type. It hears “dev”, “build” or “start” and sends the job to the right place.',
+        'It hears “dev”, “build” or “start” and sends the job to the right place.',
         'The CLI: it declares the dev, build and start commands and loads each one’s code only when it’s asked for.',
       ],
       [
         'The front door',
         'packages/next/src/server/next.ts',
         'export class NextServer',
-        'The front door of a running site. It gets the real server ready, then passes every visit to it.',
+        'It gets the real server ready, then passes every visit to it.',
         'NextServer wraps the real server: it loads the config lazily and hands requests to the server’s own handler.',
       ],
       [
         'The rules every visit follows',
         'packages/next/src/server/base-server.ts',
         'export default abstract class Server',
-        'The rules every Next server follows: which page is this visit for, and is there a saved copy already?',
+        'Which page is this visit for, and is there a saved copy already?',
         'The abstract Server: routing, caching and rendering logic shared by the Node.js and edge servers.',
       ],
       [
@@ -269,12 +313,19 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'Vue is a screen that watches your data. Change a number, and every place that shows it updates by itself.',
+    icons: 'page bell people brush',
+    cards: [
+      'createApp takes over one box on the page.',
+      'Change what’s inside and it rings everyone who looked.',
+      'Runs a job, then runs it again when a bell rings.',
+      'Touches up only what’s different on the page.',
+    ],
     steps: [
       [
         'Where an app begins',
         'packages/runtime-dom/src/index.ts',
         'export const createApp',
-        'Where a Vue app begins. createApp(...).mount("#app") starts here and takes over one box on the page.',
+        'createApp(...).mount("#app") starts here and takes over one box on the page.',
         'createApp() makes an app from the DOM renderer and wraps mount() so it accepts a selector and clears the container.',
       ],
       [
@@ -288,7 +339,7 @@ export const GUIDES = {
         'Who listens for the bell',
         'packages/reactivity/src/effect.ts',
         'export class ReactiveEffect',
-        'Someone who listens for the bell. It runs a job, notes every box the job looked in, and runs again when one rings.',
+        'It runs a job, notes every box the job looked in, and runs again when one rings.',
         'ReactiveEffect runs a function, collects its dependencies as it goes, and is scheduled again when they change.',
       ],
       [
@@ -311,6 +362,13 @@ export const GUIDES = {
     is: 'cli',
     simple:
       'Vite is a very quick workshop for building websites. While you work it prepares only the file you’re looking at, so changes show up at once.',
+    icons: 'type gear doc swap',
+    cards: [
+      'Reads your options and starts the server.',
+      'A server, a watcher and a line to your browser.',
+      'Only when the browser asks for it.',
+      'Updates the open page without reloading it.',
+    ],
     steps: [
       [
         'The command you type',
@@ -323,7 +381,7 @@ export const GUIDES = {
         'Sets the workshop up',
         'packages/vite/src/node/server/index.ts',
         'export async function _createServer(',
-        'It sets the workshop up: a server for your files, a watcher for your edits and a line to your browser.',
+        'A server for your files, a watcher for your edits and a line to your browser.',
         '_createServer() resolves the config and wires the HTTP server, file watcher, WebSocket, environments and middleware.',
       ],
       [
@@ -353,6 +411,13 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'Svelte does its homework before the page opens. It turns your component into small, direct instructions, so the browser has less to work out.',
+    icons: 'door book search bell',
+    cards: [
+      'A .svelte file goes in, plain JavaScript comes out.',
+      'Which bits are tags, which are text, which are code?',
+      'Which values change, and who uses them?',
+      'Only the bits that use the value hear about it.',
+    ],
     steps: [
       [
         'The factory door',
@@ -372,7 +437,7 @@ export const GUIDES = {
         'Studies it',
         'packages/svelte/src/compiler/phases/2-analyze/index.js',
         'export function analyze_component(',
-        'Then it studies it: which values change, and who uses them?',
+        'Which values change, and who uses them? Knowing that now saves the browser from asking later.',
         'analyze_component() resolves scopes, runes and bindings and reports invalid code.',
       ],
       [
@@ -395,6 +460,13 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'Preact is React’s little sibling. It does the same job, keeping the screen matching your data, in a much smaller suitcase.',
+    icons: 'page tag eye clock',
+    cards: [
+      'What to draw, and which box to draw it in.',
+      'A small note of what it is and what’s inside.',
+      'Holds old next to new and changes only the difference.',
+      'Pieces that need redrawing are done in one go.',
+    ],
     steps: [
       [
         'Where it begins',
@@ -407,14 +479,14 @@ export const GUIDES = {
         'A tag becomes a note',
         'src/create-element.js',
         'export function createElement(',
-        'Every tag you write becomes one small note: what kind of thing it is and what’s inside.',
+        'One small note for each: what kind of thing it is and what’s inside.',
         'createElement() normalises props, key and ref and returns a plain virtual node.',
       ],
       [
         'Spots the difference',
         'src/diff/index.js',
         'export function diff(',
-        'Spot the difference: it holds the old notes next to the new ones and changes only what’s changed.',
+        'It holds the old notes next to the new ones and changes only what’s changed.',
         'diff() compares two vnodes, runs component lifecycles and hooks, and updates the DOM.',
       ],
       [
@@ -437,26 +509,33 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'Redux is one notebook for a whole app. Nobody scribbles in it: you hand in a note saying what happened, and one rule decides the next page.',
+    icons: 'mail merge people link',
+    cards: [
+      'Say what happened, and the next page gets written.',
+      'Each rule looks after its own part of the notebook.',
+      'They can log it, delay it or change it.',
+      'Each one feeds the next.',
+    ],
     steps: [
       [
         'Hands in a note',
         'src/createStore.ts',
         'function dispatch(action: A)',
-        'Handing in a note. The rule reads it, the next page of the notebook is written, and everyone watching is told.',
+        'The rule reads it, the next page of the notebook is written, and everyone watching is told.',
         'dispatch() checks the action, runs the reducer to get the next state, then calls every listener.',
       ],
       [
         'Many rules act as one',
         'src/combineReducers.ts',
         'return function combination(',
-        'Many small rules acting as one: each looks after its own part of the notebook.',
+        'Each one looks after its own part of the notebook.',
         'combineReducers() returns one reducer that gives each slice to its own reducer and keeps the old object if nothing changed.',
       ],
       [
         'Helpers see it first',
         'src/applyMiddleware.ts',
         'return createStore => (reducer',
-        'Helpers who see each note before it’s filed. They can log it, delay it or change it.',
+        'Before a note is filed, they can log it, delay it or change it.',
         'applyMiddleware() wraps dispatch in a chain of middleware, composed right to left.',
       ],
       [
@@ -479,12 +558,18 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'Zustand is a shared whiteboard for a React app. Any part of the screen can read it, and only the parts watching a line redraw when that line changes.',
+    icons: 'board link camera',
+    cards: [
+      'Read it, change it, tell whoever is watching.',
+      'A component wakes only when its line changes.',
+      'A photo of the board that outlives the tab.',
+    ],
     steps: [
       [
         'The whiteboard',
         'src/vanilla.ts',
         'const createStoreImpl',
-        'The whole whiteboard, in about forty lines: read it, change it, and tell whoever is watching.',
+        'All of it, in about forty lines: read it, change it, and tell whoever is watching.',
         'createStoreImpl holds the state in a closure with setState, getState and subscribe, and a Set of listeners.',
       ],
       [
@@ -514,6 +599,13 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'Axios is a messenger. Your app asks it to fetch or send something over the internet, and it comes back with the answer or tells you what went wrong.',
+    icons: 'box door mail truck',
+    cards: [
+      'The axios you import, ready to go when you call it.',
+      'Your instructions, plus the usual ones and any checks.',
+      'Wraps what you send and opens the reply.',
+      'The real sending, when you’re in a browser.',
+    ],
     steps: [
       [
         'Makes the messenger',
@@ -526,14 +618,14 @@ export const GUIDES = {
         'Every message starts here',
         'lib/core/Axios.js',
         'async request(',
-        'Where every message starts. It joins your instructions with the usual ones, then sends it past any checkpoints you added.',
+        'It joins your instructions with the usual ones, then sends the message past any checkpoints you added.',
         'request() merges the config and runs the request and response interceptors around the dispatch.',
       ],
       [
         'Packs and unpacks',
         'lib/core/dispatchRequest.js',
         'export default function dispatchRequest(',
-        'Packing and unpacking: wrap the message before it goes, open the reply when it’s back.',
+        'It wraps the message before it goes and opens the reply when it’s back.',
         'dispatchRequest() transforms the data and headers, picks an adapter, then transforms the response.',
       ],
       [
@@ -555,7 +647,14 @@ export const GUIDES = {
   'psf/requests': {
     is: 'lib',
     simple:
-      'Requests lets a Python program visit a web address in one line, like a browser without the window.',
+      'Requests lets a Python program visit a web address in one line. It’s like a browser without the window.',
+    icons: 'door person mail truck',
+    cards: [
+      'requests.get(…) lands here: visit, call, close.',
+      'Keeps cookies and settings between calls.',
+      'Address checked, headers written, ready to post.',
+      'Sends it over the internet and brings the reply.',
+    ],
     steps: [
       [
         'The front desk',
@@ -598,12 +697,18 @@ export const GUIDES = {
     is: 'cli',
     simple:
       'Webpack packs a website for a trip. It starts from one file, finds everything that file needs, and folds it all into a few neat suitcases.',
+    icons: 'list gear box',
+    cards: [
+      'Reads your options and sets up the packer.',
+      'Start to finish, and again when a file changes.',
+      'Follows every import, then decides what goes where.',
+    ],
     steps: [
       [
         'Gets ready',
         'lib/webpack.js',
         'const createCompiler',
-        'Getting ready: it reads your packing list and hires a packer.',
+        'It reads your packing list and hires a packer.',
         'createCompiler() applies defaults and plugins to your options and returns a Compiler.',
       ],
       [
@@ -633,12 +738,19 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'Babel is a translator for JavaScript. You write it the newest way, and Babel rewrites it so older browsers understand.',
+    icons: 'loop book wand pencil',
+    cards: [
+      'Read the code, change it, write it out again.',
+      'Turns it into a tree a program can walk around.',
+      'Visits each branch and lets plugins change it.',
+      'The changed tree becomes ordinary code.',
+    ],
     steps: [
       [
         'The whole job',
         'packages/babel-core/src/transformation/index.ts',
         'export function* run(',
-        'The whole job on one page: read the code, change it, write it out again.',
+        'All on one page: read the code, change it, write it out again.',
         'run() normalises the file, applies the plugin passes to its tree and generates the output code.',
       ],
       [
@@ -675,6 +787,13 @@ export const GUIDES = {
     is: 'cli',
     simple:
       'esbuild packs a website’s code into small parcels, very fast. It does lots of files at the same time instead of one after another.',
+    icons: 'type search book link',
+    cards: [
+      'Reads what you asked for and gets going.',
+      'Follows every import, many files at once.',
+      'Works out what each piece of the code means.',
+      'Leaves out what nobody uses and writes the result.',
+    ],
     steps: [
       [
         'The command you type',
@@ -687,14 +806,14 @@ export const GUIDES = {
         'Finds everything',
         'internal/bundler/bundler.go',
         'func ScanBundle(',
-        'Find everything. Start from your file and follow each import, reading many files at once.',
+        'Start from your file and follow each import, reading many files at once.',
         'ScanBundle() walks the import graph from the entry points, parsing files in parallel goroutines.',
       ],
       [
         'Understands one file',
         'internal/js_parser/js_parser.go',
         'func Parse(',
-        'Understand one file. It reads the code and works out what each piece means.',
+        'It reads the code and works out what each piece means.',
         'Parse() builds the syntax tree, then binds symbols and lowers syntax in a second pass.',
       ],
       [
@@ -717,6 +836,13 @@ export const GUIDES = {
     is: 'cli',
     simple:
       'Prettier tidies up code. It doesn’t care how messy you typed it: it reads what the code means and lays it out neatly from scratch.',
+    icons: 'door list pencil ruler',
+    cards: [
+      'Messy code goes in, tidy code comes out.',
+      'Read the code, decide the layout, write it out.',
+      'Keep these together. Break here if it’s too long.',
+      'Does this fit on one line? If not, break it.',
+    ],
     steps: [
       [
         'The front door',
@@ -759,12 +885,19 @@ export const GUIDES = {
     is: 'cli',
     simple:
       'TypeScript is a spell-checker for code. It reads your program and points out mistakes before anyone runs it, then writes ordinary JavaScript.',
+    icons: 'type book link scale',
+    cards: [
+      'Where tsc starts.',
+      'Text becomes a tree: a function here, a name there.',
+      'Works out which thing each name stands for.',
+      'Asked over and over. A no is your red line.',
+    ],
     steps: [
       [
         'The command you type',
         'tsc/cmd/tsc/main.go',
         'func main() {',
-        'You type tsc and it starts here.',
+        'tsc starts here. Everything after this is about reading your code and looking for mistakes.',
         'main() starts the compiler’s command line, with other modes for the language server and API.',
       ],
       [
@@ -800,7 +933,14 @@ export const GUIDES = {
   'tailwindlabs/tailwindcss': {
     is: 'lib',
     simple:
-      'Tailwind is a big box of labelled stickers for styling a page. You put the ones you want on, and it makes the styles for those and nothing else.',
+      'Tailwind is a big box of labeled stickers for styling a page. You put the ones you want on, and it makes the styles for those and nothing else.',
+    icons: 'door tag box wand',
+    cards: [
+      'Your stylesheet goes in, ready to make styles.',
+      'hover:bg-red-500 is when, what and which color.',
+      'Every sticker Tailwind knows, and what it does.',
+      'Styles for the stickers on your page, nothing else.',
+    ],
     steps: [
       [
         'The front door',
@@ -813,21 +953,21 @@ export const GUIDES = {
         'Reads a sticker',
         'packages/tailwindcss/src/candidate.ts',
         'export function* parseCandidate(',
-        'Reading a sticker. “hover:bg-red-500” is taken apart: when, what, which colour.',
+        '“hover:bg-red-500” is taken apart: when, what, which color.',
         'parseCandidate() splits a class name into its variants, utility, value and modifier.',
       ],
       [
         'The box of stickers',
         'packages/tailwindcss/src/utilities.ts',
         'export function createUtilities(',
-        'The box of stickers itself: every one Tailwind knows, and what it does.',
+        'Every one Tailwind knows, and what it does.',
         'createUtilities() registers every built-in utility and the CSS it makes.',
       ],
       [
         'Makes only what you used',
         'packages/tailwindcss/src/compile.ts',
         'export function compileCandidates(',
-        'It takes the stickers you used, makes their styles and puts them in the right order.',
+        'It makes the styles for the stickers on your page and puts them in the right order.',
         'compileCandidates() turns parsed candidates into CSS rules and sorts them by variant and property.',
       ],
     ],
@@ -843,6 +983,13 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'htmx lets a plain web page talk to a server without writing JavaScript. You add a label to a button, and it fetches a piece of page and drops it in place.',
+    icons: 'tag out mail swap',
+    cards: [
+      'Looks over the page and wakes up what has one.',
+      'You clicked, so it gathers what’s needed and asks.',
+      'Decides where the new piece belongs.',
+      'The rest of the page stays as it was.',
+    ],
     steps: [
       [
         'Finds your labels',
@@ -869,7 +1016,7 @@ export const GUIDES = {
         'Swaps the new piece in',
         'src/htmx.js',
         'function swap(',
-        'It swaps the new piece in, and leaves the rest of the page alone.',
+        'It goes just where you asked, and the rest of the page is left alone.',
         'swap() inserts the returned HTML with the chosen swap style, then settles and processes it.',
       ],
     ],
@@ -885,6 +1032,13 @@ export const GUIDES = {
     is: 'cli',
     simple:
       'Node.js lets JavaScript live outside the browser. The same language that runs web pages can open files, run servers and do jobs on a computer.',
+    icons: 'power play loop doc',
+    cards: [
+      'Type node and it starts here, in C++.',
+      'Node is ready, so your code gets its turn.',
+      'Finds a file and runs it once. Next time, same copy.',
+      'JavaScript carries on while the disk is read.',
+    ],
     steps: [
       [
         'Wakes up',
@@ -927,12 +1081,19 @@ export const GUIDES = {
     is: 'app',
     simple:
       'Redis is a notepad kept in the computer’s memory. Other programs ask it to remember things, and it answers almost instantly because it needn’t open a drawer.',
+    icons: 'power heart check pencil',
+    cards: [
+      'Reads its settings, loads its data, starts listening.',
+      'Anyone asking? Deal with it. Look again.',
+      'Is this allowed, and does it make sense? Then do it.',
+      'Puts this value under this name.',
+    ],
     steps: [
       [
         'Wakes up',
         'src/server.c',
         'int main(int argc, char **argv)',
-        'It wakes up here: reads its settings, loads what it saved, and starts listening.',
+        'It reads its settings, loads what it saved, and starts listening.',
         'main() loads the config, sets up the server, loads data from disk and enters the event loop.',
       ],
       [
@@ -946,14 +1107,14 @@ export const GUIDES = {
         'One order',
         'src/server.c',
         'int processCommand(client *c)',
-        'One order, such as SET or GET. It checks the order makes sense and is allowed, then does it.',
+        'Say, SET or GET. It checks the order makes sense and is allowed, then does it.',
         'processCommand() looks up the command and checks arity, auth, memory and cluster rules before call().',
       ],
       [
         'SET, the most used order',
         'src/t_string.c',
         'void setGenericCommand(',
-        'And here’s SET itself, the most used order of all: put this value under this name.',
+        'Put this value under this name.',
         'setGenericCommand() is behind SET: conditions, expiry, then writing the key to the database.',
       ],
     ],
@@ -969,6 +1130,13 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'SQLite is a filing cabinet that fits in one file. Your phone uses it all day long: apps ask it questions, and it finds the right cards.',
+    icons: 'in list play data',
+    cards: [
+      'Hand over SQL, get called back with each answer.',
+      'SQL becomes small instructions.',
+      'One tiny step at a time, like a little computer.',
+      'Cards kept in order, so finding one is quick.',
+    ],
     steps: [
       [
         'Takes your question',
@@ -981,14 +1149,14 @@ export const GUIDES = {
         'Makes a to-do list',
         'src/prepare.c',
         'static int sqlite3Prepare(',
-        'Your question is turned into a to-do list the computer can follow.',
+        'Your question becomes small instructions the computer can follow.',
         'sqlite3Prepare() parses SQL and compiles it into a prepared statement of bytecode.',
       ],
       [
         'Follows the list',
         'src/vdbe.c',
         'int sqlite3VdbeExec(',
-        'This follows the list, one tiny step at a time. It’s a small computer inside your computer.',
+        'One tiny step at a time. It’s a small computer inside your computer.',
         'sqlite3VdbeExec() is the virtual machine: one big loop and switch over the bytecode’s opcodes.',
       ],
       [
@@ -1010,13 +1178,20 @@ export const GUIDES = {
   'postgres/postgres': {
     is: 'app',
     simple:
-      'PostgreSQL is a careful librarian for data. Programs ask it questions, it plans the quickest way to the answer, and it never loses a page.',
+      'PostgreSQL is a careful librarian for data. Programs ask it questions, it plans the quickest way to the answer, and it takes great care never to lose a page.',
+    icons: 'power door route stack',
+    cards: [
+      'Works out what kind of helper it should be.',
+      'Everyone who arrives gets a helper of their own.',
+      'Read it, plan it, do it, send the answer.',
+      'Follows the plan, row by row.',
+    ],
     steps: [
       [
         'Wakes up',
         'src/backend/main/main.c',
         'main(int argc, char *argv[])',
-        'It wakes up here and works out what kind of helper it should be.',
+        'First it works out what kind of helper it should be.',
         'main() does the early setup and dispatches to the postmaster, single-user or bootstrap mode.',
       ],
       [
@@ -1053,6 +1228,13 @@ export const GUIDES = {
     is: 'cli',
     simple:
       'Git is a time machine for your files. Each commit is a snapshot, and you can always go back to one.',
+    icons: 'type plus camera data',
+    cards: [
+      'Reads the word after git and finds who does it.',
+      'git add: this goes in the next photo.',
+      'git commit: click, with a note about why.',
+      'Each thing is filed under a name made from its contents.',
+    ],
     steps: [
       [
         'The command you type',
@@ -1079,7 +1261,7 @@ export const GUIDES = {
         'Where it’s all kept',
         'odb.c',
         'int odb_write_object_ext(',
-        'Where everything is really kept. Each thing is stored under a name worked out from its contents.',
+        'Each thing is stored under a name worked out from its contents.',
         'odb_write_object_ext() hashes an object and hands it to the store, which skips it when it already has that hash.',
       ],
     ],
@@ -1095,6 +1277,13 @@ export const GUIDES = {
     is: 'cli',
     simple:
       'curl fetches things from the internet when you type an address. It’s a browser with no window, and it lives inside phones, cars and televisions.',
+    icons: 'type list tap gear',
+    cards: [
+      'You type curl and an address.',
+      'One job for each address you gave.',
+      'Any program can press it to fetch something.',
+      'Find, connect, ask, receive, done.',
+    ],
     steps: [
       [
         'The command you type',
@@ -1107,7 +1296,7 @@ export const GUIDES = {
         'Lines up the jobs',
         'src/tool_operate.c',
         'CURLcode operate(',
-        'It works out what you asked for and lines up the jobs, one for each address.',
+        'It works out what you asked for, then makes one job for each address.',
         'operate() parses the options and runs the transfers, one after another or in parallel.',
       ],
       [
@@ -1121,7 +1310,7 @@ export const GUIDES = {
         'What’s behind the button',
         'lib/multi.c',
         'static CURLMcode multi_runsingle(',
-        'Behind the button: find the address, connect, ask, receive, done, one stage at a time.',
+        'Find the address, connect, ask, receive, done, one stage at a time.',
         'multi_runsingle() is the state machine that takes a transfer from connecting to completed.',
       ],
     ],
@@ -1137,12 +1326,19 @@ export const GUIDES = {
     is: 'app',
     simple:
       'Bitcoin Core is a shared account book that nobody owns. Every computer running it keeps its own copy and checks every page itself.',
+    icons: 'power list mail shield',
+    cards: [
+      'Gets ready to join the others.',
+      'Load the book, open the doors, find some friends.',
+      'News from other computers: a payment, a new page.',
+      'Trusts nobody. It checks every page itself.',
+    ],
     steps: [
       [
         'Wakes up',
         'src/bitcoind.cpp',
         'MAIN_FUNCTION',
-        'The program wakes up here and gets ready to join the others.',
+        'It reads its settings and gets ready to join the others.',
         'The daemon’s main function: it reads the arguments and starts the node.',
       ],
       [
@@ -1179,6 +1375,13 @@ export const GUIDES = {
     is: 'app',
     simple:
       'Moby is the engine inside Docker. It runs programs in sealed lunchboxes, each with everything it needs, so they work the same on any computer.',
+    icons: 'power door box play',
+    cards: [
+      'Sits in the background, waiting to be asked.',
+      'Where the docker command knocks.',
+      'Which image, what settings, what name. Not running yet.',
+      'Now the program inside really runs.',
+    ],
     steps: [
       [
         'Wakes up',
@@ -1191,21 +1394,21 @@ export const GUIDES = {
         'Opens the door',
         'daemon/command/daemon.go',
         'func (cli *daemonCLI) start(',
-        'It gets ready and opens the door the docker command knocks on.',
+        'It gets ready, then listens for the docker command to knock.',
         'start() loads the config, connects to containerd, makes the daemon and serves the HTTP API.',
       ],
       [
         'Packs the lunchbox',
         'daemon/create.go',
         'func (daemon *Daemon) containerCreate(',
-        'Packing a lunchbox: which image, what settings, what name. It isn’t running yet.',
+        'Which image, what settings, what name. It isn’t running yet.',
         'containerCreate() checks the config and makes the container’s record and filesystem layer.',
       ],
       [
         'Opens the lunchbox',
         'daemon/start.go',
         'func (daemon *Daemon) containerStart(',
-        'Opening the lunchbox: now the program inside really runs.',
+        'Now the program inside really runs.',
         'containerStart() mounts storage, sets up networking, builds the runtime spec and starts the task in containerd.',
       ],
     ],
@@ -1221,6 +1424,13 @@ export const GUIDES = {
     is: 'app',
     simple:
       'Ollama runs AI models on your own computer. You ask for one by name, and it downloads it, loads it and lets you chat.',
+    icons: 'type list chip chat',
+    cards: [
+      'ollama run: get the model, start the chat.',
+      'Chat, download, list: all it can be asked to do.',
+      'Models are huge, so some have to make room.',
+      'Words come back as they’re made.',
+    ],
     steps: [
       [
         'The command you type',
@@ -1233,7 +1443,7 @@ export const GUIDES = {
         'The menu',
         'server/routes.go',
         'func (s *Server) GenerateRoutes(',
-        'The menu of everything the helper in the background can do: chat, download, list.',
+        'Everything the helper in the background can do: chat, download, list.',
         'GenerateRoutes() registers the HTTP API, such as /api/chat, /api/generate and the OpenAI-style routes.',
       ],
       [
@@ -1263,6 +1473,13 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'llama.cpp runs AI chat models on ordinary computers. It does one thing over and over: look at the words so far and guess the next one.',
+    icons: 'spark tap brain star',
+    cards: [
+      'Load a model, then guess one word at a time.',
+      'What other programs can ask it to do.',
+      'Words go in, a score for every next word comes out.',
+      'Chooses from the scores, then it starts again.',
+    ],
     steps: [
       [
         'The whole idea, small',
@@ -1275,7 +1492,7 @@ export const GUIDES = {
         'The buttons to press',
         'include/llama.h',
         'LLAMA_API int32_t llama_process(',
-        'The list of buttons other programs can press. This one says “read these words and think”.',
+        'What other programs can ask it to do. This one says “read these words and think”.',
         'The public C API; llama_process() runs a batch of tokens through the model (it replaces llama_decode()).',
       ],
       [
@@ -1305,6 +1522,13 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'nanoGPT is a tiny school for a text-writing AI. It reads lots of writing, plays guess-the-next-letter, and gets a little better each time.',
+    icons: 'brain eye loop pencil',
+    cards: [
+      'The famous shape, small enough to read in one sitting.',
+      'It looks at what came before and never peeks ahead.',
+      'Guess, see how wrong it was, adjust, try again.',
+      'The trained brain writes something new.',
+    ],
     steps: [
       [
         'The brain',
@@ -1317,14 +1541,14 @@ export const GUIDES = {
         'How a word looks back',
         'model.py',
         'class CausalSelfAttention(nn.Module)',
-        'How a word looks back at the ones before it, to work out what matters. It may never peek ahead.',
+        'Each word checks the ones before it, to work out what matters. It may never peek ahead.',
         'Multi-head self-attention with a causal mask, using PyTorch’s fast version when it has it.',
       ],
       [
         'The school day',
         'train.py',
         'while True:',
-        'The school day, on repeat: guess, see how wrong it was, adjust, try again.',
+        'On repeat: guess, see how wrong it was, adjust, try again.',
         'The training loop: set the learning rate, evaluate and save, accumulate gradients, step the optimizer.',
       ],
       [
@@ -1347,6 +1571,13 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'micrograd shows how AI learns, in about 150 lines. Every number remembers how it was made, so you can ask which way to nudge it.',
+    icons: 'tag link back brain',
+    cards: [
+      'It knows its value and where it came from.',
+      'How to share the blame later.',
+      'How much did each number matter to the answer?',
+      'Made of nothing but those numbers.',
+    ],
     steps: [
       [
         'A number with a memory',
@@ -1373,7 +1604,7 @@ export const GUIDES = {
         'A brain cell',
         'micrograd/nn.py',
         'class Neuron(Module)',
-        'And now a brain cell, made out of those numbers.',
+        'Made of nothing but those numbers: some to multiply by, one to add.',
         'Neuron: weights and a bias as Values, a weighted sum and an optional ReLU.',
       ],
     ],
@@ -1389,6 +1620,13 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'LevelDB remembers things by name: give it a key and a value and it keeps them safe. It’s quick because it jots notes first and files them neatly later.',
+    icons: 'data in board merge',
+    cards: [
+      'Open it, put in, get back, throw away.',
+      'A line in the diary first, in case the power goes.',
+      'New things land in memory, always in order.',
+      'Merges old notes into neat files.',
+    ],
     steps: [
       [
         'The front of the cabinet',
@@ -1401,14 +1639,14 @@ export const GUIDES = {
         'Puts something in',
         'db/db_impl.cc',
         'Status DBImpl::Write(',
-        'Putting something in. It writes a line in the diary first, in case the power goes out.',
+        'It writes a line in the diary first, in case the power goes out.',
         'DBImpl::Write() groups writers, appends the batch to the log, then applies it to the memtable.',
       ],
       [
         'The notepad',
         'db/memtable.cc',
         'void MemTable::Add(',
-        'The notepad in memory, always kept in order. New things land here.',
+        'New things land here, in memory, always kept in order.',
         'MemTable::Add() encodes the entry and inserts it into a skip list.',
       ],
       [
@@ -1431,19 +1669,26 @@ export const GUIDES = {
     is: 'lib',
     simple:
       'Raft helps a group of computers agree, even when some fall over. They vote for a leader, and nothing counts until most of them have written it down.',
+    icons: 'tap mail vote check',
+    cards: [
+      'Suggest something, or ask what’s been agreed.',
+      'What happens depends on who you are right now.',
+      'No word from the leader? Ask everyone for a vote.',
+      'More than half wrote it down, so it counts.',
+    ],
     steps: [
       [
         'The buttons to press',
         'node.go',
         'type Node interface',
-        'The buttons your program presses: suggest something, pass on a message, find out what’s been agreed.',
+        'Your program uses these to suggest something, pass on a message, or find out what’s been agreed.',
         'The Node interface: Tick, Propose, Step, Ready and Advance.',
       ],
       [
         'Every message',
         'raft.go',
         'func (r *raft) Step(',
-        'Every message comes through here. What happens next depends on who you are: leader, follower or candidate.',
+        'They all come through here. What happens next depends on who you are: leader, follower or candidate.',
         'Step() handles terms and votes, then passes the message to the current role’s step function.',
       ],
       [
@@ -1472,7 +1717,14 @@ export const GUIDES = {
   'burntsushi/ripgrep': {
     is: 'cli',
     simple:
-      'ripgrep finds words in files, extremely fast. Point it at a folder and it looks in every file at once, skipping the ones you wouldn’t care about.',
+      'ripgrep finds words in files, extremely fast. Point it at a folder and it looks in many files at once, skipping the ones you wouldn’t care about.',
+    icons: 'route folder search eye',
+    cards: [
+      'One file at a time, or many at once?',
+      'And skips what .gitignore says to skip.',
+      'Opens a file, looks for your word, reports back.',
+      'Reads fast and still counts the lines.',
+    ],
     steps: [
       [
         'Decides how to search',
@@ -1515,6 +1767,13 @@ export const GUIDES = {
     is: 'cli',
     simple:
       'fzf is a search box for your terminal. Give it any long list, type a few letters, even with gaps, and the best match floats to the top.',
+    icons: 'type people star page',
+    cards: [
+      'Reads your options and gets going.',
+      'One reads, one matches, one draws, one keeps order.',
+      'Better fits get more points.',
+      'Listens to your keys and redraws as you type.',
+    ],
     steps: [
       [
         'The command you type',
@@ -1527,7 +1786,7 @@ export const GUIDES = {
         'Sets four helpers going',
         'src/core.go',
         'func Run(',
-        'It sets four helpers going at once: one reads the list, one matches, one draws, one keeps order.',
+        'One reads the list, one matches, one draws, one keeps order, all at once.',
         'Run() starts the reader, matcher and terminal as goroutines and coordinates them with an event box.',
       ],
       [
@@ -1557,6 +1816,13 @@ export const GUIDES = {
     is: 'os',
     simple:
       'Linux is the building manager of a computer. Programs are the tenants: they never touch the wiring themselves, they ask, and Linux decides who gets the processor, the memory and the disk.',
+    icons: 'power clock chip doc',
+    cards: [
+      'Wakes every part, one after another.',
+      'Picks which program gets the processor next.',
+      'Finds a real piece just as a program needs it.',
+      'Programs ask. Linux does the reading.',
+    ],
     steps: [
       [
         'The computer wakes up',
@@ -1583,7 +1849,7 @@ export const GUIDES = {
         'Reads a file',
         'fs/read_write.c',
         'SYSCALL_DEFINE3(read,',
-        'A program asks to read a file. The request comes in here, and Linux does the reading for it.',
+        'A program asks and the request comes in here. Linux does the reading for it.',
         'The read() system call: it goes through ksys_read() and vfs_read() to whichever filesystem or driver owns the file.',
       ],
     ],

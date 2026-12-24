@@ -47,18 +47,6 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.t5-num {
-  font: 750 14px var(--round);
-  fill: var(--c);
-  text-anchor: middle;
-}
-.t5-node.next .t5-num {
-  fill: var(--ink-3);
-}
-.t5-node.past .t5-num,
-.t5-node.now .t5-num {
-  fill: var(--on-ink);
-}
 .t5-title {
   display: block;
   font: 700 15px/1.35 var(--round);
@@ -319,5 +307,201 @@
 @media (prefers-reduced-motion: reduce) {
   .t5-resume {
     animation: none;
+  }
+}
+
+/* a famous project's picture: its guide's parts as cards on one line, each with a drawing (Tour5.jsx GuideMap) */
+.guide-map {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 30px;
+}
+.guide-map li {
+  position: relative;
+  animation: popIn 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+  animation-delay: calc(var(--i) * 80ms);
+}
+/* the way from one to the next, with a dot going along it */
+.guide-map li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 58px;
+  left: 100%;
+  width: 30px;
+  border-top: 2.5px dotted var(--line-2);
+}
+.guide-map li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: 56px;
+  left: 100%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c);
+  animation: gmgo 2.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.5s);
+}
+@keyframes gmgo {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  20%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(23px);
+    opacity: 0;
+  }
+}
+.gm-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  padding: 22px 18px 16px;
+  border-radius: 20px;
+  text-align: left;
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow-1);
+  cursor: pointer;
+  transition:
+    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.2s;
+}
+.gm-card:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 0 0 2px var(--c),
+    var(--shadow-1);
+}
+.gm-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--c) 13%, var(--panel));
+}
+.gm-ic svg {
+  width: 38px;
+  height: 38px;
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gm-t {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+  width: 100%;
+}
+.gm-t b {
+  font: 700 16.5px/1.25 var(--round);
+  letter-spacing: -0.2px;
+}
+.gm-n {
+  color: var(--ink-3);
+  font-weight: 600;
+  margin-right: 2px;
+}
+.gm-say {
+  font: 500 13.5px/1.42 var(--round);
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.gm-file {
+  margin-top: auto;
+  padding-top: 8px;
+  font: 550 11.5px var(--mono);
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gm-file em {
+  margin-left: 6px;
+  font: 700 11px var(--round);
+  color: var(--accent-ink);
+}
+/* a window with less room: two by two */
+@media (max-width: 1080px) {
+  .guide-map:not(.phone) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .guide-map:not(.phone) li::before,
+  .guide-map:not(.phone) li::after {
+    display: none;
+  }
+}
+/* a phone: one under the other, the picture beside the words */
+.guide-map.phone {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin: 4px 0 0;
+}
+.guide-map.phone .gm-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  background: var(--gcell, var(--panel));
+}
+.guide-map.phone .gm-ic {
+  width: 60px;
+  height: 60px;
+  border-radius: 17px;
+}
+.guide-map.phone .gm-ic svg {
+  width: 32px;
+  height: 32px;
+}
+.guide-map.phone .gm-t b {
+  font-size: 17px;
+}
+.guide-map.phone .gm-say {
+  font-size: 14.5px;
+}
+.guide-map.phone .gm-file {
+  padding-top: 2px;
+}
+.guide-map.phone li:not(:last-child)::after {
+  top: 100%;
+  left: 43px;
+  width: 3px;
+  height: 20px;
+  border: 0;
+  background: radial-gradient(circle, var(--line-2) 1.4px, transparent 1.6px) 0 1px / 3px 6px;
+}
+.guide-map.phone li:not(:last-child)::before {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-map li,
+  .guide-map li:not(:last-child)::before {
+    animation: none;
+  }
+  .guide-map li:not(:last-child)::before {
+    display: none;
   }
 }
