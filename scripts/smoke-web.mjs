@@ -1435,6 +1435,22 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         null,
         { timeout: 10000 },
       );
+      // Its close button is on the screen, and the page behind it hasn't moved.
+      await page
+        .locator('.drawer')
+        .evaluate((el) =>
+          Promise.race([
+            Promise.allSettled(el.getAnimations().map((a) => a.finished)),
+            new Promise((r) => setTimeout(r, 5000)),
+          ]).then(() => {}),
+        );
+      await page.waitForTimeout(300);
+      const at = await page.evaluate(() => ({
+        page: Math.round(scrollY),
+        close: Math.round(document.querySelector('.drawer .dr-x').getBoundingClientRect().top),
+      }));
+      if (at.page || at.close < 0)
+        throw new Error(`the file is off the screen: ${JSON.stringify(at)}`);
     }
   };
   await step('a question about a project, with no AI, shows where the code says it', async () => {

@@ -16,6 +16,9 @@ body.touch select {
   position: relative;
   display: block;
   height: 100dvh;
+  /* A sheet waits below the screen before it slides up. Clipped, it can't make the page behind it scroll:
+     showing a line in it scrolled the page, and left the file's top and its close button off the screen. */
+  overflow: clip;
   font-size: 15px;
   background: var(--bg);
 }
