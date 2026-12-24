@@ -47,8 +47,8 @@ const reviewTmp =
   process.platform === 'win32'
     ? fs.realpathSync.native(fs.mkdtempSync(path.join(os.homedir(), 'bento-guards-review-')))
     : tmp;
-// (GitHub's Linux and Windows machines run hidden windows with a stopped animation clock: motion can't be judged
-// there. The same check runs on GitHub's Mac and on every local run)
+// (motion is judged on GitHub's Mac and on every local run. Its Linux and Windows machines used to run hidden windows
+// with a stopped animation clock; BENTO_DRAW starts it, but this check hasn't been tried there since)
 const motionJudged = !(process.env.CI && process.platform !== 'darwin');
 const proj = path.join(tmp, 'proj'),
   outside = path.join(tmp, 'outside');
@@ -119,7 +119,7 @@ await step(
   () =>
     motionJudged
       ? checkReviewMotion(app, p, reviewTmp)
-      : console.log('  (skipped here: this CI machine’s hidden windows don’t run animations)'),
+      : console.log('  (skipped here: motion is judged on the Mac)'),
 );
 await step('a project folder opens and its own files read', async () => {
   // "Open a folder…", with the dialog answered for it (a person would pick the folder)
