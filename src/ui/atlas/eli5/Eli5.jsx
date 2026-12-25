@@ -6,6 +6,7 @@ import { missing } from '../../../atlas/eli5.js';
 import { STEP_ICONS } from '../../../atlas/stepIcons.js';
 import { used, usedOnce } from '../../../web.js';
 import Block, { TONE } from './Block.jsx';
+import Sense from './Sense.jsx';
 import '../../../styles/app/eli5.css';
 
 // what to take apart next, for anyone: things people have heard of
@@ -291,6 +292,7 @@ export default function Eli5({
           You took {name} apart, broke it and put it back together. That’s how software is built:
           layers, each with one job.
         </p>
+        <Sense />
         {onOpenRepo && (
           <div className="e5-more">
             <b>Take apart another</b>

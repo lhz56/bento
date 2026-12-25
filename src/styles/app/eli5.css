@@ -654,6 +654,12 @@ button.e5-name {
     max-width: none;
     margin-bottom: 14px;
   }
+  .e5-sense b {
+    flex: 1 0 100%;
+  }
+  .e5-sense button {
+    flex: 1;
+  }
   .e5-guess {
     margin: 0 0 14px;
     text-align: center;
@@ -666,6 +672,33 @@ button.e5-name {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* one question at the end (Sense.jsx) */
+.e5-sense {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 14px;
+  font: 600 15px var(--round);
+}
+.e5-sense b {
+  margin-right: 6px;
+}
+.e5-sense p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.e5-sense button {
+  height: 44px;
+  min-width: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 99px;
+  background: var(--panel);
+  font: inherit;
 }
 
 /* on its way: the block, still shut */

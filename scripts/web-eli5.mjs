@@ -189,6 +189,10 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
       await tap(page.getByRole('button', { name: 'Let me fix one' }));
       await tap(page.locator('button.e5-name').last());
       await says('You fixed it');
+      // one question, asked once; only the word is counted
+      await tap(page.locator('.e5-sense').getByRole('button', { name: 'Sort of' }));
+      await page.locator('.e5-sense', { hasText: 'Thanks' }).waitFor();
+      assert.equal(sent('eli5-sense-some'), 1);
       // the next one starts here too
       await tap(page.locator('.e5-more button', { hasText: 'The lock on private messages' }));
       await page.locator('.fp .e5-go', { hasText: 'Send “hi” to a friend' }).waitFor();
