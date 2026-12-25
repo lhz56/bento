@@ -19,6 +19,7 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { fakePrivatePull } from '../test/fixtures/private-pull.mjs';
 import { checkCheckout } from './web-checkout.mjs';
+import { checkEli5 } from './web-eli5.mjs';
 import { checkHome } from './web-home.mjs';
 import {
   basketFiles,
@@ -40,6 +41,7 @@ const SECTIONS = {
   repo: 'taking a project apart, following it, GitHub’s hourly limit',
   ask: 'questions with no AI, signing in to one, a private repo',
   project: 'questions about a project, its walk and guide, coming back to it',
+  eli5: 'a project as a story to play with (what everyone sees first)',
   pulls: 'pull requests',
   follow: 'following projects and the feed',
   home: 'the home page',
@@ -284,6 +286,18 @@ for (const { label, type, device, launch = {} } of browsers.filter(
 )) {
   console.log(`\n${label}`);
   const browser = await type.launch(launch);
+  // Everything here but web-eli5.mjs looks at the page with everything, so ELI5 is off until that check turns it on.
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (options) => {
+    const made = await newContext(options);
+    await made.addInitScript(() => {
+      try {
+        if (!localStorage.getItem('test.eli5') && !localStorage.getItem('bento.eli5'))
+          localStorage.setItem('bento.eli5', 'false');
+      } catch {}
+    });
+    return made;
+  };
   const context = await browser.newContext(device);
   // nothing is counted, and the real clipboard is never touched
   // (what the counter would have been sent, kept here to check nothing a person typed is in it)
@@ -2019,6 +2033,10 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       return said.replace(/\s+/g, ' ');
     },
   );
+
+  section('eli5');
+  // (E5_SHOTS=folder keeps a picture of each state)
+  await checkEli5({ page, device, step, base, counted, shots: process.env.E5_SHOTS });
 
   section('pulls');
   await step('the crash fix on the homepage opens the changed line in one tap', async () => {

@@ -16,6 +16,7 @@ export function Hero({
   like,
   ago,
   onMore,
+  mode = null,
   first = null,
   children,
 }) {
@@ -103,6 +104,7 @@ export function Hero({
           </div>
         </div>
       </div>
+      {mode && <div className="ph-mode">{mode}</div>}
       {/* (Snake: its question, whole on the first screen, before the words about the project) */}
       {first}
       <p className="ph-one">{one}</p>

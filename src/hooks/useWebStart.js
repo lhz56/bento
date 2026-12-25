@@ -3,7 +3,7 @@
 // (?design=payments), or what a page on takeitapart.app explains: a puzzle (?puzzle=twosum) or a clever idea
 // (?idea=bloom).
 import { useEffect, useRef, useState } from 'react';
-import { needsMac, readmeVisit, used, usedOnce, WEB } from '../web.js';
+import { needsMac, readmeVisit, used, usedOnce, WEB, showAll } from '../web.js';
 import { EXAMPLE_PULL, fragmentRepo, parsePull, parseRepo } from '../atlas/githubLinks.js';
 import { changeById, keyOf } from '../atlas/changeChallenges.js';
 
@@ -110,7 +110,10 @@ export default function useWebStart({
           } else if (file && openRepoAt && /^[\w@.\-+/ ]+$/.test(file) && !file.includes('..')) {
             usedOnce('arrive-file');
             openRepoAt(shared, file, line ? { line } : {});
-          } else openRepo(shared);
+          } else {
+            if (asked.get('from') === 'home' && /multiplayerSnake$/i.test(shared)) showAll(shared);
+            openRepo(shared);
+          }
         }
         return;
       }

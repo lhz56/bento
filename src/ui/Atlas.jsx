@@ -36,6 +36,8 @@ import { useProjectQuestion } from './atlas/ProjectQuestion.jsx';
 import { useGuide } from './atlas/useGuide.js';
 import { useSnakeChallenge } from './atlas/SnakeChallenge.jsx';
 import WhereToChange from './atlas/WhereToChange.jsx';
+import Eli5, { ModeSwitch } from './atlas/eli5/Eli5.jsx';
+import { useEli5 } from './atlas/eli5/useEli5.js';
 import { FileList } from './atlas/FileExplorer.jsx';
 import { Donut, Language, Hotspots } from './atlas/Overview.jsx';
 import { Study } from './atlas/Study.jsx';
@@ -329,6 +331,15 @@ export default function Atlas({
     () => guide.steps || (facts ? guidedTour(/** @type {any} */ (withEntries(facts))) : []),
     [facts, guide.steps],
   );
+  // ELI5: the project as a story to play with, before the page with everything
+  const eli5 = useEli5({
+    atlas,
+    facts,
+    guide: guide.steps,
+    five,
+    readFile,
+    direct: !!(initialFile || initialStep || asked),
+  });
   const aiTour = (narration?.tour || []).filter((t) => pathIdx.has(t.p));
   const offerFive = five.length >= 3 && !aiTour.length;
   const [fiveAt, setFiveAt] = useState(/** @type {number | null} */ (null));
@@ -398,7 +409,7 @@ export default function Atlas({
     );
     el.querySelectorAll('.asec').forEach((s) => io.observe(s));
     return () => io.disconnect();
-  }, [facts, phone]);
+  }, [facts, phone, eli5.on]);
   // (on a phone: a tool's alternatives)
   const altsOf = (tool) => {
     const said =
@@ -652,6 +663,7 @@ export default function Atlas({
   if (holding)
     return (
       <AtlasLoading
+        block={eli5.want}
         atlas={atlas}
         facts={facts}
         onRetry={onRetry}
@@ -662,6 +674,34 @@ export default function Atlas({
         simple={guide.simple}
       />
     );
+
+  if (eli5.on)
+    return (
+      <div className="atlas is-e5" ref={scroller}>
+        <Eli5
+          story={eli5.story}
+          name={(meta.full || atlas.name).split('/').pop()}
+          full={atlas.src?.full || meta.full}
+          avatar={meta.avatar}
+          headline={
+            eli5.story.about && !gist
+              ? eli5.story.about
+              : headline || `What is ${atlas.name.split('/').pop()}?`
+          }
+          like={
+            eli5.story.about && !gist && headline
+              ? `Its makers say: “${headline.replace(/[.\s—–-]+$/, '')}.”`
+              : like
+          }
+          onMode={eli5.set}
+          onCode={(part) => openFile(part.p, part.line, part.find)}
+          onOpenRepo={onOpenRepo}
+          countKey={atlas.key}
+        />
+        {fileSheet && (phone ? onTop(fileSheet) : fileSheet)}
+      </div>
+    );
+  const modeSwitch = eli5.story && <ModeSwitch on={false} set={eli5.set} />;
 
   return (
     <div className="atlas" ref={scroller}>
@@ -677,6 +717,7 @@ export default function Atlas({
             {(meta.full || atlas.name).split('/').pop()}
           </span>
         </div>
+        {!phone && modeSwitch}
         <nav className={`ab-nav ${navMore}`} ref={navRef} aria-label="Sections">
           {(phone ? PHONE_SECTIONS : SECTIONS)
             .filter(([id]) => !['grow', 'help'].includes(id) || atlas.src?.kind === 'github')
@@ -869,6 +910,7 @@ export default function Atlas({
           ago={ago}
           altsOf={altsOf}
           onMore={openActs}
+          mode={modeSwitch}
           tour={aiTour}
           onTour={(i) => {
             setTourAt(i);

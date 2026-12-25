@@ -13,12 +13,23 @@ import { parseBlob, parseRepo, parseSite } from './Explore.jsx';
 import { seenNow } from './Showcase.jsx';
 import Yours, { yoursOf } from './Yours.jsx';
 import Updates from './Updates.jsx';
+import '../styles/app/eli5.css';
 
 // projects you know, to open with one press
 const KNOWN = [
-  ['shadcn-ui/taxonomy', 'A website with login'],
-  ['pallets/flask', 'Flask'],
-  ['expressjs/express', 'Express'],
+  ['gabrielecirulli/2048', 'A game', '2048', 'M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z'],
+  [
+    'shadcn-ui/taxonomy',
+    'A website',
+    'with a login',
+    'M4.5 4.5h15A1.5 1.5 0 0 1 21 6v12a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V6a1.5 1.5 0 0 1 1.5-1.5ZM3 9.5h18M6 7h.01M8.5 7h.01',
+  ],
+  [
+    'torvalds/linux',
+    'Linux',
+    'inside Android phones',
+    'M7 7h10v10H7ZM10 10h4v4h-4ZM9.5 3.5V7M14.5 3.5V7M9.5 17v3.5M14.5 17v3.5M3.5 9.5H7M3.5 14.5H7M17 9.5h3.5M17 14.5h3.5',
+  ],
 ];
 
 const IOS = /iPhone|iPad/.test(navigator.userAgent);
@@ -123,14 +134,14 @@ export default function WebStart({
       <div className="wst-in">
         <h1 className="wst-h">{t('Open any app.')}</h1>
         <p className="wst-sub">
-          {t('Paste a GitHub project or pull request. See how it fits together, no AI needed.')}
+          {t('Take it apart, see how it works, then break it. Made for people who’ve never coded.')}
         </p>
         <form className={`wst-box ${repo ? 'is-repo' : ''}`} onSubmit={go}>
           <input
             ref={box}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={t('github.com/…')}
+            placeholder={t('Paste a link from GitHub')}
             aria-label={t('A GitHub link, or a question')}
             aria-invalid={badPull}
             aria-describedby={badPull ? 'web-pull-help' : undefined}
@@ -192,8 +203,8 @@ export default function WebStart({
         )}
         <Updates projects={projects} onOpen={onOpenRepo} compact />
         <Yours projects={yours} onOpen={onOpenYours || onOpenRepo} />
-        <div className="wst-known">
-          {known.map(([full, name]) => (
+        <div className="wst-known wst-toys">
+          {known.map(([full, name, what, icon], i) => (
             <button
               key={full}
               onClick={() => {
@@ -201,8 +212,13 @@ export default function WebStart({
                 onOpenRepo(full);
               }}
             >
+              <i style={{ '--c': `var(--e5-${i + 1})` }}>
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <path d={icon} />
+                </svg>
+              </i>
               <b>{t(name)}</b>
-              <span>{full}</span>
+              <span>{t(what)}</span>
             </button>
           ))}
         </div>

@@ -57,6 +57,7 @@ export default function PhoneAtlas(props) {
     onFive,
     guideMap = null,
     onMore,
+    mode = null,
     ago,
     altsOf,
     changed = null,
@@ -186,6 +187,7 @@ export default function PhoneAtlas(props) {
         like={like}
         ago={ago}
         onMore={onMore}
+        mode={mode}
       >
         {walk}
       </Hero>

@@ -3,6 +3,10 @@ import { useState, useEffect } from 'react';
 import { WEB, aiReady, used } from '../../web.js';
 import { AskedBanner } from './AskBar.jsx';
 import GitHubToken from './GitHubToken.jsx';
+import Block from './eli5/Block.jsx';
+import '../../styles/app/eli5.css';
+
+const SHUT = Array.from({ length: 4 }, () => ({ name: '' }));
 
 export function AtlasLoading({
   atlas,
@@ -13,6 +17,7 @@ export function AtlasLoading({
   onIdeaInstead,
   onOpenRepo,
   simple,
+  block = false,
 }) {
   const steps = [
     ['clone', WEB ? 'Bringing the code into your browser' : 'Bringing the code onto your Mac'],
@@ -40,6 +45,32 @@ export function AtlasLoading({
     links: facts.files.reduce((a, f) => a + (f.imp?.length || 0), 0),
     outside: new Set(facts.files.flatMap((f) => f.ext || [])).size,
   };
+  // ELI5: the project, still shut, while its code is on the way (anything that goes wrong is said as before)
+  if (block && !['big', 'error'].includes(atlas.status)) {
+    const pct = atlas.progress?.phase !== 'cached' && at === 0 ? atlas.progress?.pct : null;
+    return (
+      <div className="atlas is-e5 e5-wait">
+        <h1 className="sr-only">Reading {atlas.name}</h1>
+        <p className="e5-wait-n" aria-hidden="true">
+          {atlas.name.split('/').pop()}
+        </p>
+        <div className="e5-room">
+          <Block
+            parts={SHUT}
+            open={false}
+            busy={
+              at === 0
+                ? `Fetching it${pct == null ? '…' : ` · ${pct}%`}`
+                : at === 1
+                  ? 'Looking inside…'
+                  : 'Ready to take apart'
+            }
+          />
+        </div>
+        {simple && <p className="e5-like">{simple}</p>}
+      </div>
+    );
+  }
   return (
     <div className="atlas-loading">
       {asked && <AskedBanner asked={asked} atlas={atlas} onIdeaInstead={onIdeaInstead} waiting />}

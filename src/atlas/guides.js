@@ -15,6 +15,59 @@
 
 /** @type {Record<string, Guide>} */
 export const GUIDES = {
+  'gabrielecirulli/2048': {
+    is: 'app',
+    simple:
+      '2048 is a sliding number puzzle. You push all the tiles one way, two of the same number join into one, and you keep going until you reach 2048.',
+    icons: 'tap scale book brush',
+    cards: [
+      'It turns an arrow key or a swipe into “left”.',
+      'It slides every tile, joins the pairs and drops in a new one.',
+      'It writes down your best score and where you got to.',
+      'It takes the new board and draws it on your screen.',
+    ],
+    steps: [
+      [
+        'The ears',
+        'js/keyboard_input_manager.js',
+        'KeyboardInputManager.prototype.listen = function',
+        'It listens for arrow keys and swipes, and turns each one into “up”, “right”, “down” or “left”.',
+        'KeyboardInputManager.listen() maps keydown and touch events to a direction and emits a "move" event.',
+      ],
+      [
+        'The rules',
+        'js/game_manager.js',
+        'GameManager.prototype.move = function',
+        'One push. Every tile slides as far as it can, and two that match become one.',
+        'GameManager.move() walks the grid in the order the push needs, merging equal neighbours and adding their value to the score.',
+      ],
+      [
+        'The notebook',
+        'js/local_storage_manager.js',
+        'LocalStorageManager.prototype.setBestScore = function',
+        'It writes your best score inside your browser, so it’s there when you come back.',
+        'LocalStorageManager keeps the best score and the current grid in window.localStorage.',
+      ],
+      [
+        'The painter',
+        'js/html_actuator.js',
+        'HTMLActuator.prototype.actuate = function',
+        'It’s handed the new board and draws it. It never decides anything about the game.',
+        'HTMLActuator.actuate() clears the tile container and adds one element per tile; CSS classes do the sliding.',
+      ],
+    ],
+    quiz: [
+      'The painter’s file is thrown away. What happens when you press an arrow key?',
+      [
+        'Nothing at all: the game stops',
+        'The tiles move in the computer’s memory, and you see nothing',
+        'Your best score is lost',
+      ],
+      1,
+      'The rules and the drawing are separate files. The rules still slide the tiles; nobody draws them.',
+      4,
+    ],
+  },
   'expressjs/express': {
     is: 'lib',
     simple:

@@ -142,6 +142,12 @@ export const used = (what) => count('click', `try:${what}`);
 // the same, at most once per tab for each key (the key stays in this tab: only `what` is sent)
 export const usedOnce = (what, key = '') => countOnce('click', `${what}\n${key}`, `try:${what}`);
 
+// A link that promises something on the page with everything (the homepage's Snake question) opens that page, once,
+// instead of the project's ELI5 story (ui/atlas/eli5/useEli5.js).
+let promised = '';
+export const showAll = (full) => (promised = String(full).toLowerCase());
+export const wantsAll = (full) => !!full && promised === String(full).toLowerCase();
+
 // Only attribute actions in the page opened by one of Bento's README links. Later visits
 // can count as returns, but their actions don't become part of the original session.
 let fromReadme = false;

@@ -56,7 +56,7 @@ export function useGuide(given, readFile) {
         const code = text.split('\n')[line - 1].replace(/\r$/, '');
         const why = untitled(plain, name);
         const icon = book.STEP_ICONS[guide.icons.split(' ')[i]];
-        return { name, p, line, kind: 'guide', why, real, icon, card: guide.cards[i], code };
+        return { name, p, line, kind: 'guide', why, real, icon, card: guide.cards[i], code, at: i };
       }),
     ).then((found) => live && setRead({ facts, guide, found }));
     return () => {
