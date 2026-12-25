@@ -10,12 +10,10 @@ import '../../../styles/app/eli5.css';
 
 // what to take apart next, for anyone: things people have heard of
 const NEXT = [
-  ['gabrielecirulli/2048', 'the 2048 game', 'play'],
-  ['shadcn-ui/taxonomy', 'a website you log in to', 'page'],
-  ['torvalds/linux', 'the heart of Android phones', 'chip'],
-  ['ollama/ollama', 'an AI that runs at home', 'spark'],
-  ['git/git', 'a time machine for files', 'camera'],
-  ['bitcoin/bitcoin', 'Bitcoin', 'shield'],
+  ['xai-org/x-algorithm', 'what picks your X feed', 'chat'],
+  ['chrislgarry/Apollo-11', 'the Moon landing', 'star'],
+  ['id-Software/DOOM', 'Doom', 'play'],
+  ['ggml-org/llama.cpp', 'an AI chatbot', 'spark'],
 ];
 
 /** ELI5 or everything: the one switch, on both pages @param {{ on: boolean, set: (on: boolean) => void }} props */

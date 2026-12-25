@@ -17,19 +17,19 @@ import '../styles/app/eli5.css';
 
 // projects you know, to open with one press
 const KNOWN = [
-  ['gabrielecirulli/2048', 'A game', '2048', 'M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z'],
   [
-    'shadcn-ui/taxonomy',
-    'A website',
-    'with a login',
-    'M4.5 4.5h15A1.5 1.5 0 0 1 21 6v12a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V6a1.5 1.5 0 0 1 1.5-1.5ZM3 9.5h18M6 7h.01M8.5 7h.01',
+    'xai-org/x-algorithm',
+    'Your X feed',
+    'who picks the posts?',
+    'M6 4.5h12a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-6.5L7 20v-4H6a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2ZM8.5 10.3h.01M12 10.3h.01M15.5 10.3h.01',
   ],
   [
-    'torvalds/linux',
-    'Linux',
-    'inside Android phones',
-    'M7 7h10v10H7ZM10 10h4v4h-4ZM9.5 3.5V7M14.5 3.5V7M9.5 17v3.5M14.5 17v3.5M3.5 9.5H7M3.5 14.5H7M17 9.5h3.5M17 14.5h3.5',
+    'chrislgarry/Apollo-11',
+    'The Moon landing',
+    'the real code, 1969',
+    'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8L12 16.8l-5.3 2.8 1.1-5.8L3.5 9.7l5.9-.8Z',
   ],
+  ['id-Software/DOOM', 'Doom', 'what one step sets off', 'M7.5 4.8v14.4L19 12Z'],
 ];
 
 const IOS = /iPhone|iPad/.test(navigator.userAgent);

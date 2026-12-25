@@ -15,14 +15,43 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
 const featured = Object.values(JSON.parse(read('src/atlas-featured.json')));
 
-// [the project, what to call it, its tab, the tab's drawing]
+// Things people have wondered about, each with its real code behind it.
+// [the project, what to call it, its tab, the tab's drawing, the question it answers, a line under it]
 const TOYS = [
-  ['gabrielecirulli/2048', '2048', 'A game', 'play'],
-  ['shadcn-ui/taxonomy', 'Taxonomy', 'A website', 'page'],
-  ['ollama/ollama', 'Ollama', 'An AI', 'spark'],
-  ['torvalds/linux', 'Linux', 'A phone', 'chip'],
+  [
+    'xai-org/x-algorithm',
+    'the X feed',
+    'Your X feed',
+    'chat',
+    'Why is that post in your feed?',
+    'X published the code that decides. Open your feed and follow it down.',
+  ],
+  [
+    'ggml-org/llama.cpp',
+    'an AI chatbot',
+    'AI chatbot',
+    'spark',
+    'How does a chatbot know what to say?',
+    'It doesn’t. It guesses the next word, then the next, until it’s done.',
+  ],
+  [
+    'chrislgarry/Apollo-11',
+    'Apollo 11',
+    'Moon landing',
+    'star',
+    'What landed on the Moon in 1969?',
+    'Two people, one small computer, and this code. Every line is still here.',
+  ],
+  [
+    'id-Software/DOOM',
+    'Doom',
+    'Doom',
+    'play',
+    'What happens inside Doom when you take one step?',
+    'All of this, 35 times a second.',
+  ],
 ];
-const toys = TOYS.map(([full, name, tab, icon]) => {
+const toys = TOYS.map(([full, name, tab, icon, head, more]) => {
   const g = GUIDES[full];
   const ready = featured.find((f) => f.meta.full === full);
   const steps = g?.steps.map((s, at) => ({
@@ -32,15 +61,13 @@ const toys = TOYS.map(([full, name, tab, icon]) => {
     at,
   }));
   const story = storyOf({ full, facts: ready?.facts || { files: [] }, guide: steps });
-  const said = g ? g.simple : `${ready.narr.gist.one}`;
-  const [, head, more] = /^(.+?[.?!])(?: (.+))?$/s.exec(said);
   return {
     full,
     name,
     tab,
     icon: STEP_ICONS[icon],
     head,
-    more: more || '',
+    more,
     press: story.press,
     end: story.end,
     parts: story.parts.map(({ name, say, off, icon }) => ({

@@ -1439,6 +1439,11 @@ h2 {
   font-size: 14.5px;
   color: var(--fg-2);
 }
+.toy-hint a {
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 3px;
+}
 .toy-acts {
   display: flex;
   flex-wrap: wrap;
@@ -1485,6 +1490,7 @@ h2 {
   color: var(--fg);
 }
 .toy .e5-name {
+  font-size: clamp(14px, 4.1cqw, 19px);
   padding: 0;
   border: 0;
   background: none;
@@ -1547,8 +1553,9 @@ h2 {
   }
   .toy-tabs button {
     height: 40px;
-    padding: 0 12px;
-    font-size: 14px;
+    padding: 0 10px;
+    font-size: 13.5px;
+    letter-spacing: -0.01em;
   }
   .toy-tabs svg {
     display: none;

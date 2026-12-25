@@ -17,6 +17,36 @@
 /** What you press, what comes back, and what's lost without each step of the guide, in order.
  * @type {Record<string, [press: string, end: string, off: string[]]>} */
 export const PLAYS = {
+  'xai-org/x-algorithm': [
+    'Open your feed',
+    'The posts with the most points land on your screen.',
+    [
+      'There’s nothing to choose from, so your feed is empty.',
+      'Last week’s posts turn up again, and so do people you blocked.',
+      'It can’t tell a post you’d love from one you’d report.',
+      'It has a guess about every post and no way to pick a winner.',
+    ],
+  ],
+  'chrislgarry/Apollo-11': [
+    'Land on the Moon',
+    'Touchdown. “The Eagle has landed.”',
+    [
+      'The astronauts have no way to tell it anything.',
+      'Too many jobs arrive at once, and nobody decides what can wait.',
+      'Everything is ready, and the engine never lights.',
+      'You’re falling, and nobody works out how to slow down.',
+    ],
+  ],
+  'id-Software/DOOM': [
+    'Step forward',
+    'You’re one step closer to the door. So are they.',
+    [
+      'You press and press. Nobody hears you.',
+      'You walk straight through every wall.',
+      'They stand there like statues and never notice you.',
+      'It’s all still happening. You just can’t see any of it.',
+    ],
+  ],
   'gabrielecirulli/2048': [
     'Press an arrow key',
     'The tiles slide, and you see your new score.',
@@ -326,11 +356,11 @@ export const PLAYS = {
     ],
   ],
   'ggml-org/llama.cpp': [
-    'Say something',
-    'A whole answer, one word at a time.',
+    'Say hello',
+    'It says hello back, one word at a time.',
     [
-      'It all still works. You lose the smallest example to learn from.',
-      'Other programs have no way to ask.',
+      'Your message goes in whole, and it can’t read any of it.',
+      'The pieces are ready and nobody presses go.',
       'It hears your words and can’t think about them.',
       'It has a score for every word and never picks one.',
     ],
@@ -464,6 +494,12 @@ export const PLAINER = {
     0: [null, 'It reads what you asked for and finds who does that job.'],
     1: [null, 'You pick what goes in the next photo.'],
     2: [null, 'Click. With a note about why.'],
+  },
+  'ggml-org/llama.cpp': {
+    0: ['The word chopper', 'It chops your message into small pieces it can read.'],
+    1: ['The big button', 'Press it, and the pieces go in.'],
+    2: [null, 'It gives every possible next word a score.'],
+    3: ['The picker', 'It picks one word, adds it on, and goes round again.'],
   },
   'curl/curl': { 0: [null, 'You type an address, and it starts here.'] },
   'ollama/ollama': { 0: [null, 'It gets the model and starts the chat.'] },

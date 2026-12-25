@@ -15,6 +15,157 @@
 
 /** @type {Record<string, Guide>} */
 export const GUIDES = {
+  'xai-org/x-algorithm': {
+    is: 'app',
+    simple:
+      'This is how X picks the posts in your “For You” feed. It gathers a big pile, guesses what you’d do with each one, and adds up the points.',
+    icons: 'search door brain scale',
+    cards: [
+      'It gathers posts from people you follow, and from strangers.',
+      'Out go old posts, ones you’ve seen, and anyone you blocked.',
+      'Would you like it? Reply? Stop scrolling? Report it?',
+      'Good guesses add points. “Not interested” takes them away.',
+    ],
+    steps: [
+      [
+        'The search party',
+        'home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs',
+        'let sources: Vec<Box<dyn Source',
+        'The list of places it looks. Some bring posts from people you follow, some from people you’ve never heard of.',
+        'The candidate sources: ThunderSource returns posts from followed accounts; Phoenix, SimClusters and the popular lists find the rest.',
+      ],
+      [
+        'The bouncer',
+        'home-mixer/filters/author_socialgraph_filter.rs',
+        'FilterResult::partition(candidates, |candidate|',
+        'One of several checks at the door. This one turns away anyone you’ve blocked or muted, and anyone who blocked you.',
+        'AuthorSocialgraphFilter drops candidates whose author the viewer blocks or mutes. Others drop posts over 48 hours old or already seen.',
+      ],
+      [
+        'The mind reader',
+        'home-mixer/scorers/phoenix_scorer.rs',
+        'impl Scorer<ScoredPostsQuery, PostCandidate> for PhoenixScorer',
+        'It looks at what you did lately and guesses, for every post, how likely you are to like it, reply, linger or report it.',
+        'PhoenixScorer asks a transformer for P(action) per post: favorite, reply, repost, dwell, not interested, block, report and more.',
+      ],
+      [
+        'The scorekeeper',
+        'xai-value-model/scoring.rs',
+        'pub fn compute_weighted_score(',
+        'It turns all those guesses into one number. The posts with the biggest numbers go to the top.',
+        'The final score is a weighted sum of the predicted probabilities: positive actions add, negative ones subtract.',
+      ],
+    ],
+    quiz: [
+      'What does X weigh up most when it picks a post for you?',
+      ['How many likes it has', 'What it thinks you’ll do with it', 'Who posted first'],
+      1,
+      'The points are for its guesses about you: would you like it, reply, or report it?',
+      4,
+    ],
+  },
+  'chrislgarry/Apollo-11': {
+    is: 'os',
+    simple:
+      'This is the code that landed on the Moon. It ran on one small computer in July 1969, and every line of it is still here.',
+    icons: 'type people power route',
+    cards: [
+      'Astronauts typed two numbers: what to do, and to what.',
+      'Many jobs, one tiny computer. The ones that matter go first.',
+      'It lights the engine. The code calls it “Burn, baby, burn”.',
+      'Where are we, how fast, and which way should we push?',
+    ],
+    steps: [
+      [
+        'The keypad',
+        'Luminary099/PINBALL_GAME_BUTTONS_AND_LIGHTS.agc',
+        '^CHARIN',
+        'Every button an astronaut pressed came in here. They typed a verb and a noun, as numbers.',
+        'PINBALL handles the DSKY: each key raises an interrupt, and CHARIN decodes it into a two-digit verb and noun.',
+      ],
+      [
+        'The juggler',
+        'Luminary099/EXECUTIVE.agc',
+        'OCT\t1202',
+        'It decides which job runs next. On the way down it ran out of room and raised alarm 1202, right here, and kept flying.',
+        'The Executive is a priority scheduler. With no core set free it calls BAILOUT with code 1202, and restarts the jobs that matter.',
+      ],
+      [
+        'The spark',
+        'Luminary099/BURN_BABY_BURN--MASTER_IGNITION_ROUTINE.agc',
+        '# BURN, BABY, BURN -- MASTER IGNITION ROUTINE',
+        'It counts down and starts the engine, for the landing and for the trip home. The name came from a radio DJ.',
+        'One ignition routine shared by programs P12, P40, P42, P61 and P63; each gives it a table of its own settings.',
+      ],
+      [
+        'The pilot',
+        'Luminary099/LUNAR_LANDING_GUIDANCE_EQUATIONS.agc',
+        '^LUNLAND',
+        'Again and again, all the way down, it works out where the lander is and which way the engine should push.',
+        'LUNLAND runs each guidance pass: it updates the landing site, solves for the thrust it needs and steers toward it.',
+      ],
+    ],
+    quiz: [
+      'Minutes before landing, alarm 1202 came on. What did it mean?',
+      [
+        'The engine had stopped',
+        'The computer had more jobs than it had room for',
+        'They were going the wrong way',
+      ],
+      1,
+      'It dropped the jobs that could wait, kept the ones that mattered, and they landed.',
+      2,
+    ],
+  },
+  'id-Software/DOOM': {
+    is: 'app',
+    simple:
+      'Doom is a 1993 game that taught computers to be scary. You hold down one key, and 35 times a second all of this happens.',
+    icons: 'tap ruler eye brush',
+    cards: [
+      'It checks which keys you’re holding, 35 times a second.',
+      'Is there room for you there? If it’s solid, you stop.',
+      'Each one waits until it sees or hears you. Then it comes.',
+      'It works out what you can see from here, and draws it.',
+    ],
+    steps: [
+      [
+        'The ears',
+        'linuxdoom-1.10/g_game.c',
+        '^void G_BuildTiccmd',
+        'It looks at every key, the mouse and the joystick, and writes one short note: forward this much, turn that much.',
+        'G_BuildTiccmd() packs input into a ticcmd_t for this tic. The same struct is sent to other players in a net game.',
+      ],
+      [
+        'The walls',
+        'linuxdoom-1.10/p_map.c',
+        '^P_TryMove',
+        'Before anything moves, it asks: would it fit there? Is the step too high? Only then does the move happen.',
+        'P_TryMove() checks the position against lines and things, then relinks the object and triggers any special line crossed.',
+      ],
+      [
+        'The monsters',
+        'linuxdoom-1.10/p_enemy.c',
+        '^void A_Chase',
+        'Turn toward the player. Close enough to bite? Bite. Clear shot? Shoot. If not, take one more step.',
+        'A_Look() wakes a monster on sight or sound; A_Chase() then picks melee, missile or movement every few tics.',
+      ],
+      [
+        'The painter',
+        'linuxdoom-1.10/r_bsp.c',
+        '^void R_RenderBSPNode',
+        'The map was cut into pieces ahead of time, so it can draw the nearest ones first and skip what’s out of view.',
+        'R_RenderBSPNode() walks the BSP tree front to back, skipping any half whose bounding box can’t be seen.',
+      ],
+    ],
+    quiz: [
+      'You fire at nothing, in an empty room. Why do monsters next door wake up?',
+      ['They always know where you are', 'They heard the shot', 'It’s random'],
+      1,
+      'Every shot makes a noise that spreads from room to room, and each monster checks for it.',
+      3,
+    ],
+  },
   'gabrielecirulli/2048': {
     is: 'app',
     simple:

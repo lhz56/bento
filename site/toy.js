@@ -174,7 +174,7 @@
     if (S.phase === 'look')
       return `<h3 class="toy-h">${esc(toy.head)}</h3>${toy.more ? `<p class="toy-say">${esc(toy.more)}</p>` : ''}
         <button type="button" class="toy-go" data-act="press">${tapIcon}${esc(toy.press)}</button>
-        <p class="toy-hint">and follow what happens inside</p>`;
+        <p class="toy-hint">From the real code: <a href="https://github.com/${esc(toy.full)}">${esc(toy.full)}</a></p>`;
     if (S.phase === 'follow' && part)
       return (
         stages(0) +
@@ -232,7 +232,7 @@
       );
     return `<p class="toy-k toy-yes">You fixed it</p><h3>It was “${esc(toy.parts[S.lost].name)}”.</h3>
       <p class="toy-say">You just took ${esc(toy.name)} apart, broke it and put it back together. Any app opens like this.</p>
-      <div class="toy-acts">${btn('yours', 'Take apart another app')}<a class="btn ghost" href="try/?repo=${esc(toy.full)}&amp;from=home" data-ex>See ${esc(toy.name)}’s real code</a></div>`;
+      <div class="toy-acts">${btn('yours', 'Take apart another app')}<a class="btn ghost" href="try/?repo=${esc(toy.full)}&amp;from=home" data-ex>Open it in Bento</a></div>`;
   };
   const show = (focus = true) => {
     const body = document.createElement('div');
