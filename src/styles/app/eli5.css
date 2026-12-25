@@ -48,6 +48,12 @@
   font: 650 14px var(--round);
   color: var(--ink-3);
 }
+.e5-id .chip {
+  margin-left: auto;
+}
+.e5-id .chip + .e5-mode {
+  margin-left: 0;
+}
 .e5-id img {
   width: 26px;
   height: 26px;
@@ -726,4 +732,9 @@ button.e5-name {
 .wst-toys span {
   grid-area: 2 / 2;
   align-self: start;
+}
+
+/* on the desktop app, under its search */
+.explore .wst-toys {
+  margin: 18px 0 6px;
 }

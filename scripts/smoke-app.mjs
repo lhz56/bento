@@ -369,6 +369,12 @@ await step('a featured project stays on screen once it’s open', async () => {
   await p.click('.side nav button:has-text("Explore")');
   await p.click('.gtabs button:has-text("Code")');
   await p.click('.feat-i:has-text("taxonomy")');
+  // it opens simply, as in the browser: press something, follow it down, then the page with everything
+  await p.waitForSelector('.e5-go', { timeout: 30000 });
+  await p.click('.e5-go');
+  await p.waitForSelector('.e5-body:has-text("Stop 1 of 5")', { timeout: 5000 });
+  if (!(await p.locator('#atlas-ask').isVisible())) throw new Error('nowhere to ask your AI');
+  await p.click('.e5-mode button:has-text("Full details")');
   await p.waitForSelector('.ab-nav', { timeout: 30000 });
   // its code then downloads quietly; that mustn't bring the loading steps back over the project
   const back = await p.evaluate(

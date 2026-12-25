@@ -194,6 +194,7 @@ else {
       FAKE_AI_STEP_MS: '160',
     },
     {
+      'bento.eli5': false,
       'bento.settings': {
         onboarded: true,
         model: 'claude:sonnet',

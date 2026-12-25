@@ -134,6 +134,7 @@ async function launch(prov, model) {
   fs.writeFileSync(
     path.join(profile, 'bento-store.json'),
     JSON.stringify({
+      'bento.eli5': false,
       'bento.settings': {
         onboarded: true,
         model,
@@ -800,6 +801,7 @@ if (arg('--recapture')) {
   fs.writeFileSync(
     path.join(profile, 'bento-store.json'),
     JSON.stringify({
+      'bento.eli5': false,
       'bento.settings': {
         onboarded: true,
         model: 'claude:sonnet',

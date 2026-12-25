@@ -11,6 +11,7 @@ import {
   PULL_HELP,
 } from '../atlas/githubLinks.js';
 import Yours, { yoursOf } from './Yours.jsx';
+import Toys from './Toys.jsx';
 import Updates from './Updates.jsx';
 import ChallengePick from './ChallengePick.jsx';
 import LocalChangesButton from './LocalChangesButton.jsx';
@@ -248,6 +249,7 @@ export default function Explore({
             ))}
           </div>
         )}
+        {!WEB && !query && <Toys onOpen={onOpenRepo} />}
         <div className="shelves">
           {SHELVES.map(([shelve, , ic], i) => (
             <button

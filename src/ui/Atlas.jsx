@@ -16,7 +16,7 @@ import { withEntries } from '../atlas/questions.js';
 import { describe } from '../atlas/describe.js';
 import { guidedTour } from '../atlas/structure.js';
 import { t } from '../i18n.js';
-import { aiReady, fileOpened, used } from '../web.js';
+import { aiReady, fileOpened, used, WEB } from '../web.js';
 import { changedFiles, dayWord, groupChanges } from '../web/changes.js';
 import PhoneAtlas, { PHONE_SECTIONS } from './AtlasPhone.jsx';
 import Changed from './atlas/Changed.jsx';
@@ -675,6 +675,19 @@ export default function Atlas({
       />
     );
 
+  const askBar = (
+    <AskBar
+      name={(meta.full || atlas.name).split('/').pop()}
+      threadKey={atlas.key}
+      onAsk={ask}
+      onQuick={onQuick}
+      onNeedAI={onNeedAI}
+      onOpen={openFile}
+      initial={asked && atlas.src?.root ? asked : found}
+      onFeature={onFeature}
+      onWhere={where ? (q) => setWhereAsked({ q, at: Date.now() }) : null}
+    />
+  );
   if (eli5.on)
     return (
       <div className="atlas is-e5" ref={scroller}>
@@ -697,7 +710,10 @@ export default function Atlas({
           onCode={(part) => openFile(part.p, part.line, part.find)}
           onOpenRepo={onOpenRepo}
           countKey={atlas.key}
+          extra={onChanges && <ChangesButton root={atlas.src.root} open={onChanges} />}
         />
+        {/* (with an AI to answer: the box to ask it anything; a phone keeps its screen for the block) */}
+        {!phone && (!WEB || aiReady()) && askBar}
         {fileSheet && (phone ? onTop(fileSheet) : fileSheet)}
       </div>
     );
@@ -1155,17 +1171,7 @@ export default function Atlas({
         </>
       )}
       <div style={{ height: 110 }} />
-      <AskBar
-        name={(meta.full || atlas.name).split('/').pop()}
-        threadKey={atlas.key}
-        onAsk={ask}
-        onQuick={onQuick}
-        onNeedAI={onNeedAI}
-        onOpen={openFile}
-        initial={asked && atlas.src?.root ? asked : found}
-        onFeature={onFeature}
-        onWhere={where ? (q) => setWhereAsked({ q, at: Date.now() }) : null}
-      />
+      {askBar}
       {fileSheet && (phone ? onTop(fileSheet) : fileSheet)}
       {!drawer && fiveLeft != null && five[fiveLeft] && (phone ? onTop(resume) : resume)}
     </div>

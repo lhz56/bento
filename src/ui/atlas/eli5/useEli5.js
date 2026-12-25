@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { storyOf } from '../../../atlas/eli5.js';
 import { load, save } from '../../../store.js';
-import { used, wantsAll, WEB } from '../../../web.js';
+import { used, wantsAll } from '../../../web.js';
 import { optionalPart } from '../../../web/fresh.js';
 
 // a button worth following: one that does something, in its own words (never “Hide” or “Next”)
@@ -14,8 +14,7 @@ const worth = (x) =>
     x,
   );
 const KEY = 'bento.eli5';
-// (the Mac app keeps its page until it's released with this)
-const wanted = () => load(KEY, WEB);
+const wanted = () => load(KEY, true);
 
 /**
  * @param {{ atlas: any, facts: any, guide: any[] | null, five: any[], readFile?: (p: string) => Promise<string>,

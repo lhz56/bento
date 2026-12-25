@@ -35,7 +35,7 @@ export function ModeSwitch({ on, set }) {
 /**
  * @param {{ story: import('../../../atlas/eli5.js').Story, name: string, full?: string | null, avatar?: string | null,
  *   headline: string, like?: string | null, onMode: (on: boolean) => void, onCode: (part: any) => void,
- *   onOpenRepo?: (full: string) => void, countKey: string }} props
+ *   onOpenRepo?: (full: string) => void, countKey: string, extra?: any }} props
  */
 export default function Eli5({
   story: told,
@@ -48,6 +48,7 @@ export default function Eli5({
   onCode,
   onOpenRepo,
   countKey,
+  extra = null,
 }) {
   // look → follow → break → mend → done
   const [phase, setPhase] = useState('look');
@@ -327,6 +328,7 @@ export default function Eli5({
         <div className="e5-id">
           {avatar && <img src={avatar} alt="" />}
           <b>{name}</b>
+          {extra}
           <ModeSwitch on set={onMode} />
         </div>
         <h1 className={headline.length > 64 ? 'long' : ''}>{headline}</h1>
