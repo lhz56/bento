@@ -190,6 +190,7 @@ const count = (ev, detail) => {
     }).catch(() => {});
   } catch {}
 };
+window.bentoCount = count; // (toy.js counts what's played with, the same way)
 // (the home page is a plain view; another page says which, like /compare/)
 // (a missing page is just "404": what was typed could be anything)
 count(

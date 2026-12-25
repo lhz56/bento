@@ -204,7 +204,7 @@ main > section {
 }
 .hero {
   text-align: center;
-  padding: clamp(64px, 11vh, 120px) 0 0;
+  padding: clamp(24px, 4.4vh, 52px) 0 0;
 }
 .eyebrow {
   font-size: 14px;
@@ -1272,5 +1272,315 @@ h2 {
   }
   .pull-example span {
     font-size: 12px;
+  }
+}
+
+.hero h1 {
+  font-size: clamp(48px, 7vw, 88px);
+}
+.hero .sub {
+  margin: 14px auto 22px;
+}
+.hero > .seen {
+  margin-bottom: 16px;
+}
+/* the block you can play with (toy.js), and the few words beside it */
+.toy {
+  --e5-1: #ff7a4d;
+  --e5-2: #8468ff;
+  --e5-3: #3f8ff2;
+  --e5-4: #1fb088;
+  --e5-5: #f0b02a;
+  --e5-shade: #3a2a18;
+  --e5-light: #ffb03a;
+  --e5-off: #b9b4ad;
+  --e5-spring: cubic-bezier(0.22, 1.25, 0.36, 1);
+  --ink: var(--fg);
+  --ink-4: var(--fg-3);
+  --bg-3: #ece8e2;
+  --line-2: #d9d3c9;
+  --mint-ink: #0b7354;
+  --round: ui-rounded, 'SF Pro Rounded', var(--sans);
+  position: relative;
+  margin: clamp(18px, 2.6vh, 28px) auto 0;
+  text-align: left;
+}
+.toy-in {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: clamp(20px, 4vw, 56px);
+  height: clamp(480px, 60vh, 620px);
+  padding: 0 clamp(20px, 3vw, 44px) 0 clamp(28px, 5vw, 72px);
+  border-radius: 32px;
+  background:
+    radial-gradient(60% 80% at 74% 40%, #fff 0%, transparent 70%),
+    linear-gradient(160deg, #fbf6ee, #f4eee5);
+  box-shadow: inset 0 0 0 1px rgba(60, 40, 20, 0.06);
+}
+.toy .e5-room {
+  grid-area: auto;
+  padding: 14px 0 10px;
+}
+.toy-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 14px;
+  padding: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 99px;
+  background: var(--bg-2);
+}
+.toy-tabs button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 18px 0 14px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--fg-2);
+  font: 600 15px var(--sans);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.toy-tabs button:hover {
+  color: var(--fg);
+}
+.toy-tabs button[aria-pressed='true'] {
+  background: var(--btn);
+  color: var(--btn-fg);
+}
+.toy :is(.toy-tabs, .toy-go) svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.toy-card {
+  align-self: center;
+  outline: none;
+}
+.toy-body {
+  animation: toySay 0.4s ease-out;
+}
+@keyframes toySay {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.toy h3 {
+  margin: 0;
+  font: 650 clamp(24px, 2.4vw, 32px) / 1.16 var(--sans);
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+.toy h3.toy-h {
+  font-size: clamp(27px, 3vw, 40px);
+  line-height: 1.1;
+}
+.toy-k {
+  margin: 0 0 8px;
+  font: 650 14px var(--sans);
+  color: color-mix(in srgb, var(--c, var(--fg-2)) 58%, var(--fg));
+}
+.toy-yes {
+  color: var(--mint-ink);
+}
+.toy-say {
+  margin-top: 12px;
+  max-width: 40ch;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+.toy-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  height: 60px;
+  margin-top: 26px;
+  padding: 0 28px 0 22px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--btn);
+  color: var(--btn-fg);
+  font: 650 19px var(--sans);
+  letter-spacing: -0.01em;
+  box-shadow: 0 14px 34px -12px rgba(40, 20, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.25s var(--e5-spring);
+}
+.toy-go svg {
+  animation: toyTap 2.2s ease-in-out infinite;
+}
+@keyframes toyTap {
+  50% {
+    transform: scale(1.2);
+  }
+}
+.toy-go:hover {
+  transform: translateY(-2px);
+}
+.toy-go:active {
+  transform: scale(0.97);
+}
+.toy-hint {
+  margin-top: 13px;
+  font-size: 14.5px;
+  color: var(--fg-2);
+}
+.toy-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+.toy-acts .btn {
+  height: 50px;
+  padding: 0 24px;
+  border-radius: 99px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.toy-back {
+  width: 50px;
+  height: 50px;
+  border: 1px solid var(--line-2);
+  border-radius: 99px;
+  background: none;
+  color: var(--fg);
+  font: 500 18px var(--sans);
+  cursor: pointer;
+}
+.toy-stages {
+  display: flex;
+  gap: 6px;
+  max-width: 300px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+}
+.toy-stages li {
+  flex: 1;
+  padding-top: 7px;
+  border-top: 3px solid var(--line-2);
+  font: 600 12.5px var(--sans);
+  color: var(--fg-3);
+}
+.toy-stages li.past {
+  border-color: var(--e5-4);
+}
+.toy-stages li.now {
+  border-color: var(--fg);
+  color: var(--fg);
+}
+.toy .e5-name {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.toy .is-live .e5-name {
+  cursor: pointer;
+}
+.more-h {
+  margin-top: 34px;
+  font-size: 14px;
+  color: var(--fg-3);
+}
+@media (prefers-color-scheme: dark) {
+  .toy {
+    --e5-1: #f4774e;
+    --e5-2: #8a70f5;
+    --e5-3: #4b93ec;
+    --e5-4: #26ad88;
+    --e5-5: #dfa52e;
+    --e5-shade: #000;
+    --e5-light: #ffc35c;
+    --e5-off: #45424b;
+    --bg-3: #2b2931;
+    --line-2: #3a3740;
+    --mint-ink: #3fd1a3;
+  }
+  .toy-in {
+    background:
+      radial-gradient(60% 80% at 74% 40%, #221f29 0%, transparent 70%),
+      linear-gradient(160deg, #17161b, #121114);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  }
+}
+@media (max-width: 760px) {
+  .toy {
+    margin-inline: -8px;
+  }
+  .toy-in {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    height: auto;
+    padding: 0 20px 24px;
+    border-radius: 26px;
+  }
+  .toy .e5-room {
+    --e5-names: 118px;
+    order: -1;
+    flex: none;
+    height: 350px;
+    padding: 18px 0 0;
+  }
+  .toy-card {
+    align-self: stretch;
+    min-height: 236px;
+    padding-top: 8px;
+  }
+  .toy-tabs {
+    gap: 2px;
+  }
+  .toy-tabs button {
+    height: 40px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .toy-tabs svg {
+    display: none;
+  }
+  .toy-say {
+    margin-top: 8px;
+    font-size: 17px;
+  }
+  .toy-go {
+    width: 100%;
+    justify-content: center;
+    margin-top: 18px;
+  }
+  .toy-hint {
+    text-align: center;
+  }
+  .toy-acts {
+    margin-top: 18px;
+  }
+  .toy-acts .btn {
+    flex: 1;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .toy-stages {
+    max-width: none;
+    margin-bottom: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toy * {
+    animation: none !important;
+    transition: none !important;
   }
 }

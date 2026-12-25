@@ -36,7 +36,8 @@
     <link rel="icon" href="/img/icon-96.png" type="image/png" sizes="96x96" />
     <link rel="icon" href="img/logo.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
-    <link rel="stylesheet" href="style.css?v=a0f08d7233" />
+    <link rel="stylesheet" href="toy.css?v=0" />
+    <link rel="stylesheet" href="style.css?v=0" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -204,9 +205,8 @@
             >Featured on <b>Product Hunt</b></a
           >
         </div>
-        <p class="eyebrow">Free and open source · Mac, Windows and Linux</p>
         <h1>Take software apart.</h1>
-        <p class="sub">Paste a GitHub project or pull request to see how it works.</p>
+        <p class="sub">See how any app works inside, then break it. No coding needed.</p>
         <form class="paste" action="try/" method="get" data-paste>
           <input
             name="repo"
@@ -216,7 +216,7 @@
             autocapitalize="off"
             spellcheck="false"
             enterkeyhint="go"
-            placeholder="GitHub link or owner/name"
+            placeholder="Paste a GitHub link, or play below"
             aria-label="A GitHub project or pull request link, or owner/name"
             required
           />
@@ -226,6 +226,21 @@
         <p class="paste-bad" data-paste-bad hidden>
           Try owner/name or a GitHub pull request link with its number.
         </p>
+        <!-- the app's ELI5, to play with right here (toy.js); without JavaScript the links under it still work -->
+        <div class="toy" data-toy hidden>
+          <div
+            class="toy-tabs"
+            data-toy-tabs
+            role="group"
+            aria-label="Pick something to take apart"
+          ></div>
+          <div class="toy-in">
+            <div class="toy-card" data-toy-card tabindex="-1" aria-live="polite"></div>
+            <div class="e5-room" data-toy-room></div>
+          </div>
+        </div>
+
+        <p class="more-h">Or open one in Bento</p>
         <div class="examples" aria-label="Or open one of these">
           <a href="try/?repo=shadcn-ui/taxonomy&amp;from=home" data-ex
             ><svg viewBox="0 0 24 24" aria-hidden="true">
@@ -276,24 +291,6 @@
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6" /></svg>
           </a>
         </div>
-
-        <div class="window hero-win">
-          <div class="chrome" aria-hidden="true">
-            <i></i><i></i><i></i><span class="url">github.com/pingdotgg/t3code</span>
-          </div>
-          <video
-            src="media/atlas.mp4"
-            poster="media/atlas.jpg"
-            muted
-            loop
-            playsinline
-            preload="metadata"
-            aria-label="Screen recording: a GitHub link pasted into Bento. T3 Code appears as one picture, a part is opened, a request travels through a code city, then the toolbelt"
-          ></video>
-        </div>
-        <p class="fine made">
-          Recorded in the Mac app, with Claude. The browser version needs no AI.
-        </p>
 
         <div class="ctas get" id="downloads">
           <a
@@ -649,6 +646,8 @@
       </p>
     </footer>
 
-    <script src="main.js?v=9f430b027b" defer></script>
+    <script src="main.js?v=0" defer></script>
+    <script src="toy-data.js?v=0" defer></script>
+    <script src="toy.js?v=0" defer></script>
   </body>
 </html>

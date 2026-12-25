@@ -17,3 +17,4 @@ site/sitemap.xml
 mcp/dist/
 mcp/deploy/
 mcp/harness/bundle.js
+site/toy-data.js
