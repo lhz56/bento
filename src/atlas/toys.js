@@ -4,12 +4,24 @@
 import { storyOf } from './eli5.js';
 
 /**
- * @typedef {{ full: string, name: string, tab: string, ask: string, icon: string, head: string, more: string }} Toy
+ * @typedef {{ full: string, name: string, tab: string, ask: string, icon: string, head: string, more: string,
+ *   tryOnly?: boolean }} Toy
  *   name: what to call it in a sentence; tab: what it is to you; ask: the question, in a few words; icon: its drawing
- *   (stepIcons.js); head and more: the question in full, and a line under it
+ *   (stepIcons.js); head and more: the question in full, and a line under it;
+ *   tryOnly: not on the website's homepage
  */
 /** @type {Toy[]} */
 export const TOYS = [
+  {
+    full: 'worldveil/dejavu',
+    name: 'a song finder',
+    tab: 'Name that song',
+    ask: 'how does it know?',
+    icon: 'bell',
+    tryOnly: true,
+    head: 'How can a phone name a song in a noisy café?',
+    more: 'It doesn’t listen to the whole song. It remembers a few loud notes, and how far apart they are.',
+  },
   {
     full: 'xai-org/x-algorithm',
     name: 'the X feed',

@@ -15,6 +15,55 @@
 
 /** @type {Record<string, Guide>} */
 export const GUIDES = {
+  'worldveil/dejavu': {
+    is: 'app',
+    simple:
+      'Dejavu names a song from a few noisy seconds, with the trick Shazam made famous. It never compares the whole song: it remembers a few loud notes, and how far apart they are.',
+    icons: 'brush star link vote',
+    cards: [
+      'It turns the sound into a picture, with loud notes as bright dots.',
+      'It keeps only the brightest dots. Chatter rarely hides those.',
+      'It ties the dots in pairs: this note, then that one, this far apart.',
+      'Every pair it knows votes for a song. The real one’s votes all line up.',
+    ],
+    steps: [
+      [
+        'The sound painter',
+        'dejavu/logic/fingerprint.py',
+        'arr2D = mlab.specgram(',
+        'It draws the sound: time goes across, high and low notes go up and down, and loud ones are bright.',
+        'A spectrogram: overlapping 4,096-sample windows, each put through a Fourier transform, then a log scale.',
+      ],
+      [
+        'The stargazer',
+        'dejavu/logic/fingerprint.py',
+        'local_max = maximum_filter(',
+        'It keeps a dot only when nothing near it is louder. The rest of the picture is thrown away.',
+        'Local maxima of the spectrogram, found with a maximum filter and kept above a minimum amplitude.',
+      ],
+      [
+        'The matchmaker',
+        'dejavu/logic/fingerprint.py',
+        'h = hashlib.sha1(',
+        'It takes two dots and the time between them, and turns the three into one short code.',
+        'SHA-1 of freq1|freq2|time delta, cut to 20 characters, stored with the time of the first peak.',
+      ],
+      [
+        'The vote counter',
+        'dejavu/__init__.py',
+        'sorted_matches = sorted(',
+        'Lots of songs share a code or two. Only the right one has many, all the same distance into the song.',
+        'Matches are grouped by song and time offset. The song with the most hits on one offset wins.',
+      ],
+    ],
+    quiz: [
+      'People are talking over the music. Why does it still work?',
+      ['It asks them to be quiet', 'The loudest notes still show', 'It knows every voice'],
+      1,
+      'Chatter changes most of the sound, but the loudest notes usually poke through, and it only keeps those.',
+      2,
+    ],
+  },
   'xai-org/x-algorithm': {
     is: 'app',
     simple:

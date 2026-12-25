@@ -14,7 +14,7 @@ import { CX, EDGE, FACE, HH, HW, shape, T, W } from '../src/ui/atlas/eli5/shape.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
 
-const toys = TOYS.map((toy) => {
+const toys = TOYS.filter((x) => !x.tryOnly).map((toy) => {
   const story = toyStory(toy, GUIDES, STEP_ICONS);
   return {
     full: toy.full,

@@ -17,6 +17,16 @@
 /** What you press, what comes back, and what's lost without each step of the guide, in order.
  * @type {Record<string, [press: string, end: string, off: string[]]>} */
 export const PLAYS = {
+  'worldveil/dejavu': [
+    'Hold up your phone',
+    'It knows the song, from a few noisy seconds.',
+    [
+      'It has a noisy recording and nothing to look at.',
+      'Every cough and clinking glass counts too, so nothing ever matches.',
+      'One note on its own is in thousands of songs.',
+      'Fifty songs each get a lucky match, and nobody picks the winner.',
+    ],
+  ],
   'xai-org/x-algorithm': [
     'Open your feed',
     'The posts with the most points land on your screen.',
