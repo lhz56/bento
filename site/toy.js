@@ -169,10 +169,10 @@
         .map((x, i) => `<li class="${i < now ? 'past' : i === now ? 'now' : ''}">${x}</li>`)
         .join('')}</ol>`;
     const say = (k, h, p, acts = '', tone = '') =>
-      `<p class="toy-k" ${tone === '' ? '' : `style="--c:var(--e5-${tone + 1})"`}>${k}</p><h3>${h}</h3>${p ? `<p class="toy-say">${p}</p>` : ''}${acts ? `<div class="toy-acts">${acts}</div>` : ''}`;
+      `<p class="toy-k" ${tone === '' ? '' : `style="--c:var(--e5-${tone + 1})"`}>${k}</p><h2>${h}</h2>${p ? `<p class="toy-say">${p}</p>` : ''}${acts ? `<div class="toy-acts">${acts}</div>` : ''}`;
     const back = `<button type="button" class="toy-back" data-act="back" aria-label="Back">←</button>`;
     if (S.phase === 'look')
-      return `<h3 class="toy-h">${esc(toy.head)}</h3>${toy.more ? `<p class="toy-say">${esc(toy.more)}</p>` : ''}
+      return `<h2 class="toy-h">${esc(toy.head)}</h2>${toy.more ? `<p class="toy-say">${esc(toy.more)}</p>` : ''}
         <button type="button" class="toy-go" data-act="press">${tapIcon}${esc(toy.press)}</button>
         <p class="toy-hint">From the real code: <a href="https://github.com/${esc(toy.full)}">${esc(toy.full)}</a></p>`;
     if (S.phase === 'follow' && part)
@@ -230,7 +230,7 @@
             : `Not “${esc(toy.parts[S.wrong].name)}”. ${esc(toy.parts[S.wrong].say)} Try another.`,
         )
       );
-    return `<p class="toy-k toy-yes">You fixed it</p><h3>It was “${esc(toy.parts[S.lost].name)}”.</h3>
+    return `<p class="toy-k toy-yes">You fixed it</p><h2>It was “${esc(toy.parts[S.lost].name)}”.</h2>
       <p class="toy-say">You just took ${esc(toy.name)} apart, broke it and put it back together. Any app opens like this.</p>
       <div class="toy-acts">${btn('yours', 'Take apart another app')}<a class="btn ghost" href="try/?repo=${esc(toy.full)}&amp;from=home" data-ex>Open it in Bento</a></div>`;
   };

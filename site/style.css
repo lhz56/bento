@@ -1379,13 +1379,13 @@ h2 {
     transform: translateY(8px);
   }
 }
-.toy h3 {
+.toy h2 {
   margin: 0;
   font: 650 clamp(24px, 2.4vw, 32px) / 1.16 var(--sans);
   letter-spacing: -0.028em;
   text-wrap: balance;
 }
-.toy h3.toy-h {
+.toy h2.toy-h {
   font-size: clamp(27px, 3vw, 40px);
   line-height: 1.1;
 }
@@ -1502,7 +1502,7 @@ h2 {
 .more-h {
   margin-top: 34px;
   font-size: 14px;
-  color: var(--fg-3);
+  color: var(--fg-2);
 }
 @media (prefers-color-scheme: dark) {
   .toy {
