@@ -25,6 +25,8 @@ jobs:
         os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    env:
+      BENTO_DRAW: '1' # draw the off-screen test window at full speed on Windows and Linux (electron/main.cjs)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

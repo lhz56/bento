@@ -367,6 +367,9 @@ function createWindow(saved) {
   if (OFFSCREEN) {
     win.setPosition(-20000, -20000);
     win.webContents.setBackgroundThrottling(false);
+    // Windows and Linux draw a window that was never shown about once a second, so every click in a test waits a second
+    // or two. BENTO_DRAW=1 shows it, still off-screen and without focus: for CI, not a computer someone is using.
+    if (process.env.BENTO_DRAW && !MAC) win.showInactive();
   } else {
     win.once('ready-to-show', () => {
       if (place.maximized) win.maximize();
