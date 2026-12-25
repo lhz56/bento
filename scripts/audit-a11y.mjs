@@ -44,7 +44,6 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-a11y-'));
 fs.writeFileSync(
   path.join(profile, 'bento-store.json'),
   JSON.stringify({
-    'bento.eli5': false,
     'bento.settings': { onboarded: true, model: 'claude:sonnet', lang: 'python', level: 'student' },
   }),
 );
@@ -68,6 +67,8 @@ const app = await electron.launch({
 });
 const p = await app.firstWindow();
 await p.waitForSelector('.side', { timeout: 60000 });
+// (these checks look at a project's page with everything; smoke-app opens it simply, as it does for anyone new)
+await p.evaluate(() => localStorage.setItem('bento.eli5', 'false'));
 await app.evaluate(({ BrowserWindow }) =>
   BrowserWindow.getAllWindows()[0].setContentSize(1440, 900),
 );
@@ -195,6 +196,20 @@ const pass = async (theme) => {
   await p.click('.feat-i:has-text("taxonomy")');
   await p.waitForSelector('.ab-nav', { timeout: 30000 });
   await audit('a project (Atlas)', theme);
+  // the same project as its ELI5 story: at the start, at a stop, and with a layer out; then back to everything
+  await p.click('.e5-mode button:has-text("ELI5")');
+  await p.waitForSelector('.e5-go');
+  await p.waitForTimeout(1500);
+  await audit('ELI5', theme);
+  await p.click('.e5-go');
+  await p.waitForSelector('.e5-layer.is-lit');
+  await audit('ELI5, a stop', theme);
+  for (let i = 0; i < 6; i++) await p.click('.e5-next');
+  await p.locator('button.e5-name').nth(1).click();
+  await p.waitForTimeout(600);
+  await audit('ELI5, a layer out', theme);
+  await p.click('.e5-mode button:has-text("Full details")');
+  await p.waitForSelector('.ab-nav');
   // the built-in Snake map's question: asked, answered, and the made-up order
   await nav('Explore', 'Code');
   await p.click('.feat-i:has-text("multiplayerSnake")');

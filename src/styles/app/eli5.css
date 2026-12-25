@@ -48,8 +48,21 @@
   font: 650 14px var(--round);
   color: var(--ink-3);
 }
+/* (a long name gives way; what you can press keeps its shape) */
+.e5-id b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.e5-id .chip,
+.e5-id .e5-mode,
+.e5-id img {
+  flex: none;
+}
 .e5-id .chip {
   margin-left: auto;
+  white-space: nowrap;
 }
 .e5-id .chip + .e5-mode {
   margin-left: 0;

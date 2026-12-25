@@ -31,7 +31,6 @@ else {
   fs.writeFileSync(
     path.join(profile, 'bento-store.json'),
     JSON.stringify({
-      'bento.eli5': false,
       'bento.settings': { onboarded: true, model: 'claude:sonnet', lang: 'python' },
     }),
   );

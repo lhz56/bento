@@ -38,10 +38,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-tour-'));
 fs.writeFileSync(
   path.join(profile, 'bento-store.json'),
-  JSON.stringify({
-    'bento.eli5': false,
-    'bento.settings': { onboarded: true, model: 'claude:sonnet', lang: 'python' },
-  }),
+  JSON.stringify({ 'bento.settings': { onboarded: true, model: 'claude:sonnet', lang: 'python' } }),
 );
 const env = {
   ...process.env,
@@ -60,6 +57,8 @@ const app = await electron.launch({
 });
 const p = await app.firstWindow();
 await p.waitForSelector('.side', { timeout: 60000 });
+// (these checks look at a project's page with everything; smoke-app opens it simply, as it does for anyone new)
+await p.evaluate(() => localStorage.setItem('bento.eli5', 'false'));
 const CLIP = () => {
   let c = '';
   Object.defineProperty(navigator, 'clipboard', {

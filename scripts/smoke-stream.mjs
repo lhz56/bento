@@ -40,7 +40,6 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-stream-'));
 fs.writeFileSync(
   path.join(profile, 'bento-store.json'),
   JSON.stringify({
-    'bento.eli5': false,
     'bento.settings': { onboarded: true, model: 'claude:sonnet', lang: 'python', level: 'student' },
   }),
 );

@@ -68,7 +68,7 @@ const profile = path.join(tmp, 'profile');
 fs.mkdirSync(profile);
 fs.writeFileSync(
   path.join(profile, 'bento-store.json'),
-  JSON.stringify({ 'bento.eli5': false, 'bento.settings': { onboarded: true } }),
+  JSON.stringify({ 'bento.settings': { onboarded: true } }),
 );
 const env = {
   ...process.env,

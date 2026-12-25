@@ -389,6 +389,17 @@ export async function checkLocalReview(app, p, tmp, inspect = async () => {}) {
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].webContents.send('menu', 'openFolder'),
   );
+  // it opens as its ELI5 story, with the way to its changes beside its name…
+  const easy = p.locator('.e5-id button[aria-label="Explain my changes"]');
+  await easy.waitFor({ timeout: 10000 });
+  await inspect('eli5');
+  await picker(null);
+  await easy.click({ timeout: 5000 });
+  await wait('.local-empty:has-text("No edits to review")');
+  await button('Back to previous screen').click();
+  await easy.waitFor({ timeout: 10000 });
+  // …and the full page has it too
+  await p.click('.e5-mode button:has-text("Full details")');
   const shortcut = p.locator('.ab-act button[aria-label="Explain my changes"]');
   await shortcut.waitFor({ state: 'attached', timeout: 10000 });
   const skip = button('Skip');

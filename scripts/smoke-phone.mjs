@@ -49,7 +49,6 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-phone-'));
 fs.writeFileSync(
   path.join(profile, 'bento-store.json'),
   JSON.stringify({
-    'bento.eli5': false,
     'bento.settings': { onboarded: true, model: 'claude:sonnet', lang: 'python', level: 'student' },
   }),
 );
@@ -81,6 +80,12 @@ const wk =
     .find((f) => fs.existsSync(f));
 const browser = await webkit.launch(wk ? { executablePath: wk } : {});
 const ctx = await browser.newContext({ ...devices[IPAD ? 'iPad Pro 11' : 'iPhone 15 Pro'] });
+// (a project's page with everything; smoke-web plays its ELI5 story on a phone)
+await ctx.addInitScript(() => {
+  try {
+    localStorage.setItem('bento.eli5', 'false');
+  } catch {}
+});
 // the phone's clipboard is never the real one
 await ctx.addInitScript(() => {
   try {
