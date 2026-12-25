@@ -95,6 +95,8 @@ const step = async (label, fn) => {
   } catch (e) {
     fail++;
     console.log(`✗ ${label}: ${String(e.message).split('\n')[0]}`);
+    // (what was expected, what came, and where: the first line alone doesn't say)
+    console.log(String(e.stack || e).replace(/^/gm, '    '));
   }
 };
 const must = (ok, why) => {

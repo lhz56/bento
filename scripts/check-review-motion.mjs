@@ -31,16 +31,33 @@ function record() {
     return animate.call(this, frames, options);
   };
   const css = (e) => log.push({ kind: 'css', el: name(e.target), name: e.animationName });
-  const sheet = (e) => {
-    if (e.propertyName !== 'transform' || !e.target.matches('.fix-sheet')) return;
-    log.push({ kind: 'sheet', closing: !!e.target.closest('.is-closing') });
-  };
+  // (the sheet's slide is read as it's set off. Its transitionrun event waits for a frame, and on a stalled machine a
+  // closing sheet can be gone before one comes)
+  let veil = null;
+  let was = null;
+  const sheet = new MutationObserver(() => {
+    const now = document.querySelector('.fix-veil');
+    const closing = !!now?.classList.contains('is-closing');
+    if (now === veil && closing === was) return;
+    veil = now;
+    was = closing;
+    const slide = now
+      ?.querySelector('.fix-sheet')
+      .getAnimations()
+      .some((a) => a.transitionProperty === 'transform');
+    if (slide) log.push({ kind: 'sheet', closing });
+  });
   document.addEventListener('animationstart', css, true);
-  document.addEventListener('transitionrun', sheet, true);
+  sheet.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class'],
+  });
   window.motionStop = () => {
     Element.prototype.animate = animate;
     document.removeEventListener('animationstart', css, true);
-    document.removeEventListener('transitionrun', sheet, true);
+    sheet.disconnect();
     delete window.motionLog;
     delete window.motionStop;
   };
@@ -183,20 +200,34 @@ export async function checkReviewMotion(app, p, tmp) {
       await focused('.fix-sheet ' + control);
     }
     // Escape lets go at once: focus returns, the fading sheet is inert, and
-    // it never lingers or stacks.
+    // it never lingers or stacks. (The page looks for itself, on the first frame of the close: asked from here, a slow
+    // machine could answer after the fade was over and the sheet gone.)
+    await p.evaluate(() => {
+      const veil = document.querySelector('.fix-veil');
+      window.motionClose = new Promise((resolve) => {
+        const watch = new MutationObserver(() => {
+          if (!veil.classList.contains('is-closing')) return;
+          watch.disconnect();
+          requestAnimationFrame(() =>
+            resolve([
+              document.activeElement?.textContent.trim(),
+              veil.isConnected && veil.inert,
+              veil.classList.contains('is-closing'),
+              document.querySelectorAll('[aria-modal="true"]').length,
+            ]),
+          );
+        });
+        watch.observe(veil, { attributes: true, attributeFilter: ['class'] });
+        setTimeout(() => resolve('the sheet never started to close'), 8000);
+      });
+    });
     await p.keyboard.press('Escape');
-    assert.deepEqual(
-      await p.evaluate(() => {
-        const veil = document.querySelector('.fix-veil');
-        return [
-          document.activeElement?.textContent.trim(),
-          !!veil?.inert,
-          veil?.classList.contains('is-closing'),
-          document.querySelectorAll('[aria-modal="true"]').length,
-        ];
-      }),
-      ['Draft fix prompt', true, true, 0],
-    );
+    assert.deepEqual(await p.evaluate(() => window.motionClose), [
+      'Draft fix prompt',
+      true,
+      true,
+      0,
+    ]);
     await sheetMoved(true);
     await wait('.fix-veil', 'detached');
     await log();
@@ -207,17 +238,42 @@ export async function checkReviewMotion(app, p, tmp) {
         const veil = document.querySelector('.fix-veil');
         return veil ? Number(getComputedStyle(veil).opacity) : 0;
       });
-    const interrupt = () =>
-      p.locator('.fix-veil').evaluate((el) => {
-        const fade = el.getAnimations().find((a) => a.transitionProperty === 'opacity');
-        if (!fade) throw Error('Expected a sheet fade');
-        fade.pause();
-        fade.currentTime = 40;
-        return Number(getComputedStyle(el).opacity);
-      });
-    await p.keyboard.press('Enter');
+    // Press a key and hold the fade it starts at 40 ms. The page catches it as it begins: a fade lasts 0.14 s, and
+    // asked from here a slow machine could look after it was over. `reopen` presses the button again right there,
+    // since a closing sheet leaves after 0.24 s even with its fade held.
+    const interrupt = async (key, { closing = false, reopen = false } = {}) => {
+      await p.evaluate(
+        ([closing, reopen]) => {
+          window.motionHeld = new Promise((resolve, reject) => {
+            const watch = new MutationObserver(() => {
+              const veil = document.querySelector('.fix-veil');
+              if (!veil || veil.classList.contains('is-closing') !== closing) return;
+              const fade = veil.getAnimations().find((a) => a.transitionProperty === 'opacity');
+              if (!fade) return;
+              watch.disconnect();
+              fade.pause();
+              fade.currentTime = 40;
+              const held = Number(getComputedStyle(veil).opacity);
+              if (reopen) document.querySelector('.check-next button[aria-haspopup]').click();
+              resolve(held);
+            });
+            watch.observe(document.body, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ['class'],
+            });
+            setTimeout(() => reject(Error('Expected a sheet fade')), 8000);
+          });
+          window.motionHeld.catch(() => {});
+        },
+        [closing, reopen],
+      );
+      await p.keyboard.press(key);
+      return p.evaluate(() => window.motionHeld);
+    };
+    const opening = await interrupt('Enter');
     await focused('.fix-sheet textarea');
-    const opening = await interrupt();
     assert.ok(opening > 0 && opening < 0.8);
     await p.keyboard.press('Escape');
     assert.ok((await opacity()) <= opening + 0.01, 'Escape flashed the full sheet');
@@ -228,10 +284,8 @@ export async function checkReviewMotion(app, p, tmp) {
     await p
       .locator('.fix-veil')
       .evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-    await p.keyboard.press('Escape');
-    const closing = await interrupt();
+    const closing = await interrupt('Escape', { closing: true, reopen: true });
     assert.ok(closing > 0.2 && closing < 1);
-    await p.keyboard.press('Enter');
     await focused('.fix-sheet textarea');
     assert.ok((await opacity()) >= closing - 0.01, 'reopening flashed a blank sheet');
     assert.doesNotMatch(await p.locator('.fix-sheet textarea').inputValue(), /temporary draft/);
@@ -255,8 +309,14 @@ export async function checkReviewMotion(app, p, tmp) {
     assert.ok(top > 0, 'the narrow window should scroll');
     // A cancelled sheet lets the next click through while it fades.
     await press('Draft fix prompt');
-    await press('Cancel');
-    assert.equal(await p.locator('.fix-veil.is-closing').count(), 1);
+    const fading = await p
+      .getByRole('button', { name: 'Cancel', exact: true })
+      .evaluate(async (el) => {
+        el.click();
+        await new Promise(requestAnimationFrame);
+        return document.querySelectorAll('.fix-veil.is-closing').length;
+      });
+    assert.equal(fading, 1);
     await press('Recheck edits');
     await focused('.local-review [role="status"].sr-only');
     assert.deepEqual(
