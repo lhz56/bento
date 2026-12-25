@@ -51,6 +51,7 @@ node scripts/audit-a11y.mjs     # every screen, light and dark, checked with axe
 node scripts/audit-keyboard.mjs # the skip link, dialogs, ⌘K, the map, the code city and the editor with only a keyboard
 npm run smoke:phone             # the app served to an iPhone and an iPad (WebKit), paired, used, then removed
 npm run smoke:web               # takeitapart.app and /try as published, in Chromium and WebKit, Python included
+node scripts/smoke-web.mjs snake  # one part of it, in seconds (after npm run build:web; a wrong name lists the parts)
 # or all of the app checks at once: npm run smoke && npm run audit
 ```
 

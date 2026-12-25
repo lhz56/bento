@@ -101,6 +101,9 @@ npm run smoke        # the real app, in a hidden window, end to end
 3. **The AI only ever writes text.** Bento runs every AI tool with its own tools switched off. Keep it that way: see `electron/providers.cjs` and the guard tests in `scripts/smoke-guards.mjs`.
 4. **Picture first, few words.** Bento is for people who've never coded. New screens lead with a picture, keep visible text to about one line per thing, and put detail behind a click.
 5. **Before you call it done:** `npm test` and `npm run smoke` pass. For anything visible, look at it in light and dark (`node scripts/audit-a11y.mjs` checks every screen).
+   While you're still working on the website or `/try`, run only the part you're changing:
+   `npm run build:web && node scripts/smoke-web.mjs snake` takes seconds, not minutes (a wrong name lists the parts;
+   `SMOKE_ONLY=iPhone` or `SMOKE_ONLY=computer` picks one browser). Run all of it once at the end.
 
 ### Shipping
 
