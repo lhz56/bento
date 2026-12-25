@@ -25,7 +25,8 @@ export function noteLearning(progress, skill, kind, what, at) {
   const next = {
     ...old,
     [kind]: (old[kind] || 0) + 1,
-    last: Date.now(),
+    // (when it was last hard: getting it right must not make old struggles count as new ones)
+    ...(kind === 'shaky' ? { last: Date.now() } : {}),
     ...(kind === 'shaky' && what ? { what, at: at || old.at } : {}),
   };
   return {
@@ -34,8 +35,9 @@ export function noteLearning(progress, skill, kind, what, at) {
   };
 }
 
-// how shaky a skill is now: struggles count more than successes, and both fade over a few weeks. One bad moment
-// isn't a pattern: it takes two struggles (with nothing since) to call a skill shaky
+// how shaky a skill is now: struggles count more than successes, and both fade over a few weeks
+// from the last struggle. One bad moment isn't a pattern: it takes two struggles (with nothing since) to call a skill
+// shaky
 const score = (x) => {
   if (!x) return 0;
   const fade = Math.max(0.3, 1 - (Date.now() - (x.last || 0)) / (40 * DAY));

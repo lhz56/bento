@@ -5,6 +5,7 @@ Write for learners, not for developers.
 
 ## Unreleased
 
+- **Getting something right never marks it as shaky again**: after a few weeks away, one right answer could bring old struggles back.
 - **On a phone, a file opened from an answer stays in place**: its top and close button could end up above the screen, and the first tap could miss.
 
 ## 0.3.19

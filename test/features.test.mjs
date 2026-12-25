@@ -1956,6 +1956,31 @@ if (process.platform !== 'win32') {
     'solid',
   );
   check(!isShaky(solid, 'dist'), 'getting it right later makes it solid again');
+  // getting it right never makes a skill shakier: not after a month away, and not in progress saved before this
+  const DAY = 864e5;
+  const worse = [];
+  for (let shaky = 0; shaky <= 6; shaky++)
+    for (let right = 0; right <= 4; right++)
+      for (const days of [0, 3, 14, 27, 30, 60, null]) {
+        const was = {
+          shaky,
+          solid: right,
+          ...(days == null ? {} : { last: Date.now() - days * DAY }),
+        };
+        const before = { learner: { skills: { dist: was } } };
+        const after = noteLearning(before, 'dist', 'solid');
+        const s = (x) => shakyOf(x)[0]?.s || 0;
+        if ((isShaky(after, 'dist') && !isShaky(before, 'dist')) || s(after) > s(before) + 1e-6)
+          worse.push([shaky, right, days].join('/'));
+      }
+  check(!worse.length, 'getting it right never makes a skill shakier', worse.join(' '));
+  const month = {
+    learner: { skills: { dist: { shaky: 3, solid: 0, last: Date.now() - 30 * DAY } } },
+  };
+  check(
+    isShaky(noteLearning(month, 'dist', 'shaky'), 'dist'),
+    'struggling again after a month still counts',
+  );
   check(
     !isShaky(noteLearning({}, 'not-a-skill', 'shaky'), 'not-a-skill'),
     'only real skills are noted',
