@@ -9,6 +9,7 @@ Write for learners, not for developers.
 - **On a phone, the homepage opens on something to play with**: why a post is in your X feed, how AI draws a picture, and who can read your messages, each from its real code.
 - **2048, X’s For You feed, Stable Diffusion, Signal’s lock, the Apollo 11 landing code and Doom** have reading guides.
 - **Getting something right never marks it as shaky again**: after a few weeks away, one right answer could bring old struggles back.
+- **The big picture’s arrows go around its parts**: one that led back could cross out the part it came from.
 - **On a phone, a file opened from an answer stays in place**: its top and close button could end up above the screen, and the first tap could miss.
 
 ## 0.3.19

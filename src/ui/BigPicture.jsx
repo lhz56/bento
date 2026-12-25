@@ -245,15 +245,25 @@ export default function BigPicture({
     );
   };
 
-  const path = (e) => {
+  // where a line leaves one part and reaches another: out of the right side and into the left, and the other way
+  // round for a part that's further back, so a line never crosses the parts it joins
+  const ends = (e) => {
     const from = flowLayout.pos[e.from],
       to = flowLayout.pos[e.to];
-    const x1 = from.x + from.w,
-      y1 = from.y + from.h / 2,
-      x2 = to.x,
-      y2 = to.y + to.h / 2;
-    const dx = Math.max(30, (x2 - x1) * 0.5);
-    return `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+    const back = to.x < from.x;
+    return {
+      x1: back ? from.x : from.x + from.w,
+      y1: from.y + from.h / 2,
+      x2: back || to.x === from.x ? to.x + to.w : to.x,
+      y2: to.y + to.h / 2,
+      out: back ? -1 : 1,
+      into: back || to.x === from.x ? -1 : 1,
+    };
+  };
+  const path = (e) => {
+    const { x1, y1, x2, y2, out, into } = ends(e);
+    const dx = Math.max(30, Math.abs(x2 - x1) * 0.5);
+    return `M${x1},${y1} C${x1 + dx * out},${y1} ${x2 - dx * into},${y2} ${x2},${y2}`;
   };
 
   // what the part you picked does: under the picture, or (on a phone) right under the part itself
@@ -428,15 +438,14 @@ export default function BigPicture({
                   (sel && (e.from === sel || e.to === sel))),
             )
             .map((e, i) => {
-              const from = flowLayout.pos[e.from],
-                to = flowLayout.pos[e.to];
+              const { x1, y1, x2, y2 } = ends(e);
               return (
                 <span
                   key={`l${i}`}
                   className={`fe-label ${sel && e.from !== sel && e.to !== sel ? 'dim' : ''}`}
                   style={{
-                    left: (from.x + from.w + to.x) / 2,
-                    top: (from.y + from.h / 2 + to.y + to.h / 2) / 2,
+                    left: (x1 + x2) / 2,
+                    top: (y1 + y2) / 2,
                   }}
                 >
                   {e.label}
