@@ -24,12 +24,17 @@ const KNOWN = [
     'M6 4.5h12a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-6.5L7 20v-4H6a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2ZM8.5 10.3h.01M12 10.3h.01M15.5 10.3h.01',
   ],
   [
-    'chrislgarry/Apollo-11',
-    'The Moon landing',
-    'the real code, 1969',
-    'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8L12 16.8l-5.3 2.8 1.1-5.8L3.5 9.7l5.9-.8Z',
+    'CompVis/stable-diffusion',
+    'AI that draws',
+    'how, exactly?',
+    'M20.5 3.5 10.5 13M8 13.5a3 3 0 0 1 3 3c0 2.5-2 4-7.5 4 1.8-1.2 1.5-2 1.5-4a3 3 0 0 1 3-3Z',
   ],
-  ['id-Software/DOOM', 'Doom', 'what one step sets off', 'M7.5 4.8v14.4L19 12Z'],
+  [
+    'signalapp/libsignal',
+    'Private messages',
+    'can anyone else read them?',
+    'M6 11h12v9H6ZM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2',
+  ],
 ];
 
 const IOS = /iPhone|iPad/.test(navigator.userAgent);

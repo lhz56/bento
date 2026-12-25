@@ -1318,6 +1318,7 @@ h2 {
   box-shadow: inset 0 0 0 1px rgba(60, 40, 20, 0.06);
 }
 .toy .e5-room {
+  --e5-names: 132px;
   grid-area: auto;
   padding: 14px 0 10px;
 }

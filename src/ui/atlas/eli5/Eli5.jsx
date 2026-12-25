@@ -11,6 +11,8 @@ import '../../../styles/app/eli5.css';
 // what to take apart next, for anyone: things people have heard of
 const NEXT = [
   ['xai-org/x-algorithm', 'what picks your X feed', 'chat'],
+  ['CompVis/stable-diffusion', 'an AI that draws', 'brush'],
+  ['signalapp/libsignal', 'the lock on private messages', 'lock'],
   ['chrislgarry/Apollo-11', 'the Moon landing', 'star'],
   ['id-Software/DOOM', 'Doom', 'play'],
   ['ggml-org/llama.cpp', 'an AI chatbot', 'spark'],

@@ -64,6 +64,108 @@ export const GUIDES = {
       4,
     ],
   },
+  'CompVis/stable-diffusion': {
+    is: 'app',
+    simple:
+      'Stable Diffusion draws pictures from words. It starts with a screen full of static and cleans it up, bit by bit, until it looks like what you asked for.',
+    icons: 'book noise brush camera',
+    cards: [
+      'It turns your words into numbers that say what they mean.',
+      'It starts with pure noise, like an old TV with no signal.',
+      'Again and again, it wipes away what isn’t your picture.',
+      'It turns the small rough result into a full picture.',
+    ],
+    steps: [
+      [
+        'The reader',
+        'ldm/modules/encoders/modules.py',
+        'class FrozenCLIPEmbedder(',
+        'A model that has seen millions of pictures with captions reads your words, so “cat” means something here.',
+        'FrozenCLIPEmbedder runs the prompt through CLIP’s text encoder; its last hidden state is what the drawing is steered by.',
+      ],
+      [
+        'The static',
+        'ldm/models/diffusion/ddim.py',
+        'img = torch.randn(shape, device=device)',
+        'This one line is the first “picture”: random numbers, and nothing else. Different numbers, different drawing.',
+        'ddim_sampling() starts from Gaussian noise in latent space, unless it’s handed a starting x_T.',
+      ],
+      [
+        'The cleaner',
+        'ldm/models/diffusion/ddim.py',
+        'def p_sample_ddim(',
+        'One wipe. It guesses which part is noise, takes some of it away, and leaves something a little more like your words.',
+        'p_sample_ddim() predicts the noise with and without the prompt, pushes toward the prompt, and takes one denoising step.',
+      ],
+      [
+        'The darkroom',
+        'ldm/models/autoencoder.py',
+        'def decode(self, z):',
+        'All the drawing happened on something small. This is where it’s developed into the picture you see.',
+        'AutoencoderKL.decode() maps the 64×64 latent back up to a 512×512 image.',
+      ],
+    ],
+    quiz: [
+      'You ask for the same picture twice. Why do you get two different ones?',
+      [
+        'The static it starts from is different',
+        'It remembers the first and avoids it',
+        'It looks up another photo online',
+      ],
+      0,
+      'Your words are the same, but each drawing is cleaned out of its own random static.',
+      2,
+    ],
+  },
+  'signalapp/libsignal': {
+    is: 'lib',
+    simple:
+      'This is the lock on your private messages. It’s the code inside Signal that makes sure only the person you’re writing to can read what you wrote.',
+    icons: 'key lock mail person',
+    cards: [
+      'It makes a brand-new key for every single message.',
+      'It scrambles your words so only that key can fix them.',
+      'It hides who sent it. Even Signal isn’t told.',
+      'Only their phone can make the same key, so only it can read.',
+    ],
+    steps: [
+      [
+        'The key maker',
+        'rust/protocol/src/ratchet/keys.rs',
+        'pub(crate) fn next_chain_key(',
+        'After each message it moves on to the next key. You can’t work backwards from one to the ones before.',
+        'ChainKey: each step runs HMAC-SHA256 twice, once for this message’s keys and once for the next chain key.',
+      ],
+      [
+        'The lock',
+        'rust/protocol/src/triple_ratchet.rs',
+        'signal_crypto::aes_256_cbc_encrypt(',
+        'Your words go in and nonsense comes out. Without the key it stays nonsense.',
+        'AES-256 in CBC mode with this message’s key, plus a MAC so any tampering shows.',
+      ],
+      [
+        'The blank envelope',
+        'rust/protocol/src/sealed_sender.rs',
+        'pub async fn sealed_sender_encrypt<',
+        'The sender’s name goes inside, locked away with the message. The outside only says who it’s for.',
+        'Sealed Sender: the sender’s certificate is encrypted to the recipient, so the server delivers it without being told who sent it.',
+      ],
+      [
+        'Your friend’s phone',
+        'rust/protocol/src/session_management.rs',
+        'pub async fn message_decrypt',
+        'Both phones have been making the same keys, in step, without ever sending one. So theirs opens it.',
+        'message_decrypt() finds the right session, steps the receiving ratchet to the matching key and decrypts.',
+      ],
+    ],
+    quiz: [
+      'Somebody steals the key to one of your messages. What can they read?',
+      ['Everything you ever sent', 'Only that one message', 'Everything from now on'],
+      1,
+      'Every message has a key of its own, and one key doesn’t lead to the others.',
+      1,
+    ],
+  },
   'chrislgarry/Apollo-11': {
     is: 'os',
     simple:

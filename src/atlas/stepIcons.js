@@ -3,6 +3,11 @@
 
 /** @type {Record<string, string>} */
 export const STEP_ICONS = {
+  // secrets, and a screen of noise
+  key: 'M7.5 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM11.5 12H21M17 12v3.5M21 12v2.5',
+  lock: 'M6 11h12v9H6ZM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2',
+  noise:
+    'M4 5h.01M9 4h.01M14 6h.01M19 4h.01M6 9h.01M11 10h.01M16 9h.01M20 11h.01M4 13h.01M8.5 14h.01M13.5 13.5h.01M18 15h.01M6 18h.01M11 18.5h.01M15.5 19h.01M20 19h.01',
   // starting, and coming in
   power: 'M12 3v8M6.8 6.8a7.5 7.5 0 1 0 10.4 0',
   type: 'M5 7l5 5-5 5M12.5 17H19',

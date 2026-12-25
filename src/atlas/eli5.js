@@ -27,6 +27,26 @@ export const PLAYS = {
       'It has a guess about every post and no way to pick a winner.',
     ],
   ],
+  'CompVis/stable-diffusion': [
+    'Ask for a cat in space',
+    'A cat in space. Nobody ever drew it before.',
+    [
+      'It can’t tell what you asked for, so it draws whatever it likes.',
+      'There’s nothing to start from, so there’s nothing to clean up.',
+      'You asked for a cat and got a screen full of static.',
+      'Your cat is finished, but only as a tiny grid of numbers.',
+    ],
+  ],
+  'signalapp/libsignal': [
+    'Send “hi” to a friend',
+    'Your friend reads “hi”. Nobody in between could.',
+    [
+      'One key opens everything, so one lucky thief reads it all.',
+      'Anyone who carries your message can read it, like a postcard.',
+      'The words are safe, but Signal can see who’s writing to who.',
+      'It arrives safely and nobody can open it.',
+    ],
+  ],
   'chrislgarry/Apollo-11': [
     'Land on the Moon',
     'Touchdown. “The Eagle has landed.”',
