@@ -31,12 +31,17 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+# The two browsers check the site on a machine each while a third puts it together: nothing is published unless both pass.
 jobs:
-  deploy:
+  check:
+    name: check (${{ matrix.engine }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: chromium, only: computer }
+          - { engine: webkit, only: iPhone }
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
@@ -47,12 +52,27 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1' # only the web page is built here
       - run: npm run build:web
-      - name: Open the site and /try in Chromium and WebKit, and run a Python lesson (nothing is counted)
+      - name: Open the site and /try, and run a Python lesson (nothing is counted)
         # a busy runner has timed a step out on a commit that changed nothing on the page: one more try from a clean
         # start, so only a failure that happens twice stops the site from publishing
         run: |
-          npx playwright-core install --with-deps chromium webkit
+          npx playwright-core install --with-deps ${{ matrix.engine }}
           node scripts/smoke-web.mjs || { echo "::warning::the site check failed once; trying again"; node scripts/smoke-web.mjs; }
+        env:
+          SMOKE_ONLY: ${{ matrix.only }}
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1' # only the web page is built here
+      - run: npm run build:web
       - name: Put the site and /try together
         run: |
           mkdir -p _site
@@ -75,6 +95,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+
+  deploy:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
+    steps:
       # GitHub sometimes can't see the upload for a moment ("No artifacts named github-pages were found"): wait and try
       # once more in the same run, instead of failing the deploy
       - id: deploy
