@@ -1,9 +1,10 @@
 // Whether a project opens as its ELI5 story (the default) or as the page with everything, and the story itself.
 import { useEffect, useMemo, useState } from 'react';
 import { storyOf } from '../../../atlas/eli5.js';
-import { load, save } from '../../../store.js';
+import { save } from '../../../store.js';
 import { used, wantsAll } from '../../../web.js';
 import { optionalPart } from '../../../web/fresh.js';
+import { KEY, wanted } from './wanted.js';
 
 // a button worth following: one that does something, in its own words (never “Hide” or “Next”)
 const worth = (x) =>
@@ -13,8 +14,6 @@ const worth = (x) =>
   !/^(hide|show|toggle|back|next|prev|more|less|reset|undo|redo|cancel|expand|collapse|copy|read|learn|view|click)\b/i.test(
     x,
   );
-const KEY = 'bento.eli5';
-const wanted = () => load(KEY, true);
 
 /**
  * @param {{ atlas: any, facts: any, guide: any[] | null, five: any[], readFile?: (p: string) => Promise<string>,

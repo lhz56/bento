@@ -6,68 +6,26 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { storyOf } from '../src/atlas/eli5.js';
 import { GUIDES } from '../src/atlas/guides.js';
 import { STEP_ICONS } from '../src/atlas/stepIcons.js';
+import { TOYS, toyStory } from '../src/atlas/toys.js';
 import { CX, EDGE, FACE, HH, HW, shape, T, W } from '../src/ui/atlas/eli5/shape.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
-const featured = Object.values(JSON.parse(read('src/atlas-featured.json')));
 
-// Things people have wondered about, each with its real code behind it.
-// [the project, what to call it, its tab, the tab's drawing, the question it answers, a line under it]
-const TOYS = [
-  [
-    'xai-org/x-algorithm',
-    'the X feed',
-    'Your X feed',
-    'chat',
-    'Why is that post in your feed?',
-    'X published the code that decides. Open your feed and follow it down.',
-  ],
-  [
-    'CompVis/stable-diffusion',
-    'an AI artist',
-    'AI that draws',
-    'brush',
-    'How does AI draw a picture?',
-    'Backwards. It starts with TV static and cleans it up until it looks like your words.',
-  ],
-  [
-    'signalapp/libsignal',
-    'Signal',
-    'Private messages',
-    'lock',
-    'Can anyone else read your messages?',
-    'Not on Signal. This is the lock it uses, and WhatsApp uses the same kind.',
-  ],
-];
-const toys = TOYS.map(([full, name, tab, icon, head, more]) => {
-  const g = GUIDES[full];
-  const ready = featured.find((f) => f.meta.full === full);
-  const steps = g?.steps.map((s, at) => ({
-    name: s[0],
-    card: g.cards[at],
-    icon: g.icons.split(' ')[at],
-    at,
-  }));
-  const story = storyOf({ full, facts: ready?.facts || { files: [] }, guide: steps });
+const toys = TOYS.map((toy) => {
+  const story = toyStory(toy, GUIDES, STEP_ICONS);
   return {
-    full,
-    name,
-    tab,
-    icon: STEP_ICONS[icon],
-    head,
-    more,
+    full: toy.full,
+    name: toy.name,
+    tab: toy.tab,
+    icon: STEP_ICONS[toy.icon],
+    head: toy.head,
+    more: toy.more,
     press: story.press,
     end: story.end,
-    parts: story.parts.map(({ name, say, off, icon }) => ({
-      name,
-      say,
-      off,
-      icon: STEP_ICONS[icon],
-    })),
+    parts: story.parts.map(({ name, say, off, icon }) => ({ name, say, off, icon })),
   };
 });
 const shapes = Object.fromEntries(

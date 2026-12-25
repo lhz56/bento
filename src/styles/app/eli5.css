@@ -751,3 +751,115 @@ button.e5-name {
 .explore .wst-toys {
   margin: 18px 0 6px;
 }
+
+/* the first visit (ui/FirstPlay.jsx): the block fills the screen, and the box for your own waits under it */
+.fp {
+  display: flex;
+  flex-direction: column;
+  min-height: max(590px, calc(100% - 128px));
+}
+.fp-tabs {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  gap: 8px;
+  padding: 26px 18px 0;
+}
+.fp-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 17px 0 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 99px;
+  background: var(--panel);
+  font: 600 15px var(--round);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.fp-tabs button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+.fp-tabs svg {
+  flex: none;
+  color: var(--c);
+}
+.fp-tabs svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fp .e5 {
+  flex: 1 0 auto;
+  height: auto;
+  min-height: 0;
+  padding: 8px 40px 12px;
+}
+.fp .e5-head {
+  padding-top: clamp(0px, 8vh, 90px);
+}
+/* (the block keeps its size when the words beside it grow) */
+.fp .e5-room {
+  align-self: start;
+  height: max(490px, calc(100vh - 240px));
+}
+.wst.is-play .wst-in {
+  padding-top: 8px;
+}
+.wst-or-any {
+  margin: 0 0 12px;
+  text-align: center;
+  font: 600 17px var(--round);
+  color: var(--ink-2);
+}
+.app.phone .fp {
+  min-height: calc(100% - 62px);
+}
+/* (once you're playing, it has the whole screen) */
+.app.phone .fp:has(.e5:not(.at-look)) {
+  min-height: 100%;
+}
+.app.phone .fp:has(.e5:not(.at-look, .at-done)) .fp-tabs {
+  display: none;
+}
+.app.phone .fp .e5-head {
+  padding-top: 0;
+}
+.app.phone .fp .e5-room {
+  align-self: auto;
+  height: auto;
+}
+.app.phone .fp-tabs {
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 8px 16px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.app.phone .fp-tabs button {
+  padding: 0 13px 0 10px;
+  font-size: 14px;
+}
+.app.phone .fp .e5 {
+  flex: 1 0 auto;
+  padding: 4px 18px 0;
+}
+.app.phone .fp .e5-card {
+  padding-bottom: 14px;
+}
+.app.phone .wst.is-play .wst-in {
+  padding-top: 14px;
+}
+@media (max-height: 600px) {
+  .app.phone .fp .e5-room {
+    flex-basis: 184px;
+  }
+  .app.phone .fp .e5-acts {
+    margin-top: 6px;
+  }
+}

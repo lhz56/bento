@@ -154,6 +154,52 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
     },
   );
 
+  await step(
+    'a first visit starts with one to play with, already there, and the box for your own under it',
+    async () => {
+      const seen = await page.evaluate(() => {
+        const was = localStorage.getItem('bento.web.seen');
+        localStorage.removeItem('bento.web.seen');
+        localStorage.removeItem('bento.eli5');
+        return was;
+      });
+      const asked = [];
+      const note = (r) =>
+        /^(api\.github\.com|raw\.|data\.jsdelivr|cdn\.jsdelivr)/.test(new URL(r.url()).hostname) &&
+        asked.push(r.url());
+      page.on('request', note);
+      await page.goto(`${base}/try/`);
+      await page.locator('.fp .e5-go', { hasText: 'Open your feed' }).waitFor({ timeout: 20000 });
+      await page.waitForTimeout(1200);
+      await fits('on a first visit');
+      await snap('0-first');
+      await tap(page.locator('.fp-tabs').getByRole('button', { name: 'AI that draws' }));
+      await page.locator('.e5-go', { hasText: 'Ask for a cat in space' }).waitFor();
+      await tap('.e5-go');
+      await says('Stop 1 of 4');
+      await page.waitForTimeout(400);
+      await fits('at its first stop');
+      assert.equal(sent('eli5-first-press'), 1);
+      assert.deepEqual(asked, [], 'it waited for GitHub');
+      page.off('request', note);
+      // your own is still one paste away
+      await page.locator('.wst-box input').waitFor();
+      for (let i = 0; i < 5; i++) await tap('.e5-next');
+      await tap(page.locator('button.e5-name').first());
+      await tap(page.getByRole('button', { name: 'Let me fix one' }));
+      await tap(page.locator('button.e5-name').last());
+      await says('You fixed it');
+      // the next one starts here too
+      await tap(page.locator('.e5-more button', { hasText: 'The lock on private messages' }));
+      await page.locator('.fp .e5-go', { hasText: 'Send “hi” to a friend' }).waitFor();
+      // begun is begun: the next visit isn't a first one
+      await page.goto(`${base}/try/`);
+      await page.locator('.explore').first().waitFor({ timeout: 15000 });
+      assert.equal(await page.locator('.fp').count(), 0);
+      await page.evaluate((was) => was && localStorage.setItem('bento.web.seen', was), seen);
+    },
+  );
+
   await step('the demo still shows the page it points at', async () => {
     await page.goto(`${base}/try/`);
     await page

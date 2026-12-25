@@ -1,6 +1,6 @@
 // Learn on the web version: where the demo (Showcase.jsx) ends, and where someone who has seen it
 // starts. A box for any GitHub project, and a few to open with one press.
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api } from '../bridge.js';
 import { bestBuiltin, projectNames, namesALesson } from '../findProject.js';
 import { t } from '../i18n.js';
@@ -14,6 +14,14 @@ import { seenNow } from './Showcase.jsx';
 import Yours, { yoursOf } from './Yours.jsx';
 import Toys from './Toys.jsx';
 import Updates from './Updates.jsx';
+import { wanted } from './atlas/eli5/wanted.js';
+import { optionalPart } from '../web/fresh.js';
+
+// (someone back again doesn't wait for it; if it can't load, the three to pick are there instead)
+const FirstPlay = lazy(async () => {
+  const part = await optionalPart(() => import('./FirstPlay.jsx'));
+  return { default: /** @type {import('react').ComponentType<any>} */ (part?.default || Toys) };
+});
 
 const IOS = /iPhone|iPad/.test(navigator.userAgent);
 const STANDALONE =
@@ -78,6 +86,12 @@ export default function WebStart({
     used(`first-choice-${what}`);
     if (what !== 'demo') seenNow();
   };
+  // (someone new gets one to play with at once, unless they asked for every detail before)
+  const [play] = useState(() => first && wanted());
+  const open = (full) => {
+    choose('example');
+    onOpenRepo(full);
+  };
   const yours = yoursOf(projects);
   const { list } = useFollowing();
   const [text, setText] = useState('');
@@ -112,12 +126,25 @@ export default function WebStart({
     return onAsk(value, {});
   };
   return (
-    <div className="wst">
+    <div className={`wst ${play ? 'is-play' : ''}`}>
+      {play && (
+        <Suspense fallback={<div className="fp" />}>
+          <FirstPlay onOpenRepo={open} onOpen={open} onPlay={() => choose('example')} />
+        </Suspense>
+      )}
       <div className="wst-in">
-        <h1 className="wst-h">{t('Open any app.')}</h1>
-        <p className="wst-sub">
-          {t('Take it apart, see how it works, then break it. Made for people who’ve never coded.')}
-        </p>
+        {play ? (
+          <h2 className="wst-or-any">{t('Or take apart any app')}</h2>
+        ) : (
+          <>
+            <h1 className="wst-h">{t('Open any app.')}</h1>
+            <p className="wst-sub">
+              {t(
+                'Take it apart, see how it works, then break it. Made for people who’ve never coded.',
+              )}
+            </p>
+          </>
+        )}
         <form className={`wst-box ${repo ? 'is-repo' : ''}`} onSubmit={go}>
           <input
             ref={box}
@@ -185,14 +212,8 @@ export default function WebStart({
         )}
         <Updates projects={projects} onOpen={onOpenRepo} compact />
         <Yours projects={yours} onOpen={onOpenYours || onOpenRepo} />
-        <Toys
-          not={yours.map((p) => p.full)}
-          onOpen={(full) => {
-            choose('example');
-            onOpenRepo(full);
-          }}
-        />
-        {!forProjects(list).length && (
+        {!play && <Toys not={yours.map((p) => p.full)} onOpen={open} />}
+        {!play && !forProjects(list).length && (
           <ChallengePick onOpen={onOpenRepo} onChoose={() => choose('example')} />
         )}
         <button

@@ -35,7 +35,9 @@ export function ModeSwitch({ on, set }) {
 /**
  * @param {{ story: import('../../../atlas/eli5.js').Story, name: string, full?: string | null, avatar?: string | null,
  *   headline: string, like?: string | null, onMode: (on: boolean) => void, onCode: (part: any) => void,
- *   onOpenRepo?: (full: string) => void, countKey: string, extra?: any }} props
+ *   onOpenRepo?: (full: string) => void, countKey: string, extra?: any, top?: any,
+ *   countAs?: string }} props
+ *   top: what goes over the headline instead of the project's name and the switch
  */
 export default function Eli5({
   story: told,
@@ -49,6 +51,8 @@ export default function Eli5({
   onOpenRepo,
   countKey,
   extra = null,
+  top = null,
+  countAs = 'eli5',
 }) {
   // look → follow → break → mend → done
   const [phase, setPhase] = useState('look');
@@ -72,7 +76,7 @@ export default function Eli5({
     [story],
   );
   const card = useRef(/** @type {HTMLDivElement | null} */ (null));
-  const say = (what) => usedOnce(`eli5-${what}`, countKey);
+  const say = (what) => usedOnce(`${countAs}-${what}`, countKey);
   useEffect(() => {
     say('open');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- counted once, when it's first shown
@@ -325,12 +329,14 @@ export default function Eli5({
   return (
     <section className={`e5 at-${phase}`} aria-label={`${name}, explained simply`}>
       <header className="e5-head">
-        <div className="e5-id">
-          {avatar && <img src={avatar} alt="" />}
-          <b>{name}</b>
-          {extra}
-          <ModeSwitch on set={onMode} />
-        </div>
+        {top || (
+          <div className="e5-id">
+            {avatar && <img src={avatar} alt="" />}
+            <b>{name}</b>
+            {extra}
+            <ModeSwitch on set={onMode} />
+          </div>
+        )}
         <h1 className={headline.length > 64 ? 'long' : ''}>{headline}</h1>
         {like && <p className="e5-like">{like}</p>}
       </header>
