@@ -21,10 +21,10 @@ export const GUIDES = {
       'Dejavu names a song from a few noisy seconds, with the trick Shazam made famous. It never compares the whole song: it remembers a few loud notes, and how far apart they are.',
     icons: 'brush star link vote',
     cards: [
-      'It turns the sound into a picture, with loud notes as bright dots.',
-      'It keeps only the brightest dots. Chatter rarely hides those.',
-      'It ties the dots in pairs: this note, then that one, this far apart.',
-      'Every pair it knows votes for a song. The real one’s votes all line up.',
+      'It draws the sound as a picture. Loud notes are bright.',
+      'It keeps only the brightest dots. Chatter rarely hides them.',
+      'It ties dots in pairs: this note, that note, this far apart.',
+      'Each pair votes for a song. The right song’s votes line up.',
     ],
     steps: [
       [
