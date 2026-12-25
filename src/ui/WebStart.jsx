@@ -32,7 +32,7 @@ const KNOWN = [
   [
     'signalapp/libsignal',
     'Private messages',
-    'can anyone else read them?',
+    'who can read them?',
     'M6 11h12v9H6ZM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2',
   ],
 ];

@@ -70,7 +70,7 @@ export async function checkHome({ page, browser, device, step, base }) {
         };
       }, !!device.hasTouch);
       assert.deepEqual(r.hidden, [], 'the other screen’s parts show');
-      assert.equal(r.video, 'media/atlas.mp4');
+      assert.equal(r.video, 'media/x-feed.mp4');
       assert.equal(
         r.asks,
         device.hasTouch ? 'Paste a GitHub link, or play below' : 'GitHub link or owner/name',

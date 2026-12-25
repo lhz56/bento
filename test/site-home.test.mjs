@@ -86,10 +86,10 @@ check(
   'the three projects, the React challenge and PR #3 open /try, each marked to be counted',
 );
 check(
-  /src="media\/atlas\.mp4"\s+poster="media\/atlas\.jpg"/.test(hero) &&
-    fs.existsSync(path.join(root, 'site/media/atlas.mp4')) &&
-    fs.existsSync(path.join(root, 'site/media/atlas.jpg')),
-  'the original product recording is there for a laptop',
+  /src="media\/x-feed\.mp4"\s+poster="media\/x-feed\.jpg"/.test(hero) &&
+    fs.existsSync(path.join(root, 'site/media/x-feed.mp4')) &&
+    fs.existsSync(path.join(root, 'site/media/x-feed.jpg')),
+  'the recording is there for a laptop',
 );
 // the block: its files load after main.js (it counts through it), and without JavaScript nothing empty shows
 {
