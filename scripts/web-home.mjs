@@ -29,7 +29,7 @@ export async function checkHome({ page, browser, device, step, base }) {
   };
 
   await step(
-    'the homepage leads with the centered title, the badges, the box, the examples and the recording',
+    'the homepage leads with the centered title, the badges, the box, the block and the examples',
     async () => {
       await page.goto(base + '/');
       const hero = page.locator('main > .hero');
@@ -41,13 +41,12 @@ export async function checkHome({ page, browser, device, step, base }) {
         const h1 = box(hero.querySelector('h1'));
         const order = [
           '.seen',
-          '.eyebrow',
           'h1',
           '.sub',
           '[data-paste]',
+          '.toy',
           '.examples',
           '.hero-changes',
-          '.hero-win',
           '#downloads',
         ].map((s) => box(hero.querySelector(s)).top);
         return {
@@ -57,7 +56,6 @@ export async function checkHome({ page, browser, device, step, base }) {
           badges: [...hero.querySelectorAll('.seen a')].map((a) => [a.textContent.trim(), a.href]),
           examples: [...hero.querySelectorAll('.examples a')].map((a) => a.getAttribute('href')),
           changes: [...hero.querySelectorAll('.hero-changes a')].map((a) => a.getAttribute('href')),
-          video: hero.querySelector('.hero-win video')?.getAttribute('src'),
         };
       });
       assert.equal(r.align, 'center');
@@ -65,7 +63,7 @@ export async function checkHome({ page, browser, device, step, base }) {
       assert.deepEqual(
         [...r.order].sort((a, b) => a - b),
         r.order,
-        'badges, title, box, examples, changes, recording, downloads, in that order',
+        'badges, title, box, block, examples, changes, downloads, in that order',
       );
       assert.deepEqual(r.badges, [
         ['Front page of Hacker News', 'https://news.ycombinator.com/item?id=50796407'],
@@ -80,11 +78,74 @@ export async function checkHome({ page, browser, device, step, base }) {
         'try/challenge/react-exit/?from=home',
         'try/?repo=lhz56/bento/pull/3&from=home',
       ]);
-      assert.equal(r.video, 'media/atlas.mp4');
       const text = await page.locator('main').innerText();
       assert.doesNotMatch(text, /shipping|\$75|\$80|Wi‑Fi|Coffee at 3|chat-example/i);
       assert.equal(await page.locator('main a[href*="check/"], .cut, .fig, [data-cut]').count(), 0);
       assert.equal(await page.locator('link[href*="home.css"], script[src*="home.js"]').count(), 0);
+    },
+  );
+
+  await step(
+    'the block comes apart, plays through, breaks and can be mended, right there',
+    async () => {
+      const ctx = await fresh({ reducedMotion: 'reduce' }, 1234);
+      try {
+        const p = await ctx.newPage();
+        const errors = [];
+        p.on('pageerror', (e) => errors.push(e.message));
+        await p.goto(base + '/');
+        const tap = async (target) => {
+          await target.scrollIntoViewIfNeeded();
+          if (device.hasTouch) await target.tap();
+          else await target.click();
+        };
+        const act = (name) => p.locator(`[data-act="${name}"]`);
+        const says = (text) => p.locator('.toy-body', { hasText: text }).waitFor({ timeout: 5000 });
+        const tabs = p.locator('[data-toy-tabs] button');
+        assert.equal(await tabs.count(), 3);
+        for (let t = 0; t < 3; t++) {
+          await tap(tabs.nth(t));
+          await p.locator('.toy .e5-block.is-apart').waitFor();
+          await tap(act('press'));
+          await says('Stop 1 of 4');
+          for (let i = 0; i < 4; i++) await tap(act('next'));
+          await says('Back with you');
+          await p.locator('.toy .e5-you.got').waitFor();
+          await tap(act('break'));
+          await tap(p.locator('.toy .e5-name').nth(3));
+          await says('Without “');
+          await tap(act('mend'));
+          await says('something’s missing');
+          await tap(p.locator('.toy .e5-name').nth(0));
+          await says('Try another');
+          await tap(p.locator('.toy .e5-name').nth(2));
+          await says('You fixed it');
+          const cut = await p.evaluate(() => {
+            const names = [...document.querySelectorAll('.toy .e5-name span')].map((el) =>
+              el.getBoundingClientRect(),
+            );
+            return {
+              off: names.filter((b) => b.right > innerWidth).length,
+              touch: names.filter((b, i) => names[i + 1] && b.bottom > names[i + 1].top + 1).length,
+              sideways: document.documentElement.scrollWidth > innerWidth,
+            };
+          });
+          assert.deepEqual(cut, { off: 0, touch: 0, sideways: false });
+        }
+        assert.match(
+          await p.locator('.toy-acts a').getAttribute('href'),
+          /^try\/\?repo=signalapp\/libsignal&from=home$/,
+        );
+        await tap(act('yours'));
+        assert(
+          await p
+            .locator('[data-paste] input[name="repo"]')
+            .evaluate((el) => el === document.activeElement),
+        );
+        assert.deepEqual(errors, []);
+      } finally {
+        await ctx.close();
+      }
     },
   );
 
@@ -171,6 +232,7 @@ export async function checkHome({ page, browser, device, step, base }) {
         assert.equal(await form.getAttribute('action'), 'try/');
         assert.equal(await form.getAttribute('method'), 'get');
         assert(await form.locator('input[name="repo"]').isVisible());
+        assert.equal(await p.locator('.toy').isVisible(), false, 'an empty block');
         assert.equal(await p.locator('.hero .examples a:visible').count(), 3);
         assert.equal(await p.locator('.hero .hero-changes a:visible').count(), 2);
         const stars = p.locator('.nav .stars');

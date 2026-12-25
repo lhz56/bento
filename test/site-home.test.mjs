@@ -1,6 +1,6 @@
 // The homepage, read as files. It is the centered "Take software apart." again: the Hacker News and Product Hunt
 // badges above the title, the box for a project or pull request, the three projects, the React challenge and PR #3,
-// the original recording and the downloads, with the header's GitHub star count read live from GitHub (never written
+// the block to play with (toy.js) and the downloads, with the header's GitHub star count read live from GitHub (never written
 // into the page). The shipping quiz and the cutaway are gone while /check/ and its old links stay, the box keeps the
 // pasted project out of the request, every Windows link is one installer, the anchors land, and every ?v= on the site's own
 // files is the hash of what ships (so a changed file is never served from an old cache).
@@ -43,18 +43,17 @@ check(
 const at = (s) => hero.indexOf(s);
 const order = [
   'class="seen"',
-  'class="eyebrow"',
   '<h1>Take software apart.</h1>',
   'class="sub"',
   'data-paste>',
+  'class="toy" data-toy hidden',
   'class="examples"',
   'class="hero-changes"',
-  'class="window hero-win"',
   'id="downloads"',
 ];
 check(
   order.every((s, i) => at(s) >= 0 && (i === 0 || at(order[i - 1]) < at(s))),
-  'badges, title, box, examples, the React challenge and PR #3, recording, downloads, in that order',
+  'badges, title, box, the block to play with, examples, the React challenge and PR #3, downloads, in that order',
   order.map((s) => `${s}@${at(s)}`).join(' '),
 );
 check(
@@ -67,8 +66,9 @@ check(
   'the Hacker News and Product Hunt badges sit above the title',
 );
 check(
-  /Paste a GitHub project or pull request to see how it works\./.test(decode(hero)),
-  'the line under the title says what the box takes',
+  /See how any app works inside, then break it\. No coding needed\./.test(decode(hero)) &&
+    /placeholder="Paste a GitHub link, or play below"/.test(hero),
+  'the line under the title says who it’s for, and the box what it takes',
 );
 check(
   ['shadcn-ui/taxonomy', 'fabston/TradingView-Webhook-Bot'].every((r) =>
@@ -81,12 +81,28 @@ check(
     hero.includes('try/?repo=lhz56/bento/pull/3&amp;from=home"\n            data-pull-example'),
   'the three projects, the React challenge and PR #3 open /try, each marked to be counted',
 );
-check(
-  /src="media\/atlas\.mp4"\s+poster="media\/atlas\.jpg"/.test(hero) &&
-    fs.existsSync(path.join(root, 'site/media/atlas.mp4')) &&
-    fs.existsSync(path.join(root, 'site/media/atlas.jpg')),
-  'the original product recording plays under them',
-);
+// the block: its files load after main.js (it counts through it), and without JavaScript nothing empty shows
+{
+  const toy = read('site/toy.js');
+  const data = read('site/toy-data.js');
+  const at = (f) => home.search(new RegExp(`src="${f.replace('.', '\\.')}\\?v=`));
+  check(
+    at('main.js') > 0 && at('main.js') < at('toy-data.js') && at('toy-data.js') < at('toy.js'),
+    'the block loads after main.js, its stories before its script',
+  );
+  check(
+    /window\.bentoCount = count/.test(main) && !/fetch\(|XMLHttpRequest|sendBeacon/.test(toy),
+    'it counts through main.js, and asks the network for nothing',
+  );
+  const { toys } = JSON.parse(data.slice(data.indexOf('{'), data.lastIndexOf('}') + 1));
+  check(
+    toys.length === 3 &&
+      toys.every(
+        (t) => t.parts.length === 4 && t.head.endsWith('?') && t.parts.every((x) => x.off),
+      ),
+    'three things to open, each a question with four layers',
+  );
+}
 check(
   /if \(a\.hasAttribute\('data-ex'\)\) count\('click', 'home-example'\)/.test(main) &&
     /hasAttribute\('data-pull-example'\)\) count\('click', 'home-pull'\)/.test(main) &&
@@ -198,9 +214,7 @@ check(
 check(
   (hero.match(/data-dl/g) || []).length >= 1 &&
     /closest\('\.hero \.ctas, \.last \.ctas'\)/.test(main) &&
-    // (the download's own line, never the one under the recording)
-    /\$\('\.hero \.fine:not\(\.made\)'\)/.test(main) &&
-    /class="fine made"/.test(hero),
+    /\$\('\.hero \.fine:not\(\.made\)'\)/.test(main),
   'main.js still picks the download for the visitor’s computer',
 );
 const ids = new Set([...home.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));

@@ -1586,6 +1586,15 @@ h2 {
     margin-bottom: 14px;
   }
 }
+@media (max-width: 359px) {
+  .toy-tabs {
+    padding: 4px;
+  }
+  .toy-tabs button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .toy * {
     animation: none !important;

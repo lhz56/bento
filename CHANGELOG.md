@@ -6,7 +6,8 @@ Write for learners, not for developers.
 ## Unreleased
 
 - **ELI5** (in your browser): a project opens as a solid block that comes apart into its layers. Press something, follow it down through each one and back up to you, pull a layer out to see what stops working, then find the one that’s missing. 42 famous projects have a story written by hand; any other is told from its own code. **Full details** has everything as before, and Bento remembers which you like.
-- **2048** has a reading guide.
+- **The homepage opens on something to play with**: why a post is in your X feed, how AI draws a picture, and who can read your messages, each from its real code.
+- **2048, X’s For You feed, Stable Diffusion, Signal’s lock, the Apollo 11 landing code and Doom** have reading guides.
 - **Getting something right never marks it as shaky again**: after a few weeks away, one right answer could bring old struggles back.
 - **On a phone, a file opened from an answer stays in place**: its top and close button could end up above the screen, and the first tap could miss.
 
