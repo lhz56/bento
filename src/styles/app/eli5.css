@@ -816,6 +816,12 @@ button.e5-name {
   background: var(--ink);
   color: var(--bg);
 }
+.fp-tabs .fp-back {
+  flex: none;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
 .fp-tabs svg {
   flex: none;
   color: var(--c);

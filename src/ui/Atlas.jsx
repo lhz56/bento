@@ -16,6 +16,7 @@ import { withEntries } from '../atlas/questions.js';
 import { describe } from '../atlas/describe.js';
 import { guidedTour } from '../atlas/structure.js';
 import { t } from '../i18n.js';
+import { toyOf } from '../atlas/toys.js';
 import { aiReady, fileOpened, used, WEB } from '../web.js';
 import { changedFiles, dayWord, groupChanges } from '../web/changes.js';
 import PhoneAtlas, { PHONE_SECTIONS } from './AtlasPhone.jsx';
@@ -697,14 +698,16 @@ export default function Atlas({
           full={atlas.src?.full || meta.full}
           avatar={meta.avatar}
           headline={
-            eli5.story.about && !gist
+            toyOf(atlas.src?.full)?.head ||
+            (eli5.story.about && !gist
               ? eli5.story.about
-              : headline || `What is ${atlas.name.split('/').pop()}?`
+              : headline || `What is ${atlas.name.split('/').pop()}?`)
           }
           like={
-            eli5.story.about && !gist && headline
+            toyOf(atlas.src?.full)?.more ||
+            (eli5.story.about && !gist && headline
               ? `Its makers say: “${headline.replace(/[.\s—–-]+$/, '')}.”`
-              : like
+              : like)
           }
           onMode={eli5.set}
           onCode={(part) => openFile(part.p, part.line, part.find)}

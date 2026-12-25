@@ -1,6 +1,6 @@
-// Three things people have wondered about, each with its real code behind it. They're told without reading the project
-// first, so there's nothing to wait for: on the website's first screens (ui/FirstPlay.jsx, site/toy.js), and as three
-// to open on Explore (ui/Toys.jsx).
+// Things people use every week and have no idea about, each with its real code behind it, the best first. They're told
+// without reading the project first, so there's nothing to wait for: on the website's first screens (ui/FirstPlay.jsx,
+// site/toy.js), and as three to open on Explore (ui/Toys.jsx).
 import { storyOf } from './eli5.js';
 
 /**
@@ -16,11 +16,51 @@ export const TOYS = [
     full: 'worldveil/dejavu',
     name: 'a song finder',
     tab: 'Name that song',
-    ask: 'how does it know?',
-    icon: 'bell',
+    ask: 'in a noisy café?',
+    icon: 'note',
     tryOnly: true,
     head: 'How can a phone name a song in a noisy café?',
     more: 'It doesn’t listen to the whole song. It remembers a few loud notes, and how far apart they are.',
+  },
+  {
+    full: 'Project-OSRM/osrm-backend',
+    name: 'a map',
+    tab: 'The fastest way',
+    ask: 'out of every road?',
+    icon: 'route',
+    tryOnly: true,
+    head: 'How does a map find the fastest way so fast?',
+    more: 'There are millions of roads. It cheats: it worked out the shortcuts before you asked.',
+  },
+  {
+    full: 'ageitgey/face_recognition',
+    name: 'a face finder',
+    tab: 'Your face',
+    ask: 'how does it know you?',
+    icon: 'person',
+    tryOnly: true,
+    head: 'How does a computer know it’s you?',
+    more: 'To a computer you’re 128 numbers. Two photos of you give almost the same ones.',
+  },
+  {
+    full: 'wolfgarbe/SymSpell',
+    name: 'autocorrect',
+    tab: 'Autocorrect',
+    ask: 'how does it guess?',
+    icon: 'pencil',
+    tryOnly: true,
+    head: 'How does autocorrect know what you meant?',
+    more: 'It makes the typos before you do.',
+  },
+  {
+    full: 'nayuki/QR-Code-generator',
+    name: 'a QR code',
+    tab: 'QR codes',
+    ask: 'even when torn?',
+    icon: 'box',
+    tryOnly: true,
+    head: 'How does a QR code work with a piece missing?',
+    more: 'It carries spares. Lose some squares, and the rest can work them out.',
   },
   {
     full: 'xai-org/x-algorithm',
@@ -50,6 +90,22 @@ export const TOYS = [
     more: 'Not on Signal. This is the lock it uses, and WhatsApp uses the same kind.',
   },
 ];
+
+/** `n` of them, starting with ones you haven't opened. @param {string[]} opened @param {number} n */
+export const fresh = (opened, n) => {
+  const was = new Set(opened.map((x) => x.toLowerCase()));
+  const isNew = (x) => !was.has(x.full.toLowerCase());
+  return [...TOYS.filter(isNew), ...TOYS.filter((x) => !isNew(x))].slice(0, n);
+};
+
+/** The question it answers, for a project that's one of these. @param {string | null | undefined} full */
+export const toyOf = (full) => TOYS.find((x) => x.full === full) || null;
+
+/** The `n` that come after this project, or the first ones. @param {string | null | undefined} full @param {number} n */
+export const after = (full, n) => {
+  const at = TOYS.findIndex((x) => x.full === full) + 1;
+  return [...TOYS.slice(at), ...TOYS.slice(0, at)].filter((x) => x.full !== full).slice(0, n);
+};
 
 /** Its story, from its reading guide. @param {Toy} toy @param {Record<string, any>} guides @param {Record<string, string>} icons */
 export function toyStory({ full }, guides, icons) {

@@ -4,20 +4,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { missing } from '../../../atlas/eli5.js';
 import { STEP_ICONS } from '../../../atlas/stepIcons.js';
+import { after } from '../../../atlas/toys.js';
 import { used, usedOnce } from '../../../web.js';
 import Block, { TONE } from './Block.jsx';
 import Sense from './Sense.jsx';
 import '../../../styles/app/eli5.css';
-
-// what to take apart next, for anyone: things people have heard of
-const NEXT = [
-  ['xai-org/x-algorithm', 'what picks your X feed', 'chat'],
-  ['CompVis/stable-diffusion', 'an AI that draws', 'brush'],
-  ['signalapp/libsignal', 'the lock on private messages', 'lock'],
-  ['chrislgarry/Apollo-11', 'the Moon landing', 'star'],
-  ['id-Software/DOOM', 'Doom', 'play'],
-  ['ggml-org/llama.cpp', 'an AI chatbot', 'spark'],
-];
 
 /** ELI5 or everything: the one switch, on both pages @param {{ on: boolean, set: (on: boolean) => void }} props */
 export function ModeSwitch({ on, set }) {
@@ -296,25 +287,23 @@ export default function Eli5({
         {onOpenRepo && (
           <div className="e5-more">
             <b>Take apart another</b>
-            {NEXT.filter(([repo]) => repo !== full)
-              .slice(0, 3)
-              .map(([repo, what, icon], i) => (
-                <button
-                  key={repo}
-                  type="button"
-                  onClick={() => {
-                    used('eli5-next');
-                    onOpenRepo(repo);
-                  }}
-                >
-                  <i style={tone(i)}>
-                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                      <path d={STEP_ICONS[icon]} />
-                    </svg>
-                  </i>
-                  {what[0].toUpperCase() + what.slice(1)}
-                </button>
-              ))}
+            {after(full, 3).map(({ full: repo, tab, icon }, i) => (
+              <button
+                key={repo}
+                type="button"
+                onClick={() => {
+                  used('eli5-next');
+                  onOpenRepo(repo);
+                }}
+              >
+                <i style={tone(i)}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path d={STEP_ICONS[icon]} />
+                  </svg>
+                </i>
+                {tab}
+              </button>
+            ))}
           </div>
         )}
         <div className="e5-acts">

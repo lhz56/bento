@@ -1,7 +1,7 @@
-// Three things people have wondered about, each to take apart with one press: on the web's first screen and on the
+// Three things people use and wonder about (ones you haven't opened first), each to take apart with one press: on the web's first screen and on the
 // desktop app's Explore. Their words are in atlas/toys.js.
 import { STEP_ICONS } from '../atlas/stepIcons.js';
-import { TOYS } from '../atlas/toys.js';
+import { fresh } from '../atlas/toys.js';
 import { t } from '../i18n.js';
 import '../styles/app/eli5.css';
 
@@ -9,7 +9,7 @@ import '../styles/app/eli5.css';
 export default function Toys({ onOpen, not = [] }) {
   return (
     <div className="wst-known wst-toys">
-      {TOYS.filter((x) => !not.includes(x.full)).map(({ full, tab, ask, icon }, i) => (
+      {fresh(not, 3).map(({ full, tab, ask, icon }, i) => (
         <button key={full} type="button" onClick={() => onOpen(full)}>
           <i style={{ '--c': `var(--e5-${i + 1})` }}>
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">

@@ -169,12 +169,14 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
         asked.push(r.url());
       page.on('request', note);
       await page.goto(`${base}/try/`);
-      await page.locator('.fp .e5-go', { hasText: 'Open your feed' }).waitFor({ timeout: 20000 });
+      await page
+        .locator('.fp .e5-go', { hasText: 'Hold up your phone' })
+        .waitFor({ timeout: 20000 });
       await page.waitForTimeout(1200);
       await fits('on a first visit');
       await snap('0-first');
-      await tap(page.locator('.fp-tabs').getByRole('button', { name: 'AI that draws' }));
-      await page.locator('.e5-go', { hasText: 'Ask for a cat in space' }).waitFor();
+      await tap(page.locator('.fp-tabs').getByRole('button', { name: 'Autocorrect' }));
+      await page.locator('.e5-go', { hasText: 'Type “speling”' }).waitFor();
       await tap('.e5-go');
       await says('Stop 1 of 4');
       await page.waitForTimeout(400);
@@ -194,12 +196,28 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
       await page.locator('.e5-sense', { hasText: 'Thanks' }).waitFor();
       assert.equal(sent('eli5-sense-some'), 1);
       // the next one starts here too
-      await tap(page.locator('.e5-more button', { hasText: 'The lock on private messages' }));
-      await page.locator('.fp .e5-go', { hasText: 'Send “hi” to a friend' }).waitFor();
+      await tap(page.locator('.e5-more button', { hasText: 'QR codes' }));
+      await page.locator('.fp .e5-go', { hasText: 'Make one' }).waitFor();
       // begun is begun: the next visit isn't a first one
       await page.goto(`${base}/try/`);
       await page.locator('.explore').first().waitFor({ timeout: 15000 });
       assert.equal(await page.locator('.fp').count(), 0);
+      // three to pick, none of them played yet, and one opens at once, with a way back
+      await page
+        .getByRole('button', { name: 'Learn', exact: true })
+        .first()
+        .evaluate((el) => el.click());
+      const three = page.locator('.wst-toys button');
+      await three.first().waitFor();
+      assert.equal(await three.count(), 3);
+      assert.doesNotMatch(await page.locator('.wst-toys').innerText(), /Autocorrect|QR codes/);
+      await tap(three.filter({ hasText: 'Your face' }));
+      await page
+        .locator('.fp .e5-go', { hasText: 'Look at the camera' })
+        .waitFor({ timeout: 3000 });
+      await tap('.fp-back');
+      assert.equal(await three.count(), 3);
+      assert.doesNotMatch(await page.locator('.wst-toys').innerText(), /Your face/);
       await page.evaluate((was) => was && localStorage.setItem('bento.web.seen', was), seen);
     },
   );

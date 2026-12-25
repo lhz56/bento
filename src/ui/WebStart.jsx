@@ -14,6 +14,7 @@ import { seenNow } from './Showcase.jsx';
 import Yours, { yoursOf } from './Yours.jsx';
 import Toys from './Toys.jsx';
 import Updates from './Updates.jsx';
+import { load, save } from '../store.js';
 import { wanted } from './atlas/eli5/wanted.js';
 import { optionalPart } from '../web/fresh.js';
 
@@ -65,6 +66,9 @@ function useTheirs(owner) {
   return got.owner === owner ? got : { items: null, error: null };
 }
 
+// the ones already played, so the three to pick are ones you haven't
+const PLAYED = 'bento.web.played';
+
 export default function WebStart({
   builtins,
   daily,
@@ -87,7 +91,24 @@ export default function WebStart({
     if (what !== 'demo') seenNow();
   };
   // (someone new gets one to play with at once, unless they asked for every detail before)
-  const [play] = useState(() => first && wanted());
+  const [play, setPlay] = useState(() => first && wanted());
+  // (one picked later opens the same way: its story is here already, so there's nothing to wait for)
+  const [picked, setPicked] = useState(/** @type {string | null} */ (null));
+  const [played, setPlayed] = useState(() => load(PLAYED, []));
+  const begin = (full) => {
+    choose('example');
+    const all = [...new Set([...played, full])];
+    setPlayed(all);
+    save(PLAYED, all);
+  };
+  const pick = (full) => {
+    if (!wanted()) return open(full);
+    begin(full);
+    setPicked(full);
+    setPlay(true);
+    scroller.current?.scrollTo({ top: 0 });
+  };
+  const scroller = useRef(/** @type {HTMLDivElement | null} */ (null));
   const open = (full) => {
     choose('example');
     onOpenRepo(full);
@@ -126,10 +147,17 @@ export default function WebStart({
     return onAsk(value, {});
   };
   return (
-    <div className={`wst ${play ? 'is-play' : ''}`}>
+    <div className={`wst ${play ? 'is-play' : ''}`} ref={scroller}>
       {play && (
         <Suspense fallback={<div className="fp" />}>
-          <FirstPlay onOpenRepo={open} onOpen={open} onPlay={() => choose('example')} />
+          <FirstPlay
+            onOpenRepo={open}
+            onOpen={open}
+            onPlay={begin}
+            start={picked}
+            onBack={picked ? () => (setPlay(false), setPicked(null)) : undefined}
+            first={!picked}
+          />
         </Suspense>
       )}
       <div className="wst-in">
@@ -212,7 +240,7 @@ export default function WebStart({
         )}
         <Updates projects={projects} onOpen={onOpenRepo} compact />
         <Yours projects={yours} onOpen={onOpenYours || onOpenRepo} />
-        {!play && <Toys not={yours.map((p) => p.full)} onOpen={open} />}
+        {!play && <Toys not={[...yours.map((p) => p.full), ...played]} onOpen={pick} />}
         {!play && !forProjects(list).length && (
           <ChallengePick onOpen={onOpenRepo} onChoose={() => choose('example')} />
         )}

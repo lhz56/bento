@@ -15,6 +15,206 @@
 
 /** @type {Record<string, Guide>} */
 export const GUIDES = {
+  'Project-OSRM/osrm-backend': {
+    is: 'app',
+    simple:
+      'OSRM finds the fastest way between two places. It does the slow part ahead of time: it works out shortcuts across the whole map, so your question takes a blink.',
+    icons: 'search merge swap route',
+    cards: [
+      'It finds the road nearest you, and the one nearest the end.',
+      'Ahead of time, it draws shortcuts that skip the small streets.',
+      'One search starts from each end, and they meet in between.',
+      'It opens the shortcuts back up into real streets.',
+    ],
+    steps: [
+      [
+        'The road finder',
+        'include/engine/geospatial_query.hpp',
+        'auto results = rtree.Nearest(',
+        'You tap a spot, not a road. This finds the closest piece of road to it, out of millions.',
+        'An R-tree lookup snaps each coordinate to its nearest road segments.',
+      ],
+      [
+        'The shortcut maker',
+        'src/contractor/graph_contractor.cpp',
+        'void ContractNode(',
+        'It takes small streets out one at a time. When the best way ran through one, it draws a shortcut past it.',
+        'Contraction hierarchies: contract nodes from least to most important, adding shortcut edges that keep the shortest distances.',
+      ],
+      [
+        'The two scouts',
+        'include/engine/routing_algorithms/routing_base_ch.hpp',
+        'void routingStep(',
+        'It looks from both ends at once, always toward bigger roads, until the two searches bump into each other.',
+        'A bidirectional Dijkstra on the hierarchy: forward and reverse heaps, relaxing only edges that lead upward.',
+      ],
+      [
+        'The unfolder',
+        'include/engine/routing_algorithms/routing_base_ch.hpp',
+        'void unpackPath(',
+        'The answer is a few big shortcuts. This opens each one up, again and again, until only real streets are left.',
+        'Shortcut edges are unpacked with a stack, each into its two halves, until only original edges remain.',
+      ],
+    ],
+    quiz: [
+      'Why does a map app answer so fast?',
+      [
+        'It drives every road first',
+        'It worked out shortcuts beforehand',
+        'It only knows the big roads',
+      ],
+      1,
+      'The slow work is done once, ahead of time. Your question only has to hop along the shortcuts.',
+      2,
+    ],
+  },
+  'ageitgey/face_recognition': {
+    is: 'lib',
+    simple:
+      'This works out whose face is in a photo. It turns each face into 128 numbers, and two photos of the same person give nearly the same numbers.',
+    icons: 'eye ruler chip scale',
+    cards: [
+      'It looks for the light and dark pattern that makes a face.',
+      'It marks your eyes and nose, so a tilted head can be lined up.',
+      'It boils your whole face down to 128 numbers.',
+      'It checks how close your numbers are to the ones it knows.',
+    ],
+    steps: [
+      [
+        'The spotter',
+        'face_recognition/api.py',
+        'def _raw_face_locations(',
+        'It slides across the photo looking for the pattern of light and dark that every face shares.',
+        'A HOG detector by default, or a convolutional network, both from dlib.',
+      ],
+      [
+        'The straightener',
+        'face_recognition/api.py',
+        'def _raw_face_landmarks(',
+        'It finds the corners of your eyes and the bottom of your nose, so a tilted face can be lined up with a straight one.',
+        'A shape predictor returns 5 or 68 landmark points for each face.',
+      ],
+      [
+        'The number maker',
+        'face_recognition/api.py',
+        'def face_encodings(',
+        'A trained network turns the lined-up face into 128 numbers. Nobody chose what each number means.',
+        'A ResNet returns a 128-dimension embedding for each face.',
+      ],
+      [
+        'The judge',
+        'face_recognition/api.py',
+        'def compare_faces(',
+        'It measures how far apart two sets of numbers are. Close enough means the same person.',
+        'Euclidean distance between encodings, with a tolerance of 0.6 by default.',
+      ],
+    ],
+    quiz: [
+      'What does it compare to tell if two photos show the same person?',
+      ['The two photos, dot by dot', 'Two short lists of numbers', 'The color of their eyes'],
+      1,
+      'Each face becomes 128 numbers. Two photos of you give lists that are very close.',
+      3,
+    ],
+  },
+  'wolfgarbe/SymSpell': {
+    is: 'lib',
+    simple:
+      'SymSpell fixes typos in a blink. The trick is to make the mistakes first: it drops letters from every word it knows, long before you type.',
+    icons: 'book pencil search vote',
+    cards: [
+      'It knows the words people use, and how often they use them.',
+      'Before you type, it drops letters from every word it knows.',
+      'It drops letters from yours too, and looks for a match.',
+      'Fewest changes wins. If it’s a tie, the commoner word does.',
+    ],
+    steps: [
+      [
+        'The word list',
+        'SymSpell/SymSpell.cs',
+        'public bool CreateDictionaryEntry(',
+        'Every word it knows goes in here, with a count of how often people use it.',
+        'Adds a term and its frequency count to the dictionary.',
+      ],
+      [
+        'The typo maker',
+        'SymSpell/SymSpell.cs',
+        'var edits = EditsPrefix(key);',
+        'For each word, it writes down every version with a letter or two missing, and what the word was.',
+        'Precalculates all deletes within the maximum edit distance and maps each one to its original terms.',
+      ],
+      [
+        'The go-between',
+        'SymSpell/SymSpell.cs',
+        'if (deletes.TryGetValue(GetStringHash(candidate)',
+        'It drops letters from what you typed as well. If the leftovers match, the two words are close.',
+        'Symmetric delete: deletes of the input are looked up in the table of dictionary deletes.',
+      ],
+      [
+        'The picker',
+        'SymSpell/SymSpell.cs',
+        '// order by distance ascending, then by frequency count descending',
+        'Several words can be close. The one with the fewest changes wins, then the one people use most.',
+        'Suggestions sort by edit distance, then by term frequency.',
+      ],
+    ],
+    quiz: [
+      'What does it do before you’ve typed anything?',
+      ['Guesses your next word', 'Makes typos of every word it knows', 'Reads your old messages'],
+      1,
+      'With the mistakes already made, finding yours is a single lookup.',
+      2,
+    ],
+  },
+  'nayuki/QR-Code-generator': {
+    is: 'lib',
+    simple:
+      'This draws QR codes. Every one carries spare pieces, so a camera can still read it when some of the squares are gone.',
+    icons: 'box plus camera brush',
+    cards: [
+      'It turns your link into a long row of dark and light squares.',
+      'It adds spares, so squares that get lost can be worked out.',
+      'Big squares in three corners show a camera which way is up.',
+      'It tries 8 patterns and keeps the one that’s easiest to read.',
+    ],
+    steps: [
+      [
+        'The packer',
+        'python/qrcodegen.py',
+        'def encode_segments(',
+        'It writes your link as ones and zeros, and picks the smallest square they’ll fit in.',
+        'Encodes the segments to a bit string and chooses the smallest version that fits.',
+      ],
+      [
+        'The spare maker',
+        'python/qrcodegen.py',
+        'def _add_ecc_and_interleave(',
+        'It works out extra pieces from the real ones, then shuffles them all so one stain rarely hits a whole block.',
+        'Reed–Solomon error correction for each block, then the blocks are interleaved.',
+      ],
+      [
+        'The three eyes',
+        'python/qrcodegen.py',
+        'def _draw_finder_pattern(',
+        'Those three big squares are for the camera. There’s none in the fourth corner, so it knows which way is up.',
+        'Finder patterns in three corners let a scanner locate and orient the symbol.',
+      ],
+      [
+        'The tidier',
+        'python/qrcodegen.py',
+        'def _get_penalty_score(',
+        'It tries eight ways of flipping the squares, and gives each a bad mark for blank patches and long stripes.',
+        'Scores each of the 8 masks by the standard’s penalty rules and keeps the lowest.',
+      ],
+    ],
+    quiz: [
+      'A corner of the code is stained. How can it still work?',
+      ['The camera guesses', 'It carries spares to work out the rest', 'It’s printed twice'],
+      1,
+      'The spares are worked out from the real pieces, so what’s missing can be worked back.',
+      2,
+    ],
+  },
   'worldveil/dejavu': {
     is: 'app',
     simple:

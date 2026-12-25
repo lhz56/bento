@@ -17,6 +17,46 @@
 /** What you press, what comes back, and what's lost without each step of the guide, in order.
  * @type {Record<string, [press: string, end: string, off: string[]]>} */
 export const PLAYS = {
+  'Project-OSRM/osrm-backend': [
+    'Ask for the way home',
+    'The fastest way, out of millions of roads.',
+    [
+      'It knows every road there is, but not which one you’re on.',
+      'It tries street after street after street, and you’re still waiting.',
+      'One search has to spread out over the whole country on its own.',
+      'It says “hop to the next city” and never tells you where to turn.',
+    ],
+  ],
+  'ageitgey/face_recognition': [
+    'Look at the camera',
+    'It’s you, in a photo it has never seen before.',
+    [
+      'It can’t tell you from the wall behind you.',
+      'Tilt your head, and you look like somebody else.',
+      'It has two photos of you, and no two photos ever match.',
+      'It has your numbers, and nobody to say whose they are.',
+    ],
+  ],
+  'wolfgarbe/SymSpell': [
+    'Type “speling”',
+    '“Spelling.” Fixed before you noticed.',
+    [
+      '“Speling” looks fine to it. It has never seen a real word.',
+      'It has to check your typo against every single word there is.',
+      '“Speling” isn’t in the book, so it gives up.',
+      'Spelling? Spewing? Spieling? It can’t make up its mind.',
+    ],
+  ],
+  'nayuki/QR-Code-generator': [
+    'Make one',
+    'Spill coffee on it, and it still scans.',
+    [
+      'There’s nothing to draw. Your link is still just letters.',
+      'One coffee stain, and the whole thing is useless.',
+      'The camera can’t find it, or tell which way up it goes.',
+      'Big blank patches, and the camera loses its place.',
+    ],
+  ],
   'worldveil/dejavu': [
     'Hold up your phone',
     'It knows the song, from a few noisy seconds.',
