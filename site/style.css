@@ -204,7 +204,7 @@ main > section {
 }
 .hero {
   text-align: center;
-  padding: clamp(24px, 4.4vh, 52px) 0 0;
+  padding: clamp(64px, 11vh, 120px) 0 0;
 }
 .eyebrow {
   font-size: 14px;
@@ -1275,14 +1275,29 @@ h2 {
   }
 }
 
-.hero h1 {
-  font-size: clamp(48px, 7vw, 88px);
+/* A phone opens on the block you can play with; a laptop on the recording, with the examples under the box. */
+.on-phone,
+.hero .toy {
+  display: none;
 }
-.hero .sub {
-  margin: 14px auto 22px;
-}
-.hero > .seen {
-  margin-bottom: 16px;
+@media (max-width: 760px) {
+  .on-wide,
+  .hero :is(.eyebrow, .hero-win, .made) {
+    display: none;
+  }
+  .on-phone,
+  .hero .toy:not([hidden]) {
+    display: block;
+  }
+  .hero {
+    padding-top: clamp(24px, 4.4vh, 52px);
+  }
+  .hero .sub {
+    margin: 14px auto 22px;
+  }
+  .hero > .seen {
+    margin-bottom: 16px;
+  }
 }
 /* the block you can play with (toy.js), and the few words beside it */
 .toy {

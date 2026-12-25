@@ -43,17 +43,19 @@ check(
 const at = (s) => hero.indexOf(s);
 const order = [
   'class="seen"',
+  'class="eyebrow"',
   '<h1>Take software apart.</h1>',
-  'class="sub"',
+  'class="sub on-wide"',
   'data-paste>',
   'class="toy" data-toy hidden',
   'class="examples"',
   'class="hero-changes"',
+  'class="window hero-win"',
   'id="downloads"',
 ];
 check(
   order.every((s, i) => at(s) >= 0 && (i === 0 || at(order[i - 1]) < at(s))),
-  'badges, title, box, the block to play with, examples, the React challenge and PR #3, downloads, in that order',
+  'badges, title, box, the block to play with, examples, the React challenge and PR #3, recording, downloads, in that order',
   order.map((s) => `${s}@${at(s)}`).join(' '),
 );
 check(
@@ -66,9 +68,11 @@ check(
   'the Hacker News and Product Hunt badges sit above the title',
 );
 check(
-  /See how any app works inside, then break it\. No coding needed\./.test(decode(hero)) &&
-    /placeholder="Paste a GitHub link, or play below"/.test(hero),
-  'the line under the title says who it’s for, and the box what it takes',
+  /class="sub on-wide">Paste a GitHub project or pull request to see how it works\./.test(hero) &&
+    /class="sub on-phone">\s*See how any app works inside, then break it\. No coding needed\./.test(
+      hero,
+    ),
+  'the line under the title: what the box takes on a laptop, what there is to play with on a phone',
 );
 check(
   ['shadcn-ui/taxonomy', 'fabston/TradingView-Webhook-Bot'].every((r) =>
@@ -80,6 +84,12 @@ check(
     hero.includes('href="try/challenge/react-exit/?from=home" data-challenge') &&
     hero.includes('try/?repo=lhz56/bento/pull/3&amp;from=home"\n            data-pull-example'),
   'the three projects, the React challenge and PR #3 open /try, each marked to be counted',
+);
+check(
+  /src="media\/atlas\.mp4"\s+poster="media\/atlas\.jpg"/.test(hero) &&
+    fs.existsSync(path.join(root, 'site/media/atlas.mp4')) &&
+    fs.existsSync(path.join(root, 'site/media/atlas.jpg')),
+  'the original product recording is there for a laptop',
 );
 // the block: its files load after main.js (it counts through it), and without JavaScript nothing empty shows
 {

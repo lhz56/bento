@@ -35,35 +35,52 @@ export async function checkHome({ page, browser, device, step, base }) {
       const hero = page.locator('main > .hero');
       assert.equal(await page.locator('main > section').first().getAttribute('class'), 'hero');
       assert.equal((await hero.locator('h1').innerText()).trim(), 'Take software apart.');
-      const r = await page.evaluate(() => {
+      const r = await page.evaluate((phone) => {
         const box = (el) => el.getBoundingClientRect();
         const hero = document.querySelector('.hero');
         const h1 = box(hero.querySelector('h1'));
+        // (a phone has the block, a laptop the line above the title and the recording: never both)
         const order = [
           '.seen',
+          phone ? null : '.eyebrow',
           'h1',
-          '.sub',
+          phone ? '.sub.on-phone' : '.sub.on-wide',
           '[data-paste]',
-          '.toy',
+          phone ? '.toy' : null,
           '.examples',
           '.hero-changes',
+          phone ? null : '.hero-win',
           '#downloads',
-        ].map((s) => box(hero.querySelector(s)).top);
+        ]
+          .filter(Boolean)
+          .map((s) => box(hero.querySelector(s)).top);
+        const hidden = (
+          phone ? ['.eyebrow', '.on-wide', '.hero-win', '.made'] : ['.toy', '.on-phone']
+        ).filter((s) => box(hero.querySelector(s)).height > 0);
         return {
           align: getComputedStyle(hero).textAlign,
           center: Math.abs(h1.left + h1.width / 2 - innerWidth / 2),
           order,
+          hidden,
+          asks: hero.querySelector('[data-paste] input').placeholder,
+          video: hero.querySelector('.hero-win video')?.getAttribute('src'),
           badges: [...hero.querySelectorAll('.seen a')].map((a) => [a.textContent.trim(), a.href]),
           examples: [...hero.querySelectorAll('.examples a')].map((a) => a.getAttribute('href')),
           changes: [...hero.querySelectorAll('.hero-changes a')].map((a) => a.getAttribute('href')),
         };
-      });
+      }, !!device.hasTouch);
+      assert.deepEqual(r.hidden, [], 'the other screen’s parts show');
+      assert.equal(r.video, 'media/atlas.mp4');
+      assert.equal(
+        r.asks,
+        device.hasTouch ? 'Paste a GitHub link, or play below' : 'GitHub link or owner/name',
+      );
       assert.equal(r.align, 'center');
       assert(r.center <= 2, `the title is ${r.center}px off center`);
       assert.deepEqual(
         [...r.order].sort((a, b) => a - b),
         r.order,
-        'badges, title, box, block, examples, changes, downloads, in that order',
+        'badges, title, box, block (phone), examples, changes, recording (laptop), downloads, in order',
       );
       assert.deepEqual(r.badges, [
         ['Front page of Hacker News', 'https://news.ycombinator.com/item?id=50796407'],
@@ -85,69 +102,73 @@ export async function checkHome({ page, browser, device, step, base }) {
     },
   );
 
-  await step(
-    'the block comes apart, plays through, breaks and can be mended, right there',
-    async () => {
-      const ctx = await fresh({ reducedMotion: 'reduce' }, 1234);
-      try {
-        const p = await ctx.newPage();
-        const errors = [];
-        p.on('pageerror', (e) => errors.push(e.message));
-        await p.goto(base + '/');
-        const tap = async (target) => {
-          await target.scrollIntoViewIfNeeded();
-          if (device.hasTouch) await target.tap();
-          else await target.click();
-        };
-        const act = (name) => p.locator(`[data-act="${name}"]`);
-        const says = (text) => p.locator('.toy-body', { hasText: text }).waitFor({ timeout: 5000 });
-        const tabs = p.locator('[data-toy-tabs] button');
-        assert.equal(await tabs.count(), 3);
-        for (let t = 0; t < 3; t++) {
-          await tap(tabs.nth(t));
-          await p.locator('.toy .e5-block.is-apart').waitFor();
-          await tap(act('press'));
-          await says('Stop 1 of 4');
-          for (let i = 0; i < 4; i++) await tap(act('next'));
-          await says('Back with you');
-          await p.locator('.toy .e5-you.got').waitFor();
-          await tap(act('break'));
-          await tap(p.locator('.toy .e5-name').nth(3));
-          await says('Without “');
-          await tap(act('mend'));
-          await says('something’s missing');
-          await tap(p.locator('.toy .e5-name').nth(0));
-          await says('Try another');
-          await tap(p.locator('.toy .e5-name').nth(2));
-          await says('You fixed it');
-          const cut = await p.evaluate(() => {
-            const names = [...document.querySelectorAll('.toy .e5-name span')].map((el) =>
-              el.getBoundingClientRect(),
-            );
-            return {
-              off: names.filter((b) => b.right > innerWidth).length,
-              touch: names.filter((b, i) => names[i + 1] && b.bottom > names[i + 1].top + 1).length,
-              sideways: document.documentElement.scrollWidth > innerWidth,
-            };
-          });
-          assert.deepEqual(cut, { off: 0, touch: 0, sideways: false });
+  // (a phone's: a laptop has the recording there)
+  if (device.hasTouch)
+    await step(
+      'the block comes apart, plays through, breaks and can be mended, right there',
+      async () => {
+        const ctx = await fresh({ reducedMotion: 'reduce' }, 1234);
+        try {
+          const p = await ctx.newPage();
+          const errors = [];
+          p.on('pageerror', (e) => errors.push(e.message));
+          await p.goto(base + '/');
+          const tap = async (target) => {
+            await target.scrollIntoViewIfNeeded();
+            if (device.hasTouch) await target.tap();
+            else await target.click();
+          };
+          const act = (name) => p.locator(`[data-act="${name}"]`);
+          const says = (text) =>
+            p.locator('.toy-body', { hasText: text }).waitFor({ timeout: 5000 });
+          const tabs = p.locator('[data-toy-tabs] button');
+          assert.equal(await tabs.count(), 3);
+          for (let t = 0; t < 3; t++) {
+            await tap(tabs.nth(t));
+            await p.locator('.toy .e5-block.is-apart').waitFor();
+            await tap(act('press'));
+            await says('Stop 1 of 4');
+            for (let i = 0; i < 4; i++) await tap(act('next'));
+            await says('Back with you');
+            await p.locator('.toy .e5-you.got').waitFor();
+            await tap(act('break'));
+            await tap(p.locator('.toy .e5-name').nth(3));
+            await says('Without “');
+            await tap(act('mend'));
+            await says('something’s missing');
+            await tap(p.locator('.toy .e5-name').nth(0));
+            await says('Try another');
+            await tap(p.locator('.toy .e5-name').nth(2));
+            await says('You fixed it');
+            const cut = await p.evaluate(() => {
+              const names = [...document.querySelectorAll('.toy .e5-name span')].map((el) =>
+                el.getBoundingClientRect(),
+              );
+              return {
+                off: names.filter((b) => b.right > innerWidth).length,
+                touch: names.filter((b, i) => names[i + 1] && b.bottom > names[i + 1].top + 1)
+                  .length,
+                sideways: document.documentElement.scrollWidth > innerWidth,
+              };
+            });
+            assert.deepEqual(cut, { off: 0, touch: 0, sideways: false });
+          }
+          assert.match(
+            await p.locator('.toy-acts a').getAttribute('href'),
+            /^try\/\?repo=signalapp\/libsignal&from=home$/,
+          );
+          await tap(act('yours'));
+          assert(
+            await p
+              .locator('[data-paste] input[name="repo"]')
+              .evaluate((el) => el === document.activeElement),
+          );
+          assert.deepEqual(errors, []);
+        } finally {
+          await ctx.close();
         }
-        assert.match(
-          await p.locator('.toy-acts a').getAttribute('href'),
-          /^try\/\?repo=signalapp\/libsignal&from=home$/,
-        );
-        await tap(act('yours'));
-        assert(
-          await p
-            .locator('[data-paste] input[name="repo"]')
-            .evaluate((el) => el === document.activeElement),
-        );
-        assert.deepEqual(errors, []);
-      } finally {
-        await ctx.close();
-      }
-    },
-  );
+      },
+    );
 
   await step('the header’s links land on their sections and GitHub is one tap away', async () => {
     await page.goto(base + '/');

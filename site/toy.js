@@ -1,4 +1,4 @@
-// The block on the homepage: Bento's ELI5, to play with before you've clicked on anything. It comes apart as you
+// The block on the homepage, on a phone: Bento's ELI5, to play with before you've clicked on anything. It comes apart as you
 // arrive; press something and follow it down and back, pull a layer out, then find the one that's missing. The app's own
 // is src/ui/atlas/eli5; the stories, the shape and the look are copied from it (scripts/build-toy.mjs).
 (() => {
@@ -14,6 +14,15 @@
   const card = root.querySelector('[data-toy-card]');
   const tabs = root.querySelector('[data-toy-tabs]');
   root.hidden = false;
+  // (it's a phone's: on a laptop the page keeps its recording, and this stays out of sight: style.css)
+  const phone = matchMedia('(max-width: 760px)');
+  const box = document.querySelector('[data-paste] input[name="repo"]');
+  const asked = box?.placeholder;
+  const invite = () => {
+    if (box) box.placeholder = phone.matches ? 'Paste a GitHub link, or play below' : asked;
+  };
+  phone.addEventListener('change', invite);
+  invite();
 
   let toy;
   let S; // what's going on: phase, at, out, pulled, lost, wrong
@@ -290,7 +299,6 @@
     },
     yours: () => {
       once('yours');
-      const box = document.querySelector('[data-paste] input[name="repo"]');
       box.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
       box.focus({ preventScroll: true });
     },
