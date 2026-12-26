@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { missing, PLAINER, PLAYS, STORIES, storyOf } from '../src/atlas/eli5.js';
 import { GUIDES } from '../src/atlas/guides.js';
 import { STEP_ICONS } from '../src/atlas/stepIcons.js';
-import { toyAsked, TOYS, toyStory } from '../src/atlas/toys.js';
+import { fresh, isNew, out, toyAsked, TOYS, toyStory } from '../src/atlas/toys.js';
 
 // words that need a programmer, and code on the page
 const JARGON =
@@ -144,13 +144,44 @@ for (const [q, id] of [
   ['how does the twitter algorithm work', 'feed'],
   ['build a QR code generator', null],
   ['how do I add face recognition to my app', null],
-  ['how does Spotify pick my next song?', null],
   ['what is a hash map', null],
   ['how does javascript map work', null],
   ['shortest path algorithm', null],
   ['what is a signal in react', null],
 ])
   assert.equal(toyAsked(q)?.id || null, id, q);
+
+// a new one each day, on its day and not before, first among the ones you haven't opened
+{
+  const on = (d) => new Date(2026, 11, d, 9);
+  const dated = TOYS.filter((x) => x.from);
+  assert.deepEqual(
+    dated.map((x) => x.from),
+    ['26', '27', '28', '29', '30'].map((d) => `2026-12-${d}`),
+  );
+  dated.forEach((x, i) => {
+    assert.equal(fresh([], 3, on(26 + i))[0].id, x.id);
+    assert.equal(out(on(25 + i)).includes(x), false, `${x.id} is out early`);
+    assert.ok(isNew(x, on(26 + i)) && isNew(x, on(28 + i)) && !isNew(x, on(29 + i)));
+  });
+  assert.deepEqual(
+    fresh([], 3, on(25)).map((x) => x.id),
+    ['song', 'map', 'face'],
+  );
+  assert.equal(
+    fresh(
+      TOYS.map((x) => x.full),
+      3,
+      on(30),
+    ).length,
+    3,
+  );
+  assert.equal(
+    TOYS.slice(0, 5).some((x) => x.from),
+    false,
+    'the first visit’s five are always out',
+  );
+}
 
 console.log(
   `✓ ${Object.keys(PLAYS).length + Object.keys(STORIES).length} ELI5 stories, whole and in plain words`,

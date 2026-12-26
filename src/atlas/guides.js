@@ -15,6 +15,251 @@
 
 /** @type {Record<string, Guide>} */
 export const GUIDES = {
+  'benfred/implicit': {
+    is: 'lib',
+    simple:
+      'This works out what you’d like to watch next. It never asks: it learns from what everybody watched, by finding people whose taste is like yours.',
+    icons: 'eye loop link star',
+    cards: [
+      'It notes what everyone watched, and never asks for stars.',
+      'It works out tastes nobody named, by going back and forth.',
+      'It lines your taste up with every show there is.',
+      'It skips what you’ve seen and keeps the best few.',
+    ],
+    steps: [
+      [
+        'The watcher',
+        'implicit/cpu/als.py',
+        'Cui = check_csr(user_items)',
+        'One giant table: a row for each person, a column for each show, and a bigger number for more watching.',
+        'A sparse user–item matrix of confidence values: implicit feedback, not ratings.',
+      ],
+      [
+        'The taste finder',
+        'implicit/cpu/als.py',
+        '# alternate between learning the user_factors',
+        'It guesses what each show is like from who watched it, then what each person likes from their shows. Round after round, both guesses get better.',
+        'Alternating least squares: solve the user factors with the item factors fixed, then the other way around.',
+      ],
+      [
+        'The matchmaker',
+        'implicit/cpu/topk.pyx',
+        'batch_distances = query[startidx: endidx].dot(items.T)',
+        'Your taste is a short list of numbers, and so is every show. The better the two lists line up, the higher the show scores.',
+        'The dot product of the user’s factor vector with every item’s factor vector.',
+      ],
+      [
+        'The picker',
+        'implicit/cpu/topk.pyx',
+        'batch_distances[i, filter_query_items[idx].indices] = neginf',
+        'Whatever you’ve already watched is pushed to the very bottom. You only see the few at the top.',
+        'Already-seen items get the lowest possible score, then a top-k selection.',
+      ],
+    ],
+    quiz: [
+      'How does it know what a show is like?',
+      ['Someone wrote it down', 'From who watched it', 'From the poster'],
+      1,
+      'Nobody tells it. Shows that the same people watch end up looking alike.',
+      2,
+    ],
+  },
+  'google/zopfli': {
+    is: 'lib',
+    simple:
+      'This makes files smaller without losing anything. It finds the parts that repeat and points back at them, then gives the most common pieces the shortest codes.',
+    icons: 'book search back tag',
+    cards: [
+      'It keeps track of everything it has just read.',
+      'It looks for the longest piece that has come up before.',
+      'Not the words again, just: go back 90, copy 12.',
+      'The most common pieces get the shortest codes.',
+    ],
+    steps: [
+      [
+        'The memory',
+        'src/zopfli/hash.c',
+        'void ZopfliUpdateHash(',
+        'It keeps an index of what it has just read, so when something comes up again it can be found at once.',
+        'A rolling hash over three bytes, with chains of earlier positions in a 32 KB window.',
+      ],
+      [
+        'The repeat spotter',
+        'src/zopfli/lz77.c',
+        'void ZopfliFindLongestMatch(',
+        'It looks back through what it has read for the longest stretch that’s the same as what comes next.',
+        'LZ77 matching: the longest earlier match, up to 258 bytes.',
+      ],
+      [
+        'The arrow',
+        'src/zopfli/lz77.c',
+        'void ZopfliStoreLitLenDist(',
+        'A repeat is never written twice. Two small numbers take its place: how far back to look, and how much to copy.',
+        'Stores either a literal byte or a length and distance pair.',
+      ],
+      [
+        'The shorthand',
+        'src/zopfli/tree.c',
+        'void ZopfliLengthsToSymbols(',
+        'Whatever turns up most gets the shortest code, the way “the” deserves a shorter one than “giraffe”.',
+        'Canonical Huffman codes built from the code lengths.',
+      ],
+    ],
+    quiz: [
+      'What does it write when a sentence comes up again?',
+      ['The sentence, smaller', 'Where to find the first one', 'Nothing at all'],
+      1,
+      'It points back: how far, and how much to copy. That takes far less room.',
+      3,
+    ],
+  },
+  'rtklibexplorer/RTKLIB': {
+    is: 'app',
+    simple:
+      'This works out where you are from satellites. Each one says what time it is, and how late the message arrives says how far away it is.',
+    icons: 'star clock shield tap',
+    cards: [
+      'It works out where each satellite was when it spoke.',
+      'The message comes a little late. That says how far away it is.',
+      'Air slows the message a little, so it takes that off.',
+      'It guesses a spot, then moves it until every distance fits.',
+    ],
+    steps: [
+      [
+        'The sky map',
+        'src/ephemeris.c',
+        'extern void satposs(',
+        'Each satellite sends its own path along with the time. This works out exactly where it was when it spoke.',
+        'Satellite positions and clock offsets, computed from the broadcast ephemeris.',
+      ],
+      [
+        'The stopwatch',
+        'src/pntpos.c',
+        'static double prange(',
+        'The message travels at the speed of light. How late it is says how far it came.',
+        'The pseudorange: signal travel time multiplied by the speed of light, with corrections.',
+      ],
+      [
+        'The air fixer',
+        'src/pntpos.c',
+        'extern int tropcorr(',
+        'Air slows the message down a touch, which makes a satellite seem further than it is. This takes that back off.',
+        'Tropospheric delay from the Saastamoinen model; the ionosphere is corrected the same way beside it.',
+      ],
+      [
+        'The dot mover',
+        'src/pntpos.c',
+        'static int estpos(',
+        'It starts with a guess, sees how far off every distance is, and moves the guess. After a few goes, they all agree.',
+        'Iterative weighted least squares for position and receiver clock bias.',
+      ],
+    ],
+    quiz: [
+      'How does your phone know how far away a satellite is?',
+      ['The satellite measures it', 'By how late its message is', 'It looks at a map'],
+      1,
+      'The message says when it left. The later it arrives, the further it came.',
+      2,
+    ],
+  },
+  'official-stockfish/Stockfish': {
+    is: 'app',
+    simple:
+      'Stockfish is one of the strongest chess players there is. It plays moves out in its head, many turns deep, and gives up early on the bad ones.',
+    icons: 'list brain scale door',
+    cards: [
+      'It lists every move it’s allowed to make.',
+      'It plays each one out in its head, many turns deep.',
+      'When it stops looking ahead, it asks: who’s winning here?',
+      'Once a move is clearly worse, it stops thinking about it.',
+    ],
+    steps: [
+      [
+        'The move list',
+        'src/movegen.cpp',
+        'Move* generate<ALL>(const Position& pos, Move* moveList) {',
+        'Before thinking, it writes down every move the rules allow. There are usually about thirty.',
+        'Legal move generation with bitboards.',
+      ],
+      [
+        'The daydreamer',
+        'src/search.cpp',
+        'Value Search::Worker::search(',
+        'It plays a move in its head, then your best answer, then its own, and so on, dozens of turns deep.',
+        'A recursive alpha–beta search, deepened one ply at a time.',
+      ],
+      [
+        'The scale',
+        'src/evaluate.cpp',
+        'Value Eval::evaluate(',
+        'It can’t play every game to the end. So it stops, looks at the board, and says who’s winning, and by how much.',
+        'A static evaluation from an efficiently updatable neural network (NNUE).',
+      ],
+      [
+        'The quitter',
+        'src/search.cpp',
+        'break;  // Fail high',
+        'As soon as a move turns out worse than one it already has, it drops it. That’s most of them.',
+        'A beta cutoff: the rest of the moves here can’t change the result.',
+      ],
+    ],
+    quiz: [
+      'Why can it look so far ahead?',
+      ['It knows every game by heart', 'It drops bad moves early', 'It moves faster than you'],
+      1,
+      'Most moves are worse than one it has already found. Dropping them leaves time to look deeper.',
+      4,
+    ],
+  },
+  'apache/spamassassin': {
+    is: 'app',
+    simple:
+      'This spots spam by the words in it. Its learning part starts with no list of bad words: it counts what turned up in old spam and works it out.',
+    icons: 'pencil data eye vote',
+    cards: [
+      'It cuts the email up into words.',
+      'It counts how often each word was in spam before.',
+      'It asks each word: were you mostly in spam?',
+      'It weighs the strongest clues together, then decides.',
+    ],
+    steps: [
+      [
+        'The word cutter',
+        'lib/Mail/SpamAssassin/Plugin/Bayes.pm',
+        'sub tokenize {',
+        'It cuts the email into words, and looks at who sent it and how it got here in the same way.',
+        'Tokenizes the body and the headers.',
+      ],
+      [
+        'The tally keeper',
+        'lib/Mail/SpamAssassin/Plugin/Bayes.pm',
+        'sub _learn_trapped {',
+        'Every email that’s known to be spam, or known to be fine, adds one to the count of each word in it.',
+        'Training: per-token spam and ham counts.',
+      ],
+      [
+        'The suspicious one',
+        'lib/Mail/SpamAssassin/Plugin/Bayes.pm',
+        'sub _compute_prob_for_all_tokens {',
+        'For each word: out of all the emails that had it, how many were spam? “Winner” does badly. “Meeting” does fine.',
+        'A probability for each token, with Robinson’s f(w) for rare ones.',
+      ],
+      [
+        'The decider',
+        'lib/Mail/SpamAssassin/Bayes/CombineChi.pm',
+        'sub combine {',
+        'One bad word proves nothing. It weighs the strongest clues together before it makes up its mind.',
+        'Combines the token probabilities with Fisher’s chi-squared method.',
+      ],
+    ],
+    quiz: [
+      'How does it know “winner” is a bad sign?',
+      ['Somebody typed in a list', 'It counted it in old spam', 'It looks the word up'],
+      1,
+      'It only counts. Words that keep turning up in spam start to look bad.',
+      2,
+    ],
+  },
   'Project-OSRM/osrm-backend': {
     is: 'app',
     simple:

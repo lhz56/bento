@@ -4,10 +4,11 @@
 import { storyOf } from './eli5.js';
 
 /**
- * @typedef {{ id: string, full: string, name: string, tab: string, ask: string, icon: string, head: string, more: string,
+ * @typedef {{ from?: string, id: string, full: string, name: string, tab: string, ask: string, icon: string, head: string, more: string,
  * }} Toy
  *   name: what to call it in a sentence; tab: what it is to you; ask: the question, in a few words; icon: its drawing
- *   (stepIcons.js); head and more: the question in full, and a line under it; id: its name in a link (/try/?play=song)
+ *   (stepIcons.js); head and more: the question in full, and a line under it; id: its name in a link (/try/?play=song);
+ *   from: the day it's first shown (a new one each day)
  */
 /** @type {Toy[]} */
 export const TOYS = [
@@ -62,6 +63,61 @@ export const TOYS = [
     more: 'It carries spares. Lose some squares, and the rest can work them out.',
   },
   {
+    id: 'next',
+    from: '2026-12-26',
+    full: 'benfred/implicit',
+    name: 'a show picker',
+    tab: 'Your next show',
+    ask: 'how does it guess?',
+    icon: 'play',
+    head: 'How does an app like Netflix know what you’ll like?',
+    more: 'It never asks. It finds people who watch like you, and looks at what else they watched.',
+  },
+  {
+    id: 'squeeze',
+    from: '2026-12-27',
+    full: 'google/zopfli',
+    name: 'a file squeezer',
+    tab: 'Tiny files',
+    ask: 'with nothing lost?',
+    icon: 'box',
+    head: 'How does a big file get small with nothing lost?',
+    more: 'It says everything once. After that, it just points back.',
+  },
+  {
+    id: 'gps',
+    from: '2026-12-28',
+    full: 'rtklibexplorer/RTKLIB',
+    name: 'a location finder',
+    tab: 'Where you are',
+    ask: 'from space?',
+    icon: 'tap',
+    head: 'How does your phone know where you are?',
+    more: 'It listens to clocks in space. They have no idea you’re there.',
+  },
+  {
+    id: 'chess',
+    from: '2026-12-29',
+    full: 'official-stockfish/Stockfish',
+    name: 'a chess player',
+    tab: 'Chess',
+    ask: 'how far does it look?',
+    icon: 'board',
+    head: 'How does a chess computer pick its move?',
+    more: 'It looks at millions of boards in its head, and gives up on the bad ones early.',
+  },
+  {
+    id: 'spam',
+    from: '2026-12-30',
+    full: 'apache/spamassassin',
+    name: 'a spam catcher',
+    tab: 'Spotting spam',
+    ask: 'before you see it?',
+    icon: 'mail',
+    head: 'How does your inbox know what’s spam?',
+    more: 'Nobody has to give it a list of bad words. It learns them from old spam.',
+  },
+  {
     id: 'feed',
     full: 'xai-org/x-algorithm',
     name: 'the X feed',
@@ -93,16 +149,48 @@ export const TOYS = [
   },
 ];
 
-/** `n` of them, starting with ones you haven't opened. @param {string[]} opened @param {number} n */
-export const fresh = (opened, n) => {
+/** @param {Date} [now] the day where you are, as 2026-12-31 */
+const dayOf = (now = new Date()) =>
+  [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((x) => String(x).padStart(2, '0'))
+    .join('-');
+/** The ones that are out. @param {Date} [now] */
+export const out = (now) => TOYS.filter((x) => !x.from || x.from <= dayOf(now));
+/** Whether it came out in the last three days. @param {Toy} toy @param {Date} [now] */
+export const isNew = ({ from }, now = new Date()) => {
+  const since = new Date(now);
+  since.setDate(since.getDate() - 2);
+  return !!from && from <= dayOf(now) && from >= dayOf(since);
+};
+
+/** `n` of them: ones you haven't opened first, and the newest of those before the rest.
+ * @param {string[]} opened @param {number} n @param {Date} [now] */
+export const fresh = (opened, n, now) => {
   const was = new Set(opened.map((x) => x.toLowerCase()));
-  const isNew = (x) => !was.has(x.full.toLowerCase());
-  return [...TOYS.filter(isNew), ...TOYS.filter((x) => !isNew(x))].slice(0, n);
+  const rank = (x) => (was.has(x.full.toLowerCase()) ? 2 : x.from ? 0 : 1);
+  return out(now)
+    .map((x, i) => ({ x, i }))
+    .sort(
+      (a, b) =>
+        rank(a.x) - rank(b.x) || (b.x.from || '').localeCompare(a.x.from || '') || a.i - b.i,
+    )
+    .slice(0, n)
+    .map(({ x }) => x);
 };
 
 // how people ask about one (never a wish to build one: that's a lesson)
 /** @type {[string, RegExp][]} */
 const ASKED = [
+  [
+    'next',
+    /\b(netflix|youtube|spotify|tiktok|hulu|disney)\b.{0,30}\b(know|pick|picks|choose|chooses|recommend\w*|suggest\w*)\b|\brecommend(ation|er) (system|algorithm|engine)/,
+  ],
+  [
+    'squeeze',
+    /\b(file )?compression\b|\bzip (file|work)|\bzipp?(ed|ing)\b|\bcompress\w* (a )?files?\b/,
+  ],
+  ['chess', /\bchess (computer|engine|bot|ai)\b|\bstockfish\b|\bcomputers? .{0,10}\bchess\b/],
+  ['spam', /\bspam\b/],
   [
     'song',
     /\bshazam|\b(name|names|know|knows|recogni[sz]e\w*|identif\w+)\b.{0,16}\b(song|songs|music)\b/,
@@ -111,6 +199,7 @@ const ASKED = [
     'map',
     /\b(google|apple) maps\b|\bwaze\b|\bfastest (way|route)\b|\b(maps?|gps|sat ?nav)\b.{0,24}\b(routes?|directions|way home)\b/,
   ],
+  ['gps', /\bgps\b|\bknows? where (i am|you are|i’m|i'm|you’re|you're)\b|\blocation services\b/],
   ['face', /\bfac(e|ial) recogni|\brecogni[sz]e\w* .{0,8}\bfaces?\b/],
   ['autocorrect', /\bauto ?-?correct|\bspell ?-?check|\bfix(es)? (my |your )?typos?\b/],
   ['qr', /\bqr\b/],
@@ -135,19 +224,20 @@ export const toyAsked = (question) => {
   )
     return null;
   const id = ASKED.find(([, words]) => words.test(q))?.[0];
-  return TOYS.find((x) => x.id === id) || null;
+  return out().find((x) => x.id === id) || null;
 };
 
 /** The one a link asks for: /try/?play=song @param {string | null} id */
-export const toyNamed = (id) => TOYS.find((x) => x.id === id)?.full || null;
+export const toyNamed = (id) => out().find((x) => x.id === id)?.full || null;
 
 /** The question it answers, for a project that's one of these. @param {string | null | undefined} full */
 export const toyOf = (full) => TOYS.find((x) => x.full === full) || null;
 
 /** The `n` that come after this project, or the first ones. @param {string | null | undefined} full @param {number} n */
 export const after = (full, n) => {
-  const at = TOYS.findIndex((x) => x.full === full) + 1;
-  return [...TOYS.slice(at), ...TOYS.slice(0, at)].filter((x) => x.full !== full).slice(0, n);
+  const all = out();
+  const at = all.findIndex((x) => x.full === full) + 1;
+  return [...all.slice(at), ...all.slice(0, at)].filter((x) => x.full !== full).slice(0, n);
 };
 
 /** Its story, from its reading guide. @param {Toy} toy @param {Record<string, any>} guides @param {Record<string, string>} icons */

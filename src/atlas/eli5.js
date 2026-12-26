@@ -17,6 +17,56 @@
 /** What you press, what comes back, and what's lost without each step of the guide, in order.
  * @type {Record<string, [press: string, end: string, off: string[]]>} */
 export const PLAYS = {
+  'benfred/implicit': [
+    'Finish a show',
+    'Your next one, picked by people who watch like you.',
+    [
+      'It knows every show there is, and nothing about who likes what.',
+      'It can say what you watched last night, but not what you like.',
+      'It knows your taste, and never holds a single show up to it.',
+      'Here’s the show you finished last night, again.',
+    ],
+  ],
+  'google/zopfli': [
+    'Squeeze a file',
+    'Much smaller, and every bit of it is still there.',
+    [
+      'It can’t tell if it has seen something before.',
+      'The same words are written out in full, a thousand times.',
+      'It spots every repeat, and has no short way to say so.',
+      'The letter e takes up as much room as the letter z.',
+    ],
+  ],
+  'rtklibexplorer/RTKLIB': [
+    'Ask where you are',
+    'One dot, somewhere on the whole Earth.',
+    [
+      'It hears them all, and has no idea where any of them are.',
+      'It knows where they are, but not how far from you.',
+      'The air adds a few meters, and you’re in the house next door.',
+      'It has all the distances, and nobody to put them together.',
+    ],
+  ],
+  'official-stockfish/Stockfish': [
+    'Make your move',
+    'Its answer, out of millions of boards it looked at.',
+    [
+      'It can’t think about a move it never wrote down.',
+      'It grabs your pawn, and never sees the trap behind it.',
+      'It sees a thousand futures, and can’t tell a good one from a bad one.',
+      'It wastes its time on hopeless moves, and the clock runs out.',
+    ],
+  ],
+  'apache/spamassassin': [
+    'Open your inbox',
+    'Straight to the spam folder, before you ever saw it.',
+    [
+      'It sees one long blob, and no two emails are ever the same.',
+      'It has all the words, and no idea which ones are bad news.',
+      '“Winner” and “meeting” look just the same to it.',
+      'Half the words say spam, half say fine, and nobody decides.',
+    ],
+  ],
   'Project-OSRM/osrm-backend': [
     'Ask for the way home',
     'The fastest way, out of millions of roads.',

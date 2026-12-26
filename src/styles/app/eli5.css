@@ -812,6 +812,20 @@ button.e5-name {
   align-self: start;
 }
 
+.wst-toys button {
+  position: relative;
+}
+.wst-new {
+  position: absolute;
+  top: -9px;
+  right: 16px;
+  padding: 1px 8px 2px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--bg);
+  font: 650 12px/1.4 var(--round);
+}
+
 /* on the desktop app, under its search */
 .explore .wst-toys {
   margin: 18px 0 6px;

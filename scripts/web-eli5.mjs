@@ -223,13 +223,13 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
       await three.first().waitFor();
       assert.equal(await three.count(), 3);
       assert.doesNotMatch(await page.locator('.wst-toys').innerText(), /Autocorrect|QR codes/);
-      await tap(three.filter({ hasText: 'Your face' }));
-      await page
-        .locator('#root .fp .e5-go', { hasText: 'Look at the camera' })
-        .waitFor({ timeout: 3000 });
+      // (which three depends on the day: a new one comes out each day for a while)
+      const name = await three.first().locator('b').innerText();
+      await tap(three.first());
+      await page.locator('#root .fp .e5-go').waitFor({ timeout: 3000 });
       await tap('.fp-back');
       assert.equal(await three.count(), 3);
-      assert.doesNotMatch(await page.locator('.wst-toys').innerText(), /Your face/);
+      assert.ok(!(await page.locator('.wst-toys').innerText()).includes(name.split('\n')[0]), name);
       await page.evaluate((was) => was && localStorage.setItem('bento.web.seen', was), seen);
     },
   );
