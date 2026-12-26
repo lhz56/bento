@@ -6,6 +6,9 @@ Write for learners, not for developers.
 ## Unreleased
 
 - **ELI5**: a project opens as a solid block that comes apart into its layers. Press something, follow it down through each one and back up to you, pull a layer out to see what stops working, then find the one that’s missing. 42 famous projects have a story written by hand; any other is told from its own code. **Full details** has everything as before, and Bento remembers which you like.
+- **The first walkthrough plays by itself** in your browser, so you see how it works before pressing anything. Touch it and it’s yours; `/try/?play=map` opens one straight away.
+- **Asking about wifi gets Wi-Fi**, not an app with it in its name.
+- **A slow phone shows the first screen sooner**: the ready-made lessons wait their turn.
 - **Five new walkthroughs, of things you use every week**: how a phone names a song in a noisy café, how a map finds the fastest way, how a computer knows your face, how autocorrect knows what you meant, and how a QR code works with a piece missing. Each follows real open-source code, and they open at once in your browser.
 - **A first visit to Bento in your browser starts with something to play with**: one is already there to take apart, with nothing to wait for, and the box for your own app is right under it. At the end it asks once whether that made sense.
 - **On a phone, the homepage opens on something to play with**: why a post is in your X feed, how AI draws a picture, and who can read your messages, each from its real code.

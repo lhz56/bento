@@ -28,7 +28,8 @@ export function ModeSwitch({ on, set }) {
  * @param {{ story: import('../../../atlas/eli5.js').Story, name: string, full?: string | null, avatar?: string | null,
  *   headline: string, like?: string | null, onMode: (on: boolean) => void, onCode: (part: any) => void,
  *   onOpenRepo?: (full: string) => void, countKey: string, extra?: any, top?: any,
- *   countAs?: string }} props
+ *   countAs?: string, auto?: boolean }} props
+ *   auto: it sets off by itself, down and back up once, until you press anything
  *   top: what goes over the headline instead of the project's name and the switch
  */
 export default function Eli5({
@@ -45,6 +46,7 @@ export default function Eli5({
   extra = null,
   top = null,
   countAs = 'eli5',
+  auto = false,
 }) {
   // look → follow → break → mend → done
   const [phase, setPhase] = useState('look');
@@ -54,6 +56,9 @@ export default function Eli5({
   const [lost, setLost] = useState(/** @type {number | null} */ (null));
   const [wrong, setWrong] = useState(/** @type {number | null} */ (null));
   const [real, setReal] = useState(false);
+  const [playing, setPlaying] = useState(
+    () => auto && !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
   // (the words on the button can arrive a moment late, but a story never changes once it has begun)
   const kept = useRef(told);
   if (phase === 'look') kept.current = told;
@@ -80,7 +85,10 @@ export default function Eli5({
       first.current = false;
       return;
     }
+    // (never while it plays by itself: that would pull you away from what you're doing)
+    if (playing) return;
     card.current?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- taking over isn't something new being said
   }, [phase, at, out, wrong]);
 
   const go = (i) => {
@@ -92,6 +100,41 @@ export default function Eli5({
     say('press');
     setPhase('follow');
     go(0);
+  };
+  // by itself: a moment to read each stop, and it waits at the end for you
+  const stopping = useRef(false);
+  const pause = (i) => 1700 + parts[i].say.length * 46;
+  useEffect(() => {
+    if (!playing) return undefined;
+    if (phase === 'follow' && at >= n) {
+      say('auto-end');
+      setPlaying(false);
+      return undefined;
+    }
+    let timer = 0;
+    const on = () => {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      const wait = phase === 'look' ? 2600 : pause(at);
+      timer = window.setTimeout(() => {
+        if (stopping.current) return;
+        setPhase('follow');
+        setAt(at + 1);
+      }, wait);
+    };
+    on();
+    document.addEventListener('visibilitychange', on);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', on);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one step at a time
+  }, [playing, phase, at]);
+  const take = () => {
+    if (!playing) return;
+    stopping.current = true;
+    say('take');
+    setPlaying(false);
   };
   const toBreak = () => {
     say('break');
@@ -201,9 +244,21 @@ export default function Eli5({
           <button type="button" className="e5-back" aria-label="Back" onClick={back}>
             ←
           </button>
-          <button type="button" className="btn e5-next" onClick={() => go(at + 1)}>
+          <button
+            type="button"
+            className="btn e5-next"
+            style={/** @type {any} */ ({ '--wait': `${pause(at)}ms` })}
+            onClick={() => go(at + 1)}
+          >
             {at + 1 === n ? 'And back up to you' : 'Then what?'}
           </button>
+          {playing && (
+            <button type="button" className="e5-pause" aria-label="Pause" onClick={take}>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path d="M9 6v12M15 6v12" />
+              </svg>
+            </button>
+          )}
         </div>
       </>
     );
@@ -318,7 +373,12 @@ export default function Eli5({
     );
 
   return (
-    <section className={`e5 at-${phase}`} aria-label={`${name}, explained simply`}>
+    <section
+      className={`e5 at-${phase} ${playing ? 'is-auto' : ''}`}
+      aria-label={`${name}, explained simply`}
+      onClickCapture={take}
+      onKeyDownCapture={take}
+    >
       <header className="e5-head">
         {top || (
           <div className="e5-id">
@@ -349,7 +409,7 @@ export default function Eli5({
         ref={card}
         tabIndex={-1}
         role="group"
-        aria-live="polite"
+        aria-live={playing ? 'off' : 'polite'}
       >
         {phase !== 'look' && phase !== 'done' && (
           <ol className="e5-stages" aria-hidden="true">

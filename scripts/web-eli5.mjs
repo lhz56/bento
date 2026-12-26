@@ -222,6 +222,34 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
     },
   );
 
+  await step('the first one plays by itself until it’s touched, and a link opens one', async () => {
+    await page.goto(`${base}/try/`);
+    await page.evaluate(() => {
+      localStorage.removeItem('bento.web.seen');
+      localStorage.removeItem('bento.web.played');
+      localStorage.removeItem('bento.eli5');
+    });
+    await page.goto(`${base}/try/`);
+    await says('Stop 1 of 4');
+    await says('Stop 2 of 4');
+    assert.equal(sent('eli5-first-take'), 0);
+    await tap(page.getByRole('button', { name: 'Pause' }));
+    await page.waitForTimeout(6500);
+    await says('Stop 2 of 4');
+    assert.equal(sent('eli5-first-take'), 1);
+    assert.equal(await page.getByRole('button', { name: 'Pause' }).count(), 0);
+    await tap('.e5-next');
+    await says('Stop 3 of 4');
+    // a link to one: there at once, waiting for you, and gone from the address
+    await page.goto(`${base}/try/?play=map`);
+    await page
+      .locator('.fp .e5-go', { hasText: 'Ask for the way home' })
+      .waitFor({ timeout: 8000 });
+    assert.equal(new URL(page.url()).search, '');
+    await tap('.fp-back');
+    await page.locator('.wst-toys button').first().waitFor();
+  });
+
   await step('the demo still shows the page it points at', async () => {
     await page.goto(`${base}/try/`);
     await page

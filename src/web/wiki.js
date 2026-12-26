@@ -108,7 +108,9 @@ export async function wikiSummary(question, { fetch: get = globalThis.fetch, wai
     // name in computing, for when the plain one is a list of meanings
     // (the computing one first even when the plain name is an article: "Recursion (computer science)" over
     // "Recursion", which is about the idea in maths and language)
-    const names = [...SENSES.map((m) => `${title} (${m})`), title];
+    // ("wifi" in capitals is a list of meanings; as a word, it's Wi-Fi)
+    const word = topic[0].toUpperCase() + topic.slice(1);
+    const names = [...new Set([...SENSES.map((m) => `${title} (${m})`), title, word, topic])];
     const named = await ask(get, { titles: names.join('|') }, stop.signal);
     let page = names.map((n) => named.of?.(n)).find((p) => p && !p.missing && fits(topic, p, true));
     if (!page) {
@@ -122,7 +124,14 @@ export async function wikiSummary(question, { fetch: get = globalThis.fetch, wai
         /\((computing|computer science|programming|software|abstract data type)\)/i.test(p.title)
           ? 0
           : 1;
-      page = found.sort((a, b) => computing(a) - computing(b)).find((p) => fits(topic, p));
+      // (one word asked about: never a longer name it happens to be in, like an app called “WiFi Master Key”)
+      const longer = (p) =>
+        !/\s/.test(topic) &&
+        p.title.replace(/\s*\(.*\)$/, '').split(/\s+/).length > 2 &&
+        !String(p.extract).slice(0, 240).toLowerCase().includes(`(${topic.toLowerCase()}`);
+      page = found
+        .sort((a, b) => computing(a) - computing(b))
+        .find((p) => fits(topic, p) && !longer(p));
     }
     if (!page) return null;
     const text = String(page.extract).replace(/\s+/g, ' ').trim();

@@ -87,8 +87,8 @@ export async function checkHome({ page, browser, device, step, base }) {
         ['Featured on Product Hunt', 'https://www.producthunt.com/products/bento-11'],
       ]);
       assert.deepEqual(r.examples, [
-        'try/?repo=shadcn-ui/taxonomy&from=home',
-        'try/?repo=fabston/TradingView-Webhook-Bot&from=home',
+        'try/?play=song&from=home',
+        'try/?play=map&from=home',
         'try/?repo=HungryTurtleCode/multiplayerSnake&from=home',
       ]);
       assert.deepEqual(r.changes, [
@@ -155,7 +155,7 @@ export async function checkHome({ page, browser, device, step, base }) {
           }
           assert.match(
             await p.locator('.toy-acts a').getAttribute('href'),
-            /^try\/\?repo=signalapp\/libsignal&from=home$/,
+            /^try\/\?play=face&from=home$/,
           );
           await tap(act('yours'));
           assert(

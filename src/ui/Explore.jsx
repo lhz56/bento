@@ -11,7 +11,9 @@ import {
   PULL_HELP,
 } from '../atlas/githubLinks.js';
 import Yours, { yoursOf } from './Yours.jsx';
-import Toys from './Toys.jsx';
+import Toys, { PLAYED } from './Toys.jsx';
+import { load } from '../store.js';
+import { wanted } from './atlas/eli5/wanted.js';
 import Updates from './Updates.jsx';
 import ChallengePick from './ChallengePick.jsx';
 import LocalChangesButton from './LocalChangesButton.jsx';
@@ -79,6 +81,7 @@ export default function Explore({
   onCompare,
   onOpenSite,
   onOpenRepo,
+  onPlay = undefined,
   onOpenYours,
   onOpenFolder,
   onChanges,
@@ -166,25 +169,12 @@ export default function Explore({
             <Updates projects={projects} onOpen={onOpenRepo} />
             {daily}
             <Yours projects={yoursOf(projects)} onOpen={onOpenYours || onOpenRepo} />
-            {/* (on the web, where to start: three apps that open instantly, the first one lit) */}
             <div className="ex-start">
-              <div className="mini-h">{t('Start here · these open instantly')}</div>
-              <div className="ex-start-row">
-                {Object.entries(FEATURED).map(([k, featured], i) => (
-                  <button
-                    key={k}
-                    className={`ex-start-i ${i === 0 ? 'lit' : ''}`}
-                    onClick={() => onOpenRepo(k)}
-                  >
-                    <img src={featured.meta?.avatar} alt="" />
-                    <span>
-                      <b>{k.split('/')[1]}</b>
-                      <i>{featured.narr?.gist?.one || featured.narr?.gist?.kind || ''}</i>
-                    </span>
-                    <em aria-hidden="true">→</em>
-                  </button>
-                ))}
-              </div>
+              <div className="mini-h">{t('Ever wondered how these work?')}</div>
+              <Toys
+                not={load(PLAYED, [])}
+                onOpen={(full) => (wanted() ? onPlay(full) : onOpenRepo(full))}
+              />
             </div>
             <div className="mini-h ex-or">{t('Or paste a project or pull request')}</div>
           </>

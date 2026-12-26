@@ -1,5 +1,5 @@
 // The homepage, read as files. It is the centered "Take software apart." again: the Hacker News and Product Hunt
-// badges above the title, the box for a project or pull request, the three projects, the React challenge and PR #3,
+// badges above the title, the box for a project or pull request, two walkthroughs, Snake, the React challenge and PR #3,
 // the block to play with (toy.js) and the downloads, with the header's GitHub star count read live from GitHub (never written
 // into the page). The shipping quiz and the cutaway are gone while /check/ and its old links stay, the box keeps the
 // pasted project out of the request, every Windows link is one installer, the anchors land, and every ?v= on the site's own
@@ -68,22 +68,22 @@ check(
   'the Hacker News and Product Hunt badges sit above the title',
 );
 check(
-  /class="sub on-wide">Paste a GitHub project or pull request to see how it works\./.test(hero) &&
-    /class="sub on-phone">\s*See how any app works inside, then break it\. No coding needed\./.test(
+  /class="sub on-wide">\s*See how the things you use every day work, from real code\./.test(hero) &&
+    /class="sub on-phone">\s*See how the things you use every day work, then break them\./.test(
       hero,
     ),
-  'the line under the title: what the box takes on a laptop, what there is to play with on a phone',
+  'the line under the title: what Bento shows you, on a laptop and a phone',
 );
 check(
-  ['shadcn-ui/taxonomy', 'fabston/TradingView-Webhook-Bot'].every((r) =>
-    hero.includes(`try/?repo=${r}&amp;from=home" data-ex`),
+  ['song', 'map'].every((x) =>
+    hero.includes(`class="on-wide" href="try/?play=${x}&amp;from=home" data-ex`),
   ) &&
     /href="try\/\?repo=HungryTurtleCode\/multiplayerSnake&amp;from=home"\s+data-ex\s+data-snake\s/.test(
       hero,
     ) &&
     hero.includes('href="try/challenge/react-exit/?from=home" data-challenge') &&
     hero.includes('try/?repo=lhz56/bento/pull/3&amp;from=home"\n            data-pull-example'),
-  'the three projects, the React challenge and PR #3 open /try, each marked to be counted',
+  'two walkthroughs, Snake, the React challenge and PR #3 open /try, each marked to be counted',
 );
 check(
   /src="media\/x-feed\.mp4"\s+poster="media\/x-feed\.jpg"/.test(hero) &&

@@ -674,6 +674,38 @@ button.e5-name {
   }
 }
 
+/* playing by itself: the button fills as the next stop comes, and pausing is one press */
+.is-auto .e5-next {
+  position: relative;
+  overflow: hidden;
+}
+.is-auto .e5-next::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0.2;
+  transform-origin: left;
+  animation: e5Fill var(--wait, 4s) linear both;
+}
+@keyframes e5Fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.e5-pause {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  color: var(--ink-2);
+}
+.e5-pause path {
+  stroke: currentColor;
+  stroke-width: 2.6;
+}
+
 /* one question at the end (Sense.jsx) */
 .e5-sense {
   display: flex;

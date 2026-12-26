@@ -850,7 +850,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       await page.locator('.wst-box input').waitFor({ timeout: 20000 });
       await page.evaluate(() => localStorage.setItem('bento.web.seen', '1'));
       await page.goto(`${base}/try/`);
-      await page.locator('.ex-start-i').first().waitFor();
+      await page.locator('.ex-start button').first().waitFor();
       await page.waitForLoadState('networkidle');
     });
 
@@ -916,11 +916,11 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   await step('it ends with a rundown, then Explore, and doesn’t play again', async () => {
     await press('.gc-next');
     await next('That’s Bento');
-    await page.locator('.ex-start-i').first().waitFor();
+    await page.locator('.ex-start button').first().waitFor();
     if (await page.locator('body.guiding').count()) throw new Error('still showing');
     await noSheet();
     await page.goto(`${base}/try/`);
-    await page.locator('.ex-start-i.lit').first().waitFor();
+    await page.locator('.ex-start button').first().waitFor();
     await page.waitForTimeout(800);
     if (await page.locator('.guide-card').count()) throw new Error('it played again');
     if (await page.locator('.site-try').count())
@@ -946,7 +946,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       .locator('.guide-card', { hasText: 'a food delivery app' })
       .waitFor({ timeout: 8000 });
     await press('.gc-skip');
-    await page.locator('.ex-start-i').first().waitFor();
+    await page.locator('.ex-start button').first().waitFor();
     if (await page.locator('body.showing').count()) throw new Error('still showing');
   });
 
@@ -1074,7 +1074,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     await page.goto(`${base}/try/`);
     // /try/ opens on Explore, whose first loads (a shelf's search, Python's worker) finish before the next step
     // leaves: WebKit reports a load cut short by leaving the page as an error of the page
-    await page.locator('.ex-start-i').first().waitFor();
+    await page.locator('.ex-start button').first().waitFor();
     await page.waitForLoadState('networkidle');
   });
 
@@ -1097,13 +1097,14 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     await page.waitForTimeout(1200);
     if (Math.abs(((await box.boundingBox())?.y ?? 0) - (at ?? 0)) > 1)
       throw new Error('the box moved as the page loaded');
-    const example = page.locator('.examples a').first();
+    const example = page.locator('.examples a:visible').first();
     if (device.hasTouch) {
       // Keep the target clear of the bottom of WebKit's visual viewport and use a real tap.
       await example.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await example.tap();
     } else await example.click();
-    await page.locator('.atlas').waitFor({ timeout: 20000 });
+    // (a walkthrough opens at once, with nothing fetched; a phone's one example is a project)
+    await page.locator('.fp .e5-go, .atlas').first().waitFor({ timeout: 20000 });
     if (!counted.some((b) => b.includes('home-example')))
       throw new Error('the example wasn’t counted');
     if (await page.locator('.guide-card').count()) throw new Error('the demo is in the way');
@@ -1168,7 +1169,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     await page.waitForTimeout(4500);
     await noSheet();
     await page.goto(`${base}/try/`);
-    await page.locator('.ex-start-i').first().waitFor();
+    await page.locator('.ex-start button').first().waitFor();
   });
 
   section('repo');
@@ -1249,7 +1250,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
         localStorage.setItem('bento.progress', JSON.stringify(progress));
       });
       await page.goto(`${base}/try/`);
-      await page.locator('.ex-start-i').first().waitFor();
+      await page.locator('.ex-start button').first().waitFor();
       await learn();
       await page.locator('.wst .dy.done').waitFor({ timeout: 15000 });
       await press('.wst .dy-remind');
@@ -1278,7 +1279,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     'a question a ready-made lesson answers opens that lesson, and the exact question is one press away',
     async () => {
       await page.goto(`${base}/try/`);
-      await page.locator('.ex-start-i').first().waitFor();
+      await page.locator('.ex-start button').first().waitFor();
       await enter('how does git work');
       await page.locator('.reopened:has-text("Ready-made")').waitFor({ timeout: 20000 });
       const title = await page.locator('.story-head h1:not(.sr-only)').first().innerText();
@@ -1309,7 +1310,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     'a question about a project the site explains offers that page, and it opens',
     async () => {
       await page.goto(`${base}/try/`);
-      await page.locator('.ex-start-i').first().waitFor();
+      await page.locator('.ex-start button').first().waitFor();
       await enter('how does zustand work');
       await page.locator('.web-sheet h2:has-text("Ready now")').waitFor({ timeout: 15000 });
       const card = page.locator('.web-sheet .wst-opt.ready', { hasText: 'How Zustand works' });
@@ -1331,7 +1332,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     'a question no lesson is named for shows the opening of Wikipedia’s article on it, only the topic sent',
     async () => {
       await page.goto(`${base}/try/`);
-      await page.locator('.ex-start-i').first().waitFor();
+      await page.locator('.ex-start button').first().waitFor();
       wikiAsked.length = 0;
       await enter('What is a hash map?');
       await page.locator('.web-sheet .wst-wiki').waitFor({ timeout: 15000 });
@@ -1356,7 +1357,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     'a question with no AI offers one, signs in, and comes back to the question',
     async () => {
       await page.goto(`${base}/try/`);
-      await page.locator('.ex-start-i').first().waitFor();
+      await page.locator('.ex-start button').first().waitFor();
       await enter('zyxwv qponm lkjih');
       await page.locator('.web-sheet').waitFor();
       // the counter hears what kind of question it was, one word from a fixed list, and never the question
@@ -1448,7 +1449,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     async () => {
       await page.goto(`${base}/try/`);
       // Let this visit finish checking for a pending sign-in before staging one for the next visit.
-      await page.locator('.ex-start-i').first().waitFor();
+      await page.locator('.ex-start button').first().waitFor();
       await page.waitForLoadState('networkidle');
       await page.evaluate(() =>
         sessionStorage.setItem(
@@ -1482,7 +1483,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     'a private repo opens once you add a GitHub token, and the token goes only to GitHub',
     async () => {
       await page.goto(`${base}/try/`);
-      await page.locator('.ex-start-i').first().waitFor();
+      await page.locator('.ex-start button').first().waitFor();
       await enter('https://github.com/me/secret');
       await page.locator('.story-err .ght input').waitFor({ timeout: 15000 });
       await page.locator('.story-err .ght input').fill(TOKEN);
@@ -2628,7 +2629,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   section('tabs');
   await step('/try opens again', async () => {
     await page.goto(`${base}/try/`);
-    await page.locator('.ex-start-i').first().waitFor();
+    await page.locator('.ex-start button').first().waitFor();
   });
 
   await step('every tab opens without an error', async () => {

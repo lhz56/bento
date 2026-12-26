@@ -5,6 +5,9 @@ import { fresh } from '../atlas/toys.js';
 import { t } from '../i18n.js';
 import '../styles/app/eli5.css';
 
+// the ones already played, so the three to pick are ones you haven't
+export const PLAYED = 'bento.web.played';
+
 /** @param {{ onOpen: (full: string) => void, not?: string[] }} props not: ones you've opened before */
 export default function Toys({ onOpen, not = [] }) {
   return (

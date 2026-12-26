@@ -30,7 +30,10 @@ export default function FirstPlay({
   const [on, setOn] = useState(0);
   const room = useRef(/** @type {HTMLDivElement | null} */ (null));
   const toy = TOYS[on];
+  // (the first one plays by itself; one you chose waits for you)
+  const [touched, setTouched] = useState(false);
   const pick = (i) => {
+    setTouched(true);
     onPlay(TOYS[i].full);
     setOn(i);
   };
@@ -62,7 +65,7 @@ export default function FirstPlay({
       className="fp"
       ref={room}
       onClickCapture={(e) =>
-        /** @type {Element} */ (e.target).closest('.e5-go') && onPlay(toy.full)
+        /** @type {Element} */ (e.target).closest('.e5-go, .e5-next') && onPlay(toy.full)
       }
     >
       {tabs}
@@ -76,6 +79,7 @@ export default function FirstPlay({
         top={<></>}
         countAs={first ? 'eli5-first' : 'eli5'}
         countKey={toy.full}
+        auto={first && !touched}
         onCode={() => {}}
         onMode={() => {
           showAll(toy.full);
@@ -85,6 +89,7 @@ export default function FirstPlay({
           const i = TOYS.findIndex((x) => x.full === full);
           if (i < 0) return onOpenRepo(full);
           onPlay(full);
+          setTouched(true);
           setOn(i);
           /** @type {HTMLElement | null | undefined} */ (
             room.current?.querySelector('[aria-pressed]')

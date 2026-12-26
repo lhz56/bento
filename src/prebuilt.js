@@ -37,6 +37,11 @@ export function loadPrebuilt() {
   );
   return loading;
 }
-loadPrebuilt().catch(() => {
-  loading = null;
-});
+// (on the web they wait until the first screen is up: on a slow phone they'd share the line with it. Anything that
+// needs one sooner asks for it)
+const start = () =>
+  loadPrebuilt().catch(() => {
+    loading = null;
+  });
+if (import.meta.env?.VITE_BENTO_WEB === '1') setTimeout(start, 3000);
+else start();

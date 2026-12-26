@@ -56,6 +56,7 @@ import Explore from './ui/Explore.jsx';
 import FindBar from './ui/FindBar.jsx';
 import Home from './ui/Home.jsx';
 import WebStart from './ui/WebStart.jsx';
+import { toyNamed } from './atlas/toys.js';
 import Showcase, { firstVisit } from './ui/Showcase.jsx';
 import { dailyAt, dailyNo, streakOf } from './daily.js';
 import { allPuzzles, puzzleById } from './puzzles.js';
@@ -127,7 +128,11 @@ export default function App() {
   // (the web version starts on apps to take apart; the very first visit, on the box to paste your own into, with a
   // few to open in one press and the demo beside them: Showcase.firstVisit)
   const [first] = useState(() => WEB && firstVisit());
-  const [view, setViewRaw] = useState(WEB && !first ? 'explore' : 'home');
+  // (a walkthrough to open at once: from a link, /try/?play=song, or from Explore)
+  const [play, setPlay] = useState(() =>
+    WEB ? toyNamed(new URLSearchParams(location.search).get('play')) : null,
+  );
+  const [view, setViewRaw] = useState(WEB && !first && !play ? 'explore' : 'home');
   const { setSettings, setSettingsRaw, settings } = useSettings();
   const [progress, setProgress] = useState(() =>
     load('bento.progress', { concepts: {}, coins: 5 }),
@@ -956,6 +961,8 @@ export default function App() {
               onShow={() => setShow(true)}
               projects={projects}
               first={first}
+              play={play}
+              onPlayed={() => setPlay(null)}
             />
           )}
           {view === 'home' && !WEB && (
@@ -1228,6 +1235,10 @@ export default function App() {
               onOpenSite={openSite}
               onCompare={() => openCompare()}
               onOpenRepo={openRepo}
+              onPlay={(full) => {
+                setPlay(full);
+                setViewRaw('home');
+              }}
               onOpenYours={openYours}
               onOpenFolder={openFolderAtlas}
               onChanges={openChanges}

@@ -12,7 +12,7 @@ import ChallengePick from './ChallengePick.jsx';
 import { parseBlob, parseRepo, parseSite } from './Explore.jsx';
 import { seenNow } from './Showcase.jsx';
 import Yours, { yoursOf } from './Yours.jsx';
-import Toys from './Toys.jsx';
+import Toys, { PLAYED } from './Toys.jsx';
 import Updates from './Updates.jsx';
 import { load, save } from '../store.js';
 import { wanted } from './atlas/eli5/wanted.js';
@@ -66,9 +66,6 @@ function useTheirs(owner) {
   return got.owner === owner ? got : { items: null, error: null };
 }
 
-// the ones already played, so the three to pick are ones you haven't
-const PLAYED = 'bento.web.played';
-
 export default function WebStart({
   builtins,
   daily,
@@ -80,6 +77,8 @@ export default function WebStart({
   onShow,
   projects = [],
   first = false,
+  play: asked = null,
+  onPlayed = undefined,
 }) {
   // the first visit: what was picked first, counted once (their own project, an example, or the demo)
   const chose = useRef(false);
@@ -91,9 +90,18 @@ export default function WebStart({
     if (what !== 'demo') seenNow();
   };
   // (someone new gets one to play with at once, unless they asked for every detail before)
-  const [play, setPlay] = useState(() => first && wanted());
+  const [play, setPlay] = useState(() => !!asked || (first && wanted()));
   // (one picked later opens the same way: its story is here already, so there's nothing to wait for)
-  const [picked, setPicked] = useState(/** @type {string | null} */ (null));
+  const [picked, setPicked] = useState(/** @type {string | null} */ (asked));
+  // (asked for once: coming back to Learn shows Learn)
+  useEffect(() => {
+    if (!asked) return;
+    seenNow();
+    if (/[?&]play=/.test(location.search))
+      history.replaceState(history.state, '', location.pathname);
+    onPlayed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only for the one it opened with
+  }, []);
   const [played, setPlayed] = useState(() => load(PLAYED, []));
   const begin = (full) => {
     choose('example');

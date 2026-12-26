@@ -241,7 +241,7 @@
       );
     return `<p class="toy-k toy-yes">You fixed it</p><h2>It was “${esc(toy.parts[S.lost].name)}”.</h2>
       <p class="toy-say">You just took ${esc(toy.name)} apart, broke it and put it back together. Any app opens like this.</p>
-      <div class="toy-acts">${btn('yours', 'Take apart another app')}<a class="btn ghost" href="try/?repo=${esc(toy.full)}&amp;from=home" data-ex>Open it in Bento</a></div>`;
+      <div class="toy-acts">${btn('yours', 'Take apart another app')}<a class="btn ghost" href="try/?play=${esc(toy.id)}&amp;from=home" data-ex>Open it in Bento</a></div>`;
   };
   const show = (focus = true) => {
     const body = document.createElement('div');

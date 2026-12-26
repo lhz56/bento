@@ -1282,6 +1282,7 @@ h2 {
 }
 @media (max-width: 760px) {
   .on-wide,
+  .examples a.on-wide,
   .hero :is(.eyebrow, .hero-win, .made) {
     display: none;
   }
@@ -1614,5 +1615,12 @@ h2 {
   .toy * {
     animation: none !important;
     transition: none !important;
+  }
+}
+/* the narrowest phones: the layers' names still end on the screen */
+@media (max-width: 350px) {
+  .toy .e5-name {
+    font-size: 12px;
+    letter-spacing: -0.01em;
   }
 }
