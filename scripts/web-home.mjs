@@ -254,7 +254,8 @@ export async function checkHome({ page, browser, device, step, base }) {
         assert.equal(await form.getAttribute('method'), 'get');
         assert(await form.locator('input[name="repo"]').isVisible());
         assert.equal(await p.locator('.toy').isVisible(), false, 'an empty block');
-        assert.equal(await p.locator('.hero .examples a:visible').count(), 3);
+        // (a phone has the walkthroughs in its block, so only Snake is under the box)
+        assert.equal(await p.locator('.hero .examples a:visible').count(), device.hasTouch ? 1 : 3);
         assert.equal(await p.locator('.hero .hero-changes a:visible').count(), 2);
         const stars = p.locator('.nav .stars');
         assert(await stars.isVisible());
