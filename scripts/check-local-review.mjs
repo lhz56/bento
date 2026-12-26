@@ -389,7 +389,8 @@ export async function checkLocalReview(app, p, tmp, inspect = async () => {}) {
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].webContents.send('menu', 'openFolder'),
   );
-  // it opens as its ELI5 story, with the way to its changes beside its name…
+  // (a folder of your own opens on the page with everything; its ELI5 story has the way to its changes too)
+  await p.click('.e5-mode button:has-text("ELI5")', { timeout: 10000 });
   const easy = p.locator('.e5-id button[aria-label="Explain my changes"]');
   await easy.waitFor({ timeout: 10000 });
   await inspect('eli5');

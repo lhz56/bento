@@ -701,6 +701,9 @@ const same = (table, full) => {
   return key ? table[key] : null;
 };
 
+/** Whether its story was written by hand @param {string | null} full @returns {boolean} */
+export const written = (full) => !!(same(STORIES, full) || same(PLAYS, full));
+
 /** the layers of an app, as a shop: what you see, the counter, the kitchen and the storeroom */
 const SHOP = {
   ui: {

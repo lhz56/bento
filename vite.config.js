@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const { safeFetch } = createRequire(import.meta.url)('./electron/netfetch.cjs');
 
@@ -85,6 +86,27 @@ const webCsp = {
       : html,
 };
 
+// Someone new on a phone sees the first screen while the app is still on its way: it's in the page (made by
+// scripts/build-first-paint.mjs), above the app's own styles so it doesn't wait for them. public/first.js shows it.
+const firstPaint = {
+  name: 'bento-first-paint',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler: (html) => {
+      const file = new URL('./src/web/first-paint.html', import.meta.url);
+      if (!WEB || !fs.existsSync(file)) return html;
+      const styles = html.match(/<link rel="stylesheet"[^>]*>/g) || [];
+      const bare = styles.reduce((h, s) => h.replace(s, ''), html);
+      return bare.replace(
+        '<div id="root">',
+        () =>
+          `${fs.readFileSync(file, 'utf8')}    <script src="./first.js"></script>\n    ${styles.join('')}\n    <div id="root">`,
+      );
+    },
+  },
+};
+
 // A finger has no hover. On an iPhone or iPad a tapped button takes its :hover look and keeps it until you tap
 // something else, so every :hover rule only counts where there's a pointer that hovers (a Mac's mouse or trackpad).
 // (A rule that also names another state, like `.alt:hover, .alt.on`, keeps that state everywhere.)
@@ -108,7 +130,7 @@ const hoverWhereHover = {
 };
 
 export default defineConfig({
-  plugins: [react(), devNet, devCsp, webCsp],
+  plugins: [react(), devNet, devCsp, webCsp, firstPaint],
   css: { postcss: { plugins: [hoverWhereHover] } },
   base: './',
   server: { port: 5199, strictPort: true },

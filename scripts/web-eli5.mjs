@@ -55,6 +55,18 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
     });
 
   await step(
+    'a project nobody wrote a story for opens with everything, ELI5 one press away',
+    async () => {
+      await page.goto(`${base}/try/`);
+      await real();
+      await page.goto(`${base}/try/?repo=me/shop`);
+      await page.locator('.plain-card').waitFor({ timeout: 20000 });
+      assert.equal(await page.locator('.e5').count(), 0);
+      await page.locator('.e5-mode').getByRole('button', { name: 'ELI5' }).waitFor();
+    },
+  );
+
+  await step(
     'a project opens as ELI5: it comes apart, and one press is followed down and back',
     async () => {
       await page.goto(`${base}/try/`);
@@ -170,7 +182,7 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
       page.on('request', note);
       await page.goto(`${base}/try/`);
       await page
-        .locator('.fp .e5-go', { hasText: 'Hold up your phone' })
+        .locator('#root .fp .e5-go', { hasText: 'Hold up your phone' })
         .waitFor({ timeout: 20000 });
       await page.waitForTimeout(1200);
       await fits('on a first visit');
@@ -197,7 +209,7 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
       assert.equal(sent('eli5-sense-some'), 1);
       // the next one starts here too
       await tap(page.locator('.e5-more button', { hasText: 'QR codes' }));
-      await page.locator('.fp .e5-go', { hasText: 'Make one' }).waitFor();
+      await page.locator('#root .fp .e5-go', { hasText: 'Make one' }).waitFor();
       // begun is begun: the next visit isn't a first one
       await page.goto(`${base}/try/`);
       await page.locator('.explore').first().waitFor({ timeout: 15000 });
@@ -213,7 +225,7 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
       assert.doesNotMatch(await page.locator('.wst-toys').innerText(), /Autocorrect|QR codes/);
       await tap(three.filter({ hasText: 'Your face' }));
       await page
-        .locator('.fp .e5-go', { hasText: 'Look at the camera' })
+        .locator('#root .fp .e5-go', { hasText: 'Look at the camera' })
         .waitFor({ timeout: 3000 });
       await tap('.fp-back');
       assert.equal(await three.count(), 3);
@@ -221,6 +233,37 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
       await page.evaluate((was) => was && localStorage.setItem('bento.web.seen', was), seen);
     },
   );
+
+  if (touch)
+    await step(
+      'the first screen is in the page before the app, and a press on it counts',
+      async () => {
+        await page.goto(`${base}/try/`);
+        await page.evaluate(() => {
+          localStorage.removeItem('bento.web.seen');
+          localStorage.removeItem('bento.web.played');
+          localStorage.removeItem('bento.eli5');
+        });
+        // the app itself held back, as on a slow connection
+        let go = () => {};
+        const held = new Promise((r) => (go = () => r(null)));
+        await page.route(/\/try\/assets\/index-[^/]*\.js/, async (route) => {
+          await held;
+          await route.continue();
+        });
+        const before = sent('eli5-first-press');
+        await page.goto(`${base}/try/`, { waitUntil: 'commit' });
+        const early = page.locator('#first .e5-go');
+        await early.waitFor({ timeout: 10000 });
+        assert.match(await early.innerText(), /Hold up your phone/);
+        await early.tap();
+        go();
+        await page.locator('#root .e5-k', { hasText: 'Stop 1 of 4' }).waitFor({ timeout: 20000 });
+        await page.locator('#first').waitFor({ state: 'detached' });
+        assert.equal(sent('eli5-first-press'), before + 1);
+        await page.unroute(/\/try\/assets\/index-[^/]*\.js/);
+      },
+    );
 
   await step('the first one plays by itself until it’s touched, and a link opens one', async () => {
     await page.goto(`${base}/try/`);
@@ -243,7 +286,7 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
     // a link to one: there at once, waiting for you, and gone from the address
     await page.goto(`${base}/try/?play=map`);
     await page
-      .locator('.fp .e5-go', { hasText: 'Ask for the way home' })
+      .locator('#root .fp .e5-go', { hasText: 'Ask for the way home' })
       .waitFor({ timeout: 8000 });
     assert.equal(new URL(page.url()).search, '');
     await tap('.fp-back');

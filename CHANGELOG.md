@@ -3,6 +3,11 @@
 Each version's section becomes its GitHub release notes, which is what "What's new" in the sidebar opens.
 Write for learners, not for developers.
 
+## Unreleased
+
+- **On a phone, the first screen in your browser is there almost at once**, even on a slow connection, and a press made before Bento has finished loading still counts.
+- **Your own projects open on Full details**: ELI5 opens by itself only for projects with a story written for them, and is one press away for the rest. Pick one and Bento remembers.
+
 ## 0.3.20
 
 - **ELI5**: a project opens as a solid block that comes apart into its layers. Press something, follow it down through each one and back up to you, pull a layer out to see what stops working, then find the one that’s missing. 52 famous projects have a story written by hand; any other is told from its own code. **Full details** has everything as before, and Bento remembers which you like.

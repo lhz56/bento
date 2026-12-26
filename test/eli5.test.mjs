@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { missing, PLAINER, PLAYS, STORIES, storyOf } from '../src/atlas/eli5.js';
 import { GUIDES } from '../src/atlas/guides.js';
 import { STEP_ICONS } from '../src/atlas/stepIcons.js';
+import { TOYS, toyStory } from '../src/atlas/toys.js';
 
 // words that need a programmer, and code on the page
 const JARGON =
@@ -111,6 +112,26 @@ assert.notEqual(
   missing({ parts: [{ off: 'It broke.' }, { off: 'It still works. You lose an example.' }] }, []),
   1,
 );
+// the first screen a slow phone gets is a copy, in the page itself: its words are still the real ones'
+{
+  const paint = fs
+    .readFileSync(new URL('../src/web/first-paint.html', import.meta.url), 'utf8')
+    .replace(/<style>[\s\S]*?<\/style>/, '');
+  const [toy] = TOYS;
+  const story = toyStory(toy, GUIDES, STEP_ICONS);
+  for (const words of [
+    toy.head,
+    toy.more,
+    story.press,
+    ...story.parts.map((x) => x.name),
+    ...TOYS.slice(0, 5).map((x) => x.tab),
+  ])
+    assert.ok(
+      paint.includes(words),
+      `“${words}” isn't in src/web/first-paint.html: node scripts/build-first-paint.mjs`,
+    );
+}
+
 console.log(
   `✓ ${Object.keys(PLAYS).length + Object.keys(STORIES).length} ELI5 stories, whole and in plain words`,
 );

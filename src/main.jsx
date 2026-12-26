@@ -116,6 +116,8 @@ class Safety extends Component {
   }
 }
 
+// (the page's own first screen goes as the app draws it; whatever happens, it never stays in the way)
+if (WEB) setTimeout(() => document.getElementById('first')?.remove(), 8000);
 createRoot(document.getElementById('root')).render(
   <Safety>
     {window.bentoRemote ? (

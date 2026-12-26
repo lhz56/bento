@@ -8,6 +8,8 @@ import { CX, EDGE, FACE as face, HH, HW, shape, T, W } from './shape.js';
 export const TONE = ['var(--e5-1)', 'var(--e5-2)', 'var(--e5-3)', 'var(--e5-4)', 'var(--e5-5)'];
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// (already on the screen, open, before the app was: public/first.js)
+const shown = () => !!document.getElementById('first');
 
 const Plate = (props) => (
   <rect x="-50" y="-50" width="100" height="100" rx="16" transform={face} {...props} />
@@ -114,7 +116,7 @@ export default function Block({
   }, [at, n]);
 
   // opening is worth seeing: it stays shut for a moment first
-  const [apart, setApart] = useState(open && still());
+  const [apart, setApart] = useState(open && (still() || shown()));
   useEffect(() => {
     if (!open) return setApart(false);
     const t = setTimeout(() => setApart(true), still() ? 0 : 420);

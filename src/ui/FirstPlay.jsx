@@ -1,6 +1,6 @@
 // The first thing someone new sees on the web version: not a list of things to pick, but one already here to play with.
 // A few to switch between (atlas/toys.js), told without fetching anything. WebStart.jsx puts the box for your own under it.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GUIDES } from '../atlas/guides.js';
 import { STEP_ICONS } from '../atlas/stepIcons.js';
 import { after, TOYS as ALL, toyOf, toyStory } from '../atlas/toys.js';
@@ -27,11 +27,26 @@ export default function FirstPlay({
     const at = toyOf(start);
     return at ? [at, ...after(start, ROW - 1)] : ALL.slice(0, ROW);
   });
-  const [on, setOn] = useState(0);
+  // (what was pressed on the page's own copy of this screen, before the app was here: public/first.js)
+  const [early] = useState(() => {
+    const { go, tab } = document.documentElement.dataset;
+    return { go: first && !!go, tab: first ? Math.min(Number(tab) || 0, ROW - 1) : 0 };
+  });
+  useEffect(() => {
+    if (early.go || early.tab) onPlay(TOYS[early.tab].full);
+    const gone = requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        document.getElementById('first')?.remove();
+      }),
+    );
+    return () => cancelAnimationFrame(gone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the app takes over
+  }, []);
+  const [on, setOn] = useState(early.tab);
   const room = useRef(/** @type {HTMLDivElement | null} */ (null));
   const toy = TOYS[on];
   // (the first one plays by itself; one you chose waits for you)
-  const [touched, setTouched] = useState(false);
+  const [touched, setTouched] = useState(early.go || !!early.tab);
   const pick = (i) => {
     setTouched(true);
     onPlay(TOYS[i].full);
@@ -80,6 +95,7 @@ export default function FirstPlay({
         countAs={first ? 'eli5-first' : 'eli5'}
         countKey={toy.full}
         auto={first && !touched}
+        begin={early.go}
         onCode={() => {}}
         onMode={() => {
           showAll(toy.full);

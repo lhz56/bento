@@ -1,10 +1,10 @@
-// Whether a project opens as its ELI5 story (the default) or as the page with everything, and the story itself.
+// Whether a project opens as its ELI5 story or as the page with everything, and the story itself.
 import { useEffect, useMemo, useState } from 'react';
 import { storyOf } from '../../../atlas/eli5.js';
 import { save } from '../../../store.js';
 import { used, wantsAll } from '../../../web.js';
 import { optionalPart } from '../../../web/fresh.js';
-import { KEY, wanted } from './wanted.js';
+import { KEY, wantedFor } from './wanted.js';
 
 // a button worth following: one that does something, in its own words (never “Hide” or “Next”)
 const worth = (x) =>
@@ -23,7 +23,8 @@ export function useEli5({ atlas, facts, guide, five, readFile, direct }) {
   const full = atlas.src?.full || atlas.meta?.full || null;
   const [want, setWant] = useState(
     // (the walkthrough points at things on the page with everything)
-    () => wanted() && !direct && !document.body.classList.contains('showing') && !wantsAll(full),
+    () =>
+      wantedFor(full) && !direct && !document.body.classList.contains('showing') && !wantsAll(full),
   );
   const [button, setButton] = useState(/** @type {string | null} */ (null));
   const story = useMemo(

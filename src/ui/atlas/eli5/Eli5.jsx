@@ -28,7 +28,8 @@ export function ModeSwitch({ on, set }) {
  * @param {{ story: import('../../../atlas/eli5.js').Story, name: string, full?: string | null, avatar?: string | null,
  *   headline: string, like?: string | null, onMode: (on: boolean) => void, onCode: (part: any) => void,
  *   onOpenRepo?: (full: string) => void, countKey: string, extra?: any, top?: any,
- *   countAs?: string, auto?: boolean }} props
+ *   countAs?: string, auto?: boolean, begin?: boolean }} props
+ *   begin: its button was pressed before the app was there to answer
  *   auto: it sets off by itself, down and back up once, until you press anything
  *   top: what goes over the headline instead of the project's name and the switch
  */
@@ -47,6 +48,7 @@ export default function Eli5({
   top = null,
   countAs = 'eli5',
   auto = false,
+  begin = false,
 }) {
   // look → follow → break → mend → done
   const [phase, setPhase] = useState('look');
@@ -101,6 +103,10 @@ export default function Eli5({
     setPhase('follow');
     go(0);
   };
+  useEffect(() => {
+    if (begin) press();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it opens
+  }, []);
   // by itself: a moment to read each stop, and it waits at the end for you
   const stopping = useRef(false);
   const pause = (i) => 1700 + parts[i].say.length * 46;

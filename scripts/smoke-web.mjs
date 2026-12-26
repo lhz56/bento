@@ -1104,7 +1104,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       await example.tap();
     } else await example.click();
     // (a walkthrough opens at once, with nothing fetched; a phone's one example is a project)
-    await page.locator('.fp .e5-go, .atlas').first().waitFor({ timeout: 20000 });
+    await page.locator('#root .fp .e5-go, .atlas').first().waitFor({ timeout: 20000 });
     if (!counted.some((b) => b.includes('home-example')))
       throw new Error('the example wasn’t counted');
     if (await page.locator('.guide-card').count()) throw new Error('the demo is in the way');

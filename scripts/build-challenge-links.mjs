@@ -63,6 +63,11 @@ if (process.argv.includes('--cards')) {
     const title = esc(`${nameOf(item)} · ${item.title}`);
     const desc = esc(item.prompt);
     const html = template
+      // (that screen is /try's own: a challenge opens on its question)
+      .replace(
+        /<!-- Made by scripts\/build-first-paint[\s\S]*?<script src="\.\/first\.js"><\/script>/,
+        '',
+      )
       .replace(/(src|href)="\.\//g, '$1="/try/')
       .replace(/<title>.*?<\/title>/, `<title>${title} · Bento</title>`)
       .replace(/<meta name="description" [^>]*>/, `<meta name="description" content="${desc}" />`)
