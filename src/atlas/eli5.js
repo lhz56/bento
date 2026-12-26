@@ -7,8 +7,9 @@
 
 /**
  * @typedef {{ name: string, say: string, off: string, icon: string, p?: string | null, line?: number | null,
- *   find?: string, real?: string | null }} Part
- *   off: what stops working without it
+ *   find?: string, real?: string | null,
+ *   code?: { full: string, sha: string, path: string, from: number, to: number } }} Part
+ *   off: what stops working without it; code: its lines in the project, at one commit (toyCode.js)
  * @typedef {{ press: string, end: string, parts: Part[], guess?: boolean, about?: string | null }} Story
  *   press: what you do, as words on a button; end: what you get back; guess: told from the code, not written by hand;
  *   about: what kind of thing it is, as a picture, when nobody has written that down
@@ -19,7 +20,7 @@
 export const PLAYS = {
   'benfred/implicit': [
     'Finish a show',
-    'Your next one, picked by people who watch like you.',
+    'Your next one, worked out from what everyone watched.',
     [
       'It knows every show there is, and nothing about who likes what.',
       'It can say what you watched last night, but not what you like.',
@@ -59,7 +60,7 @@ export const PLAYS = {
   ],
   'apache/spamassassin': [
     'Open your inbox',
-    'Straight to the spam folder, before you ever saw it.',
+    'Marked as spam, before you ever saw it.',
     [
       'It sees one long blob, and no two emails are ever the same.',
       'It has all the words, and no idea which ones are bad news.',
@@ -99,7 +100,7 @@ export const PLAYS = {
   ],
   'nayuki/QR-Code-generator': [
     'Make one',
-    'Spill coffee on it, and it still scans.',
+    'Spill a little coffee on it, and it still scans.',
     [
       'There’s nothing to draw. Your link is still just letters.',
       'One coffee stain, and the whole thing is useless.',
@@ -119,7 +120,7 @@ export const PLAYS = {
   ],
   'xai-org/x-algorithm': [
     'Open your feed',
-    'The posts with the most points land on your screen.',
+    'The top posts that pass one last check land on your screen.',
     [
       'There’s nothing to choose from, so your feed is empty.',
       'Last week’s posts turn up again, and so do people you blocked.',
@@ -129,7 +130,7 @@ export const PLAYS = {
   ],
   'CompVis/stable-diffusion': [
     'Ask for a cat in space',
-    'A cat in space. Nobody ever drew it before.',
+    'A cat in space, out of nothing but static.',
     [
       'It can’t tell what you asked for, so it draws whatever it likes.',
       'There’s nothing to start from, so there’s nothing to clean up.',
@@ -929,10 +930,17 @@ export function storyOf({ full, facts, guide, five = [], button }) {
 }
 
 /** the layer to find in "something's missing": one that wasn't pulled out yet, and never one that breaks nothing.
- * The deepest first: those are the ones people forget are there. @param {Story} story @param {number[]} pulled */
-export function missing(story, pulled) {
+ * Which one is different from story to story, and from one go to the next. @param {Story} story
+ * @param {number[]} pulled @param {number} [turn] how many times it's been fixed before */
+export function missing(story, pulled, turn = 0) {
   const fits = story.parts
     .map((x, i) => i)
     .filter((i) => !/^It (all )?still works/.test(story.parts[i].off));
-  return fits.filter((i) => !pulled.includes(i)).at(-1) ?? fits.at(-1) ?? 0;
+  const left = fits.filter((i) => !pulled.includes(i));
+  const from = left.length ? left : fits;
+  const seed = [...story.parts.map((x) => x.off).join('')].reduce(
+    (h, c) => (h * 31 + c.charCodeAt(0)) >>> 0,
+    7,
+  );
+  return from[(seed + turn) % from.length] ?? 0;
 }

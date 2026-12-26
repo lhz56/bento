@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { missing, PLAINER, PLAYS, STORIES, storyOf } from '../src/atlas/eli5.js';
 import { GUIDES } from '../src/atlas/guides.js';
 import { STEP_ICONS } from '../src/atlas/stepIcons.js';
+import { TOY_CODE } from '../src/atlas/toyCode.js';
 import { fresh, isNew, out, toyAsked, TOYS, toyStory } from '../src/atlas/toys.js';
 
 // words that need a programmer, and code on the page
@@ -106,8 +107,28 @@ assert.equal(storyOf({ full: 'me/x', facts: { files: [file('a.js', 'logic')] } }
 assert.equal(storyOf({ full: 'me/x', facts: null }), null);
 // "something's missing": never a layer it still works without, and one you haven't pulled out while there is one
 const linux = storyOf({ full: 'HungryTurtleCode/multiplayerSnake', facts: { files: [] } });
-assert.equal(missing(linux, [3]), 2);
-assert.equal(missing(linux, [0, 1, 2, 3]), 3);
+for (let turn = 0; turn < 8; turn++) {
+  assert.ok(![3].includes(missing(linux, [3], turn)));
+  assert.ok(missing(linux, [0, 1, 2, 3], turn) < linux.parts.length);
+}
+{
+  // not the same layer in every walkthrough, or every time you play one
+  const first = TOYS.map((x) => missing(toyStory(x, GUIDES, STEP_ICONS), [0]));
+  assert.ok(new Set(first.slice(0, 5)).size > 1, `always layer ${first[0] + 1}`);
+  const song = toyStory(TOYS[0], GUIDES, STEP_ICONS);
+  assert.notEqual(missing(song, [0], 0), missing(song, [0], 1));
+}
+// each stop of a walkthrough knows where it is in the real code, in the file its guide names
+for (const { full } of TOYS) {
+  const { sha, steps } = TOY_CODE[full] || {};
+  assert.match(sha || '', /^[0-9a-f]{40}$/, `${full}: node scripts/build-toy-code.mjs`);
+  assert.deepEqual(
+    steps.map(([p]) => p),
+    GUIDES[full].steps.map(([, p]) => p),
+    `${full}: node scripts/build-toy-code.mjs`,
+  );
+  for (const [p, from, to] of steps) assert.ok(from > 0 && to >= from && to - from < 16, p);
+}
 assert.notEqual(
   missing({ parts: [{ off: 'It broke.' }, { off: 'It still works. You lose an example.' }] }, []),
   1,

@@ -7,6 +7,7 @@ import { STEP_ICONS } from '../../../atlas/stepIcons.js';
 import { after } from '../../../atlas/toys.js';
 import { used, usedOnce } from '../../../web.js';
 import Block, { TONE } from './Block.jsx';
+import Lines, { LinesLink } from './Lines.jsx';
 import Sense from './Sense.jsx';
 import '../../../styles/app/eli5.css';
 
@@ -57,6 +58,7 @@ export default function Eli5({
   const [pulled, setPulled] = useState(/** @type {number[]} */ ([]));
   const [lost, setLost] = useState(/** @type {number | null} */ (null));
   const [wrong, setWrong] = useState(/** @type {number | null} */ (null));
+  const turn = useRef(0);
   const [real, setReal] = useState(false);
   const [playing, setPlaying] = useState(
     () => auto && !matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -94,6 +96,8 @@ export default function Eli5({
   }, [phase, at, out, wrong]);
 
   const go = (i) => {
+    // (the code made it longer, and may have been scrolled to)
+    if (real) card.current?.closest('.wst')?.scrollTo({ top: 0 });
     setReal(false);
     setAt(i);
     if (i === n) say('end');
@@ -158,12 +162,13 @@ export default function Eli5({
     say('mend');
     setOut(null);
     setWrong(null);
-    setLost(missing(story, pulled));
+    setLost(missing(story, pulled, turn.current));
     setPhase('mend');
   };
   const mend = (i) => {
     if (i !== lost) return setWrong(i);
     say('done');
+    turn.current += 1;
     setWrong(null);
     setPhase('done');
     setAt(n);
@@ -223,10 +228,14 @@ export default function Eli5({
               type="button"
               className="link"
               aria-expanded={real}
-              onClick={() => setReal(!real)}
+              onClick={() => {
+                if (!real && part.code) say('code');
+                setReal(!real);
+              }}
             >
               {real ? 'Hide the real words' : 'What programmers call it'}
             </button>
+            {real && part.code && <LinesLink code={part.code} />}
             {real && (
               <p>
                 {part.real}{' '}
@@ -244,6 +253,7 @@ export default function Eli5({
                 )}
               </p>
             )}
+            {real && part.code && <Lines code={part.code} />}
           </div>
         )}
         <div className="e5-acts">

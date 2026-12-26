@@ -512,6 +512,23 @@ button.e5-name {
 .e5-real .link {
   font-size: 14px;
 }
+.e5-real .e5-src {
+  float: right;
+}
+.e5-lines {
+  margin: 10px 0 0;
+  max-height: 97px;
+  padding: 9px 12px;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font: 12.5px/1.55 var(--mono);
+  color: var(--ink-2);
+}
+.e5-real:has(.e5-lines) + .e5-acts {
+  margin-top: 14px;
+}
 .e5-acts {
   display: flex;
   flex-wrap: wrap;
@@ -635,7 +652,7 @@ button.e5-name {
   .e5-say {
     font-size: 17px;
   }
-  .is-real .e5-say {
+  .is-real :is(.e5-say, .e5-stages) {
     display: none;
   }
   .e5-acts {
@@ -933,6 +950,10 @@ button.e5-name {
 .app.phone .fp .e5 {
   flex: 1 0 auto;
   padding: 4px 18px 0;
+}
+/* (more to read under it: the block makes room, so the next button stays above the tabs) */
+.app.phone .fp .e5:has(.is-real) .e5-room {
+  flex-basis: 156px;
 }
 .app.phone .fp .e5-card {
   padding-bottom: 14px;

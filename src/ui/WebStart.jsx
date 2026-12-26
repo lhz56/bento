@@ -101,8 +101,6 @@ export default function WebStart({
     setPlay(true);
     scroller.current?.scrollTo({ top: 0 });
     seenNow();
-    if (/[?&]play=/.test(location.search))
-      history.replaceState(history.state, '', location.pathname);
     onPlayed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each one asked for
   }, [asked]);

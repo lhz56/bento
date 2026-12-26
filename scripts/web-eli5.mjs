@@ -127,11 +127,11 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
       await says('Good as new');
       await tap('.e5-next');
       // the one it asks for is one that wasn't pulled out: the wrong answer says what that layer does
-      await says('dig through them by hand');
-      await tap(page.getByRole('button', { name: 'Put back Makes your app' }));
-      await says('Not “Makes your app”');
-      await snap('4-missing');
+      await says('nobody is there when a visitor arrives');
       await tap(page.getByRole('button', { name: 'Put back What came in' }));
+      await says('Not “What came in”');
+      await snap('4-missing');
+      await tap(page.getByRole('button', { name: 'Put back Makes your app' }));
       await says('You fixed it');
       await page.locator('.e5-you.got').waitFor({ timeout: 15000 });
       assert.equal(sent('eli5-done'), 1);
@@ -283,14 +283,29 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
     assert.equal(await page.getByRole('button', { name: 'Pause' }).count(), 0);
     await tap('.e5-next');
     await says('Stop 3 of 4');
-    // a link to one: there at once, waiting for you, and gone from the address
+    // its real code is a press away, read from the project at one commit
+    const real = page.waitForRequest(
+      /raw\.githubusercontent\.com\/worldveil\/dejavu\/[0-9a-f]{40}\//,
+    );
+    await tap(page.getByRole('button', { name: 'What programmers call it' }));
+    await real;
+    assert.match(
+      (await page.locator('.e5-src').getAttribute('href')) || '',
+      /^https:\/\/github\.com\/worldveil\/dejavu\/blob\/[0-9a-f]{40}\/.+#L\d+-L\d+$/,
+    );
+    assert.equal(new URL(page.url()).search, '?play=song');
+    // a link to one: there at once, waiting for you, and its address stays until you leave it
     await page.goto(`${base}/try/?play=map`);
     await page
       .locator('#root .fp .e5-go', { hasText: 'Ask for the way home' })
       .waitFor({ timeout: 8000 });
-    assert.equal(new URL(page.url()).search, '');
+    assert.equal(new URL(page.url()).search, '?play=map');
+    await tap(page.locator('.fp-tabs').getByRole('button', { name: 'QR codes' }));
+    await page.locator('#root .fp .e5-go', { hasText: 'Make one' }).waitFor();
+    assert.equal(new URL(page.url()).search, '?play=qr');
     await tap('.fp-back');
     await page.locator('.wst-toys button').first().waitFor();
+    assert.equal(new URL(page.url()).search, '');
   });
 
   await step('asking about one of them opens it, from Learn or anywhere', async () => {

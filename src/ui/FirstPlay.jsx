@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { GUIDES } from '../atlas/guides.js';
 import { STEP_ICONS } from '../atlas/stepIcons.js';
+import { TOY_CODE } from '../atlas/toyCode.js';
 import { after, TOYS as ALL, toyOf, toyStory } from '../atlas/toys.js';
 import { t } from '../i18n.js';
 import { showAll } from '../web.js';
@@ -10,7 +11,17 @@ import Eli5 from './atlas/eli5/Eli5.jsx';
 
 // (as many as fit in a row)
 const ROW = 5;
-const STORY = new Map(ALL.map((x) => [x.full, toyStory(x, GUIDES, STEP_ICONS)]));
+const STORY = new Map(
+  ALL.map((x) => {
+    const story = toyStory(x, GUIDES, STEP_ICONS);
+    const { sha, steps } = TOY_CODE[x.full];
+    const parts = story?.parts.map((part, i) => {
+      const [path, from, to] = steps[i];
+      return { ...part, code: { full: x.full, sha, path, from, to } };
+    });
+    return [x.full, { ...story, parts }];
+  }),
+);
 
 /** @param {{ onOpenRepo: (full: string) => void, onPlay: (full: string) => void, onOpen?: any,
  *   start?: string | null, onBack?: () => void, first?: boolean }} props
@@ -47,6 +58,16 @@ export default function FirstPlay({
   const toy = TOYS[on];
   // (the first one plays by itself; one you chose waits for you)
   const [touched, setTouched] = useState(early.go || !!early.tab);
+  // (its own address while it's open, so it can be sent to someone; the one that only plays by itself has none)
+  const named = !first || touched ? toy.id : null;
+  useEffect(() => {
+    if (!named) return undefined;
+    history.replaceState(history.state, '', `${location.pathname}?play=${named}`);
+    return () => {
+      if (/^\?play=/.test(location.search))
+        history.replaceState(history.state, '', location.pathname);
+    };
+  }, [named]);
   const pick = (i) => {
     setTouched(true);
     onPlay(TOYS[i].full);
@@ -80,7 +101,8 @@ export default function FirstPlay({
       className="fp"
       ref={room}
       onClickCapture={(e) =>
-        /** @type {Element} */ (e.target).closest('.e5-go, .e5-next') && onPlay(toy.full)
+        /** @type {Element} */ (e.target).closest('.e5-go, .e5-next') &&
+        (setTouched(true), onPlay(toy.full))
       }
     >
       {tabs}

@@ -40,7 +40,7 @@ export const TOYS = [
     ask: 'how does it know you?',
     icon: 'person',
     head: 'How does a computer know it’s you?',
-    more: 'To a computer you’re 128 numbers. Two photos of you give almost the same ones.',
+    more: 'To a computer you’re 128 numbers. Two photos of you usually give close ones.',
   },
   {
     id: 'autocorrect',
@@ -60,7 +60,7 @@ export const TOYS = [
     ask: 'even when torn?',
     icon: 'box',
     head: 'How does a QR code work with a piece missing?',
-    more: 'It carries spares. Lose some squares, and the rest can work them out.',
+    more: 'It carries spares. Lose a few squares, and the rest can work them out.',
   },
   {
     id: 'next',
@@ -71,7 +71,7 @@ export const TOYS = [
     ask: 'how does it guess?',
     icon: 'play',
     head: 'How does an app like Netflix know what you’ll like?',
-    more: 'It never asks. It finds people who watch like you, and looks at what else they watched.',
+    more: 'It never asks. It works out your taste from what you and everyone else watched.',
   },
   {
     id: 'squeeze',
@@ -82,7 +82,7 @@ export const TOYS = [
     ask: 'with nothing lost?',
     icon: 'box',
     head: 'How does a big file get small with nothing lost?',
-    more: 'It says everything once. After that, it just points back.',
+    more: 'It writes a long repeat once. After that, it just points back.',
   },
   {
     id: 'gps',

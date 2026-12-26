@@ -18,7 +18,7 @@ export const GUIDES = {
   'benfred/implicit': {
     is: 'lib',
     simple:
-      'This works out what you’d like to watch next. It never asks: it learns from what everybody watched, by finding people whose taste is like yours.',
+      'This works out what you’d like to watch next. It never asks: it learns from what everybody watched, by working out what each show is like and what you like.',
     icons: 'eye loop link star',
     cards: [
       'It notes what everyone watched, and never asks for stars.',
@@ -94,7 +94,7 @@ export const GUIDES = {
         'The arrow',
         'src/zopfli/lz77.c',
         'void ZopfliStoreLitLenDist(',
-        'A repeat is never written twice. Two small numbers take its place: how far back to look, and how much to copy.',
+        'When three letters or more come up again, it doesn’t write them out. Two small numbers take their place: how far back to look, and how much to copy.',
         'Stores either a literal byte or a length and distance pair.',
       ],
       [
@@ -122,7 +122,7 @@ export const GUIDES = {
       'It works out where each satellite was when it spoke.',
       'The message comes a little late. That says how far away it is.',
       'Air slows the message a little, so it takes that off.',
-      'It guesses a spot, then moves it until every distance fits.',
+      'It guesses a spot, then moves it to where they fit best.',
     ],
     steps: [
       [
@@ -144,13 +144,13 @@ export const GUIDES = {
         'src/pntpos.c',
         'extern int tropcorr(',
         'Air slows the message down a touch, which makes a satellite seem further than it is. This takes that back off.',
-        'Tropospheric delay from the Saastamoinen model; the ionosphere is corrected the same way beside it.',
+        'Tropospheric delay from the Saastamoinen model. The ionosphere is corrected beside it with a different one, such as Klobuchar’s.',
       ],
       [
         'The dot mover',
         'src/pntpos.c',
         'static int estpos(',
-        'It starts with a guess, sees how far off every distance is, and moves the guess. After a few goes, they all agree.',
+        'It starts with a guess, sees how far off every distance is, and moves the guess. After a few goes, it has the spot that fits them best.',
         'Iterative weighted least squares for position and receiver clock bias.',
       ],
     ],
@@ -169,7 +169,7 @@ export const GUIDES = {
     icons: 'list brain scale door',
     cards: [
       'It lists every move it’s allowed to make.',
-      'It plays each one out in its head, many turns deep.',
+      'It plays the good ones out in its head, many turns deep.',
       'When it stops looking ahead, it asks: who’s winning here?',
       'Once a move is clearly worse, it stops thinking about it.',
     ],
@@ -284,13 +284,13 @@ export const GUIDES = {
         'src/contractor/graph_contractor.cpp',
         'void ContractNode(',
         'It takes small streets out one at a time. When the best way ran through one, it draws a shortcut past it.',
-        'Contraction hierarchies: contract nodes from least to most important, adding shortcut edges that keep the shortest distances.',
+        'Contraction hierarchies: contract nodes from least to most important, adding shortcut edges that keep the shortest distances. OSRM has a second method too, multi-level Dijkstra.',
       ],
       [
         'The two scouts',
         'include/engine/routing_algorithms/routing_base_ch.hpp',
         'void routingStep(',
-        'It looks from both ends at once, always toward bigger roads, until the two searches bump into each other.',
+        'It looks from both ends at once, always toward bigger roads, and stops once no quicker way could be left.',
         'A bidirectional Dijkstra on the hierarchy: forward and reverse heaps, relaxing only edges that lead upward.',
       ],
       [
@@ -316,7 +316,7 @@ export const GUIDES = {
   'ageitgey/face_recognition': {
     is: 'lib',
     simple:
-      'This works out whose face is in a photo. It turns each face into 128 numbers, and two photos of the same person give nearly the same numbers.',
+      'This works out whose face is in a photo. It turns each face into 128 numbers, and two photos of the same person usually give numbers that are close.',
     icons: 'eye ruler chip scale',
     cards: [
       'It looks for the light and dark pattern that makes a face.',
@@ -350,7 +350,7 @@ export const GUIDES = {
         'The judge',
         'face_recognition/api.py',
         'def compare_faces(',
-        'It measures how far apart two sets of numbers are. Close enough means the same person.',
+        'It measures how far apart two sets of numbers are. Close enough, and it calls them the same person.',
         'Euclidean distance between encodings, with a tolerance of 0.6 by default.',
       ],
     ],
@@ -358,7 +358,7 @@ export const GUIDES = {
       'What does it compare to tell if two photos show the same person?',
       ['The two photos, dot by dot', 'Two short lists of numbers', 'The color of their eyes'],
       1,
-      'Each face becomes 128 numbers. Two photos of you give lists that are very close.',
+      'Each face becomes 128 numbers. Two photos of you usually give lists that are close.',
       3,
     ],
   },
@@ -385,8 +385,8 @@ export const GUIDES = {
         'The typo maker',
         'SymSpell/SymSpell.cs',
         'var edits = EditsPrefix(key);',
-        'For each word, it writes down every version with a letter or two missing, and what the word was.',
-        'Precalculates all deletes within the maximum edit distance and maps each one to its original terms.',
+        'It takes the start of each word, writes down every version with a letter or two missing, and notes which word it was.',
+        'Precalculates the deletes within the maximum edit distance, from each term’s first 7 letters by default, and maps each one to its original terms.',
       ],
       [
         'The go-between',
@@ -407,7 +407,7 @@ export const GUIDES = {
       'What does it do before you’ve typed anything?',
       ['Guesses your next word', 'Makes typos of every word it knows', 'Reads your old messages'],
       1,
-      'With the mistakes already made, finding yours is a single lookup.',
+      'With the mistakes already made, finding yours takes a few quick lookups.',
       2,
     ],
   },
@@ -467,7 +467,7 @@ export const GUIDES = {
     icons: 'brush star link vote',
     cards: [
       'It draws the sound as a picture. Loud notes are bright.',
-      'It keeps only the brightest dots. Chatter rarely hides them.',
+      'It keeps a dot only when nothing near it is louder.',
       'It ties dots in pairs: this note, that note, this far apart.',
       'Each pair votes for a song. The right song’s votes line up.',
     ],

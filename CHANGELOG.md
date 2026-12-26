@@ -9,6 +9,9 @@ Write for learners, not for developers.
 - **On a phone, the first screen in your browser is there almost at once**, even on a slow connection, and a press made before Bento has finished loading still counts.
 - **Ask how something works and its walkthrough opens** (in your browser): QR codes, autocorrect, maps, naming a song, recognising a face and more, with no AI and nothing to sign up for.
 - **Your own projects open on Full details**: ELI5 opens by itself only for projects with a story written for them, and is one press away for the rest. Pick one and Bento remembers.
+- **The walkthroughs show their real code**: “What programmers call it” now has the actual lines from the project under it, with a link to them on GitHub.
+- **The missing layer is a different one each time**, and a walkthrough’s address stays in the address bar, so you can send it to someone.
+- **Some explanations are more exact**: how a song finder picks its dots, when a map’s two searches stop, what autocorrect looks up, and what a QR code or a face finder can’t always do.
 
 ## 0.3.20
 
