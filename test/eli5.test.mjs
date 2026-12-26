@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { missing, PLAINER, PLAYS, STORIES, storyOf } from '../src/atlas/eli5.js';
 import { GUIDES } from '../src/atlas/guides.js';
 import { STEP_ICONS } from '../src/atlas/stepIcons.js';
-import { TOYS, toyStory } from '../src/atlas/toys.js';
+import { toyAsked, TOYS, toyStory } from '../src/atlas/toys.js';
 
 // words that need a programmer, and code on the page
 const JARGON =
@@ -131,6 +131,26 @@ assert.notEqual(
       `“${words}” isn't in src/web/first-paint.html: node scripts/build-first-paint.mjs`,
     );
 }
+
+// a question about one of the walkthroughs opens it; one that only shares its words doesn't
+for (const [q, id] of [
+  ['How do QR codes work?', 'qr'],
+  ['how does shazam work', 'song'],
+  ['how does google maps find the fastest route?', 'map'],
+  ['how does autocorrect work', 'autocorrect'],
+  ['what is facial recognition', 'face'],
+  ['how does ai make images', 'drawing'],
+  ['what is end-to-end encryption', 'messages'],
+  ['how does the twitter algorithm work', 'feed'],
+  ['build a QR code generator', null],
+  ['how do I add face recognition to my app', null],
+  ['how does Spotify pick my next song?', null],
+  ['what is a hash map', null],
+  ['how does javascript map work', null],
+  ['shortest path algorithm', null],
+  ['what is a signal in react', null],
+])
+  assert.equal(toyAsked(q)?.id || null, id, q);
 
 console.log(
   `✓ ${Object.keys(PLAYS).length + Object.keys(STORIES).length} ELI5 stories, whole and in plain words`,

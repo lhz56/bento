@@ -96,12 +96,16 @@ export default function WebStart({
   // (asked for once: coming back to Learn shows Learn)
   useEffect(() => {
     if (!asked) return;
+    begin(asked);
+    setPicked(asked);
+    setPlay(true);
+    scroller.current?.scrollTo({ top: 0 });
     seenNow();
     if (/[?&]play=/.test(location.search))
       history.replaceState(history.state, '', location.pathname);
     onPlayed?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only for the one it opened with
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each one asked for
+  }, [asked]);
   const [played, setPlayed] = useState(() => load(PLAYED, []));
   const begin = (full) => {
     choose('example');
@@ -159,6 +163,7 @@ export default function WebStart({
       {play && (
         <Suspense fallback={<div className="fp" />}>
           <FirstPlay
+            key={picked || 'first'}
             onOpenRepo={open}
             onOpen={open}
             onPlay={begin}

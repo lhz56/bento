@@ -300,7 +300,7 @@ export default function WebBar() {
                   <span>
                     <i>1</i>
                     Sign in
-                    <em>Google or GitHub</em>
+                    <em>press the Google or GitHub logo</em>
                   </span>
                   <span>
                     <i>2</i>

@@ -6,6 +6,7 @@ Write for learners, not for developers.
 ## Unreleased
 
 - **On a phone, the first screen in your browser is there almost at once**, even on a slow connection, and a press made before Bento has finished loading still counts.
+- **Ask how something works and its walkthrough opens** (in your browser): QR codes, autocorrect, maps, naming a song, recognising a face and more, with no AI and nothing to sign up for.
 - **Your own projects open on Full details**: ELI5 opens by itself only for projects with a story written for them, and is one press away for the rest. Pick one and Bento remembers.
 
 ## 0.3.20

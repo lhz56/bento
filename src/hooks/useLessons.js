@@ -154,6 +154,11 @@ export default function useLessons({
         const near =
           (mode || 'explain') === 'explain' && !options.context ? lessonsNear(question) : [];
         // (a page on the site opens in a new tab, so it waits to be chosen on the sheet)
+        if (near[0]?.play) {
+          used('play-asked');
+          near[0].run();
+          return null;
+        }
         if (near[0]?.exact && !near[0].away) {
           used('stand-in');
           setStandIn({ ...then, id: null, from: currentId });

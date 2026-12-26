@@ -100,6 +100,44 @@ export const fresh = (opened, n) => {
   return [...TOYS.filter(isNew), ...TOYS.filter((x) => !isNew(x))].slice(0, n);
 };
 
+// how people ask about one (never a wish to build one: that's a lesson)
+/** @type {[string, RegExp][]} */
+const ASKED = [
+  [
+    'song',
+    /\bshazam|\b(name|names|know|knows|recogni[sz]e\w*|identif\w+)\b.{0,16}\b(song|songs|music)\b/,
+  ],
+  [
+    'map',
+    /\b(google|apple) maps\b|\bwaze\b|\bfastest (way|route)\b|\b(maps?|gps|sat ?nav)\b.{0,24}\b(routes?|directions|way home)\b/,
+  ],
+  ['face', /\bfac(e|ial) recogni|\brecogni[sz]e\w* .{0,8}\bfaces?\b/],
+  ['autocorrect', /\bauto ?-?correct|\bspell ?-?check|\bfix(es)? (my |your )?typos?\b/],
+  ['qr', /\bqr\b/],
+  ['feed', /\b(x|twitter)('s|’s)? .{0,10}\b(feed|algorithm|timeline)\b/],
+  [
+    'drawing',
+    /\bstable diffusion\b|\bmidjourney\b|\bai\b.{0,14}\b(draws?|paints?|images?|pictures?|art)\b/,
+  ],
+  [
+    'messages',
+    /\bend.to.end\b|\bsignal (app|work|encrypt)|\bwhatsapp\b.{0,20}\b(encrypt|private|secure)/,
+  ],
+];
+/** The walkthrough a question is asking for, if there is one. @param {string} question */
+export const toyAsked = (question) => {
+  const q = String(question || '')
+    .toLowerCase()
+    .trim();
+  if (q.length > 90 || /\b(my|our) (app|code|project|repo|site)\b/.test(q)) return null;
+  if (
+    /^(build|make|create|write|implement|design|add|help)\b|\bhow (to|do i|can i|would i)\b/.test(q)
+  )
+    return null;
+  const id = ASKED.find(([, words]) => words.test(q))?.[0];
+  return TOYS.find((x) => x.id === id) || null;
+};
+
 /** The one a link asks for: /try/?play=song @param {string | null} id */
 export const toyNamed = (id) => TOYS.find((x) => x.id === id)?.full || null;
 

@@ -56,7 +56,7 @@ import Explore from './ui/Explore.jsx';
 import FindBar from './ui/FindBar.jsx';
 import Home from './ui/Home.jsx';
 import WebStart from './ui/WebStart.jsx';
-import { toyNamed } from './atlas/toys.js';
+import { toyAsked, toyNamed } from './atlas/toys.js';
 import Showcase, { firstVisit } from './ui/Showcase.jsx';
 import { dailyAt, dailyNo, streakOf } from './daily.js';
 import { allPuzzles, puzzleById } from './puzzles.js';
@@ -408,7 +408,17 @@ export default function App() {
           ? strict
           : looseBuiltins(q, ready).map((x) => ({ ...x, loose: true }));
         const away = (x) => /** @type {{ away?: boolean }} */ (x).away;
-        return [...near.filter((x) => !away(x)), ...near.filter(away)];
+        // (a walkthrough of just that comes first, and opens by itself)
+        const toy = toyAsked(q);
+        const run = () => {
+          setPlay(toy.full);
+          setViewRaw('home');
+        };
+        return [
+          ...(toy ? [{ label: toy.head, hint: 'walkthrough', exact: true, play: true, run }] : []),
+          ...near.filter((x) => !away(x)),
+          ...near.filter(away),
+        ];
       },
       // (and for a question none of them is about: three that show what a lesson is, one of each kind)
       () => TRY_THESE.map((label) => ready.find((b) => b.label === label)).filter(Boolean),

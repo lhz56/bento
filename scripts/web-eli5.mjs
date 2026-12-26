@@ -293,6 +293,23 @@ export async function checkEli5({ page, device, step, base, counted, shots }) {
     await page.locator('.wst-toys button').first().waitFor();
   });
 
+  await step('asking about one of them opens it, from Learn or anywhere', async () => {
+    await page.goto(`${base}/try/?play=map`);
+    await page.locator('#root .fp .e5-go', { hasText: 'Ask for the way home' }).waitFor();
+    // (from the walkthrough that's open, straight to another)
+    await page.locator('.wst-box input').fill('How do QR codes work?');
+    await page.locator('.wst-box').evaluate((form) => form.requestSubmit());
+    await page.locator('#root .fp .e5-go', { hasText: 'Make one' }).waitFor({ timeout: 8000 });
+    assert.equal(await page.locator('.web-sheet').count(), 0);
+    assert.equal(sent('play-asked'), 1);
+    await tap('.fp-back');
+    await page.locator('.wst-box input').fill('how does autocorrect work');
+    await page.locator('.wst-box').evaluate((form) => form.requestSubmit());
+    await page
+      .locator('#root .fp .e5-go', { hasText: 'Type “speling”' })
+      .waitFor({ timeout: 8000 });
+  });
+
   await step('the demo still shows the page it points at', async () => {
     await page.goto(`${base}/try/`);
     await page
