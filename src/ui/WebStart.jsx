@@ -166,11 +166,7 @@ export default function WebStart({
         ) : (
           <>
             <h1 className="wst-h">{t('Open any app.')}</h1>
-            <p className="wst-sub">
-              {t(
-                'Take it apart, see how it works, then break it. Made for people who’ve never coded.',
-              )}
-            </p>
+            <p className="wst-sub">{t('Take it apart, see how it works, then break it.')}</p>
           </>
         )}
         <form className={`wst-box ${repo ? 'is-repo' : ''}`} onSubmit={go}>
