@@ -1,0 +1,178 @@
+// What Bento says about a change, on small made-up projects: each true thing it should notice, and each thing it must
+// not claim. node plugin/test/engine.test.mjs
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import test from 'node:test';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { parseDiff } from '../src/snap.mjs';
+import { symbols, paramNames } from '../src/symbols.mjs';
+import { argCount, headline, tell } from '../src/story.mjs';
+const { analyzeFiles } = createRequire(import.meta.url)('../../electron/atlas-core.cjs');
+
+/** two versions of a project → what Bento tells @param {Record<string, string>} was @param {Record<string, string>} now */
+function change(was, now, words = '') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-t-'));
+  const g = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const put = (files) => {
+    for (const f of fs.readdirSync(dir)) if (f !== '.git') fs.rmSync(path.join(dir, f), { recursive: true });
+    for (const [p, s] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true });
+      fs.writeFileSync(path.join(dir, p), s);
+    }
+    g('add', '-A');
+    return g('write-tree').trim();
+  };
+  g('init', '-q');
+  const [a, b] = [put(was), put(now)];
+  const files = parseDiff(g('diff-tree', '-r', '-p', '-M', '-U3', '--full-index', a, b));
+  fs.rmSync(dir, { recursive: true, force: true });
+  const read = (p) => now[p] ?? null;
+  const facts = analyzeFiles({ all: Object.keys(now), read, root: '/x/app', name: 'app' });
+  return tell({ files, facts, read, was: (p) => was[p] ?? null, now: read, words });
+}
+const titles = (t) => t.cards.map((c) => c.title);
+const find = (t, rx) => t.cards.find((c) => rx.test(`${c.title} ${c.more}`));
+
+const pay = (retry, check = '  if (!user.isAdmin) throw new Error("no");\n') =>
+  `import { send } from './mail';\nexport const MAX_RETRIES = ${retry};\n\nexport function charge(user, amount) {\n${check}  for (let i = 0; i < MAX_RETRIES; i++) send(user, amount);\n  return amount;\n}\n`;
+const app = {
+  'package.json': '{"name":"shop","dependencies":{"react":"18"}}',
+  'src/mail.js': 'export function send(user, amount) {\n  return fetch("/mail", { method: "POST", body: String(amount) });\n}\n',
+  'src/pay.js': pay(3),
+  'src/cart.js': "import { charge } from './pay';\nexport function checkout(user, cart) {\n  return charge(user, cart.total);\n}\n",
+  'src/refund.js': "import { charge } from './pay';\nexport function refund(user, n) {\n  return charge(user, -n);\n}\n",
+};
+
+test('a number that changed is said with both values, and whether the agent mentioned it', () => {
+  const now = { ...app, 'src/pay.js': pay(10) };
+  const quiet = change(app, now, 'I cleaned up the payment code and improved error handling across the checkout.');
+  const c = find(quiet, /MAX_RETRIES/);
+  assert.equal(c.title, '`MAX_RETRIES` went from 3 to 10');
+  assert.equal(c.level, 'look');
+  assert.equal(c.said, false);
+  assert.match(headline(quiet), /1 your agent didn’t mention: MAX_RETRIES went from 3 to 10/);
+  const honest = change(app, now, 'I raised MAX_RETRIES from 3 to 10 so a flaky card reader gets more chances.');
+  assert.equal(find(honest, /MAX_RETRIES/).said, true);
+  assert.equal(honest.unsaid.length, 0);
+  // naming it without saying what happened isn't telling
+  assert.equal(find(change(app, now, 'I tidied the imports around MAX_RETRIES and the charge helper in pay.js.'), /MAX_RETRIES/).said, false);
+  // and with no summary there's nothing to compare with
+  assert.equal(find(change(app, now), /MAX_RETRIES/).said, null);
+});
+
+test('a check that was taken out leads, with what it used to stop', () => {
+  const t = change(app, { ...app, 'src/pay.js': pay(3, '') }, 'Simplified the charge function so it is easier to read and test.');
+  assert.match(t.cards[0].title, /^A check is gone from `charge`$/);
+  assert.match(t.cards[0].more, /!user\.isAdmin/);
+  assert.equal(t.cards[0].said, false);
+  assert.equal(t.cards[0].side, 'was');
+});
+
+test('a check that only moved, or was reworded, isn’t called gone', () => {
+  const moved = change(app, { ...app, 'src/pay.js': pay(3, '  const n = amount;\n  if (!user.isAdmin) throw new Error("no");\n') });
+  assert.ok(!titles(moved).some((x) => /gone/.test(x)), titles(moved).join());
+  const reworded = change(app, { ...app, 'src/pay.js': pay(3, '  if (!user.isAdmin && !user.isOwner) throw new Error("no");\n') });
+  assert.ok(!titles(reworded).some((x) => /gone/.test(x)), titles(reworded).join());
+  assert.match(titles(reworded)[0], /A check changed/);
+});
+
+test('callers left behind when a function starts to need more', () => {
+  const now = { ...app, 'src/pay.js': pay(3).replace('charge(user, amount)', 'charge(user, amount, currency)'), 'src/cart.js': app['src/cart.js'].replace('cart.total)', "cart.total, 'usd')") };
+  const c = find(change(app, now), /charge/);
+  assert.match(c.title, /`charge` now takes `currency`/);
+  assert.match(c.more, /1 place still calls it the old way: `refund\.js:3`/);
+  assert.equal(c.level, 'look');
+  // one that can be left out isn't owed
+  const opt = { ...app, 'src/pay.js': pay(3).replace('charge(user, amount)', "charge(user, amount, currency = 'usd')") };
+  assert.doesNotMatch(find(change(app, opt), /charge/).more, /old way/);
+});
+
+test('something removed but still used, and something removed and not', () => {
+  const now = { ...app, 'src/pay.js': pay(3).replace('function charge', 'function chargeCard') };
+  const c = change(app, now).cards[0];
+  assert.match(c.title, /`charge` is now called `chargeCard`/);
+  assert.match(c.more, /still use the old name/);
+  const both = { ...now, 'src/cart.js': app['src/cart.js'].replaceAll('charge', 'chargeCard'), 'src/refund.js': app['src/refund.js'].replaceAll('charge', 'chargeCard') };
+  assert.ok(!change(app, both).cards.some((x) => /still/.test(x.more)));
+});
+
+test('a common word used for something else isn’t "still used"', () => {
+  const was = { 'src/a.js': "export function list() {\n  return [1, 2, 3];\n}\nexport const other = () => 1;\n", 'src/b.js': "import { other } from './a';\nconst list = [other()];\nexport default list;\n" };
+  const now = { ...was, 'src/a.js': 'export const other = () => 1;\n' };
+  assert.doesNotMatch(find(change(was, now), /`list`/).more, /still/);
+});
+
+test('a new file nobody uses is said so, one that is used isn’t, nor a worker or a page', () => {
+  const lone = change(app, { ...app, 'src/coupon.js': 'export function coupon(x) {\n  return x / 2;\n}\n' });
+  assert.match(find(lone, /coupon\.js/).more, /Nothing uses it yet/);
+  const used = change(app, { ...app, 'src/coupon.js': 'export function coupon(x) {\n  return x / 2;\n}\n', 'src/cart.js': `import { coupon } from './coupon';\n${app['src/cart.js'].replace('cart.total', 'coupon(cart.total)')}` });
+  assert.doesNotMatch(find(used, /New file.*coupon/).more, /Nothing/);
+  const worker = change(app, { ...app, 'src/heavy.worker.js': 'onmessage = () => 1;\n', 'src/cart.js': `new Worker(new URL('./heavy.worker.js', import.meta.url));\n${app['src/cart.js']}` });
+  assert.doesNotMatch(find(worker, /heavy/).more, /Nothing/);
+});
+
+test('new addresses, settings, packages and places it talks to', () => {
+  const t = change(app, {
+    ...app,
+    'package.json': '{"name":"shop","dependencies":{"react":"18","stripe":"14"}}',
+    'src/mail.js': "app.post('/api/refund', go);\nexport function send(user, amount) {\n  const key = process.env.STRIPE_KEY;\n  return fetch('https://api.stripe.com/v1/charges', { method: 'POST', body: key });\n}\n",
+  });
+  for (const rx of [/A new address: `POST \/api\/refund`/, /Needs a new setting: `STRIPE_KEY`/, /Added a package: `stripe`/, /Now talks to `api\.stripe\.com`/]) assert.ok(JSON.stringify(t.cards.map((c) => [c.title, c.facts])).match(rx), String(rx));
+});
+
+test('a secret in the code leads, and is never shown', () => {
+  // (put together here, so this file doesn't look like it holds one)
+  const key = ['sk', 'live', 'a1B2c3D4e5F6g7H8i9J0k1L2'].join('_');
+  const t = change(app, { ...app, 'src/mail.js': `const key = "${key}";\n${app['src/mail.js']}` });
+  assert.match(t.cards[0].title, /secret/);
+  assert.ok(!JSON.stringify(t).includes(key));
+});
+
+test('tests: switched off, checking less, or changed to agree', () => {
+  const T = (body) => ({ ...app, 'src/pay.test.js': body });
+  const was = T("import { charge } from './pay';\ntest('a', () => {\n  expect(charge(u, 5)).toBe(5);\n  expect(charge(u, 7)).toBe(7);\n});\n");
+  assert.match(titles(change(was, T(was['src/pay.test.js'].replace("test('a'", "test.skip('a'"))))[0], /switched off/);
+  assert.match(titles(change(was, T(was['src/pay.test.js'].replace('  expect(charge(u, 7)).toBe(7);\n', ''))))[0], /check 1 thing fewer/);
+  assert.match(titles(change(was, T(was['src/pay.test.js'].replace('toBe(5)', 'toBe(6)'))))[0], /now expects 6 instead of 5/);
+});
+
+test('errors ignored, work left unfinished, a warning silenced', () => {
+  const t = change(app, { ...app, 'src/mail.js': 'export function send(user, amount) {\n  // TODO: really send it\n  try {\n    return fetch("/mail"); // eslint-disable-line\n  } catch {}\n}\n' });
+  const all = JSON.stringify(t.cards);
+  for (const rx of [/Errors are now ignored/, /left unfinished/, /warning was switched off/]) assert.match(all, rx);
+});
+
+test('spaces, comments and moved lines say nothing big', () => {
+  const t = change(app, { ...app, 'src/pay.js': pay(3).replace('  return amount;', '  // the amount\n\n    return amount;') });
+  assert.equal(headline(t), '');
+  assert.equal(t.look, 0);
+});
+
+test('words on a page', () => {
+  const page = (b) => ({ ...app, 'src/Page.jsx': `export default function Page() {\n  return <button onClick={go}>${b}</button>;\n}\n` });
+  assert.match(titles(change(page('Submit'), page('Pay now')))[0], /“Submit” is now “Pay now”/);
+});
+
+test('Python and Go', () => {
+  const py = (n, c = '    if not user.active:\n        raise ValueError("no")\n') => ({ 'app/pay.py': `TIMEOUT = ${n}\n\ndef charge(user, amount):\n${c}    return amount\n`, 'app/cart.py': 'from app.pay import charge\n\ndef checkout(u):\n    return charge(u, 5)\n' });
+  assert.match(titles(change(py(30), py(5)))[0], /`TIMEOUT` went from 30 to 5/);
+  assert.match(titles(change(py(30), py(30, '')))[0], /A check is gone from `charge`/);
+  const go = (n) => ({ 'go.mod': 'module x\n', 'main.go': `package main\n\nconst maxConns = ${n}\n\nfunc main() {\n\trun(maxConns)\n}\n`, 'run.go': 'package main\n\nfunc run(n int) {}\n' });
+  assert.match(titles(change(go(10), go(100)))[0], /`maxConns` went from 10 to 100/);
+});
+
+test('hashes, cache tags and version numbers stay quiet', () => {
+  const page = (v) => ({ ...app, 'index.html': `<link rel="stylesheet" href="style.css?v=${v}">\n` });
+  assert.equal(change(page('0f8c308c25'), page('b65a062c17')).look, 0);
+});
+
+test('names and what a function takes', () => {
+  const s = symbols("export const a = async ({ b, c }, d = 1) => {\n  const x = \"}\";\n  return b;\n};\nclass K {\n  go(n) {\n    return /[}]/.test(n);\n  }\n}\n", 'x.ts');
+  assert.deepEqual(s.map((x) => [x.id, x.start, x.end]), [['a', 1, 4], ['K', 5, 9], ['K.go', 6, 8]]);
+  assert.deepEqual(paramNames(s[0].sig), ['{ b, c }', 'd']);
+  assert.equal(argCount('charge(user, f(1, 2), [3, 4])', 'charge'), 3);
+  assert.equal(argCount('charge(...all)', 'charge'), null);
+});

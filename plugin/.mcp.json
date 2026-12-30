@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "bento": { "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/dist/bento.mjs", "mcp"] }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "description": "Remembers the project as it was when you asked, and says what changed when your agent finishes.",
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/bento.mjs\" hook prompt", "timeout": 20 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/bento.mjs\" hook stop", "timeout": 30 }] }
+    ]
+  }
+}

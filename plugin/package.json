@@ -1,0 +1,9 @@
+{
+  "name": "bento-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Builds the Bento plugin. Nothing here is needed to use it: dist/ has everything.",
+  "scripts": { "build": "node build.mjs", "test": "node --test test/" },
+  "devDependencies": { "esbuild": "0.25.0", "three": "0.170.0" }
+}
