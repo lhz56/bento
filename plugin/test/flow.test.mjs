@@ -44,7 +44,11 @@ after(() => {
     process.kill(JSON.parse(fs.readFileSync(path.join(base, 'home/server.json'), 'utf8')).pid);
   } catch {}
   // (Windows lets go of a stopped program's folder a moment later)
-  fs.rmSync(base, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+  try {
+    fs.rmSync(base, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+  } catch (e) {
+    if (process.platform !== 'win32') throw e;
+  }
 });
 
 put('package.json', '{"name":"shop"}');
@@ -314,6 +318,28 @@ test('the folder Bento was first opened from is deleted: every other project sti
   const r = await get(`${link.origin}/api${link.pathname}`, { cookie: c });
   process.kill(JSON.parse(fs.readFileSync(path.join(home, 'server.json'), 'utf8')).pid);
   assert.equal(r.status, 200, r.body.slice(0, 200));
+});
+test('two page servers at once: the one that was replaced goes away', async () => {
+  const e = { ...env, BENTO_HOME: path.join(base, 'home3'), BENTO_PORT: '4861' };
+  const start = () => spawn(process.execPath, [B, 'serve'], { env: e, stdio: 'ignore' });
+  const info = () => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(base, 'home3/server.json'), 'utf8'));
+    } catch {
+      return {};
+    }
+  };
+  const until = async (ok) => {
+    for (let i = 0; i < 150 && !ok(); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(ok());
+  };
+  const one = start();
+  await until(() => info().pid === one.pid);
+  const two = start();
+  await until(() => info().pid === two.pid);
+  await until(() => one.exitCode === 0);
+  assert.equal(two.exitCode, null);
+  two.kill();
 });
 test('your home folder, and places that aren’t projects, are left alone', () => {
   const out = execFileSync(process.execPath, [B, 'hook', 'prompt'], {

@@ -226,6 +226,7 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000, own = false }) {
       )
       .join('|');
   let seen = null;
+  let beats = 0;
   const tick = setInterval(() => {
     if (live.size) {
       last = Date.now();
@@ -236,6 +237,11 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000, own = false }) {
       seen = now;
       build(list);
     } else seen = null;
+    // (two may start at once on a slow computer: the one nobody is sent to any more bows out)
+    if (!own && ++beats % 12 === 0 && !live.size) {
+      const now = store.readJson(INFO);
+      if (now?.pid && now.pid !== process.pid) return stop();
+    }
     if (!own && Date.now() - last > idle) stop();
   }, 700);
   // while an agent is still at it and somebody is looking: the city as it stands so far, never taking much of the computer
