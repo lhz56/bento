@@ -88,8 +88,8 @@ export function tell({ files, facts, read, was, now, words = '' }) {
         const text = L.join('\n');
         if (q !== p) {
           const raw = read(q) || '';
-          const named = new RegExp(`(?:import|export)\\s[^;]*?\\{[^}]*(?<![\\w$])${esc}(?![\\w$])[^}]*\\}|(?:const|let|var)\\s*\\{[^}]*(?<![\\w$])${esc}(?![\\w$])[^}]*\\}\\s*=\\s*(?:await\\s+)?(?:require|import)\\b|import\\s+${esc}(?![\\w$])|from\\s+[\\w.]+\\s+import\\s[^\\n]*(?<![\\w$])${esc}(?![\\w$])`).test(raw);
-          const through = /import\s*\*\s*as|=\s*(?:await\s+)?(?:require|import)\(|^\s*import\s+\w/m.test(raw) && new RegExp(`\\w\\.${esc}(?![\\w$])`).test(text);
+          const named = new RegExp(`(?:import|export)\\s[^;]*?\\{[^}]*(?<![\\w$])${esc}(?![\\w$])[^}]*\\}|(?:const|let|var)\\s*\\{[^}]*(?<![\\w$])${esc}(?![\\w$])[^}]*\\}\\s*=\\s*(?:await\\s+)?(?:require|import)\\b|import\\s+${esc}(?![\\w$])|from\\s+[\\w.]+\\s+import\\s+(?:\\([^)]*|[^\\n]*)(?<![\\w$])${esc}(?![\\w$])`).test(raw);
+          const through = /import\s*\*\s*as|=\s*(?:await\s+)?(?:require|import)\(|^\s*import\s+\w|^\s*from\s+[\w.]+\s+import\b/m.test(raw) && new RegExp(`\\w\\.${esc}(?![\\w$])`).test(text);
           if (!named && !through) continue;
           if (named && !fromHere(raw, name, p)) continue;
         } else if (gone && (def.test(text) || new RegExp(`(?<![\\w$.])${esc}\\s*=(?![=>])`).test(text) || new RegExp(`\\([^()]*(?<![\\w$.])${esc}(?![\\w$])[^()]*\\)\\s*(?:=>|\\{)|(?<![\\w$])${esc}\\s*=>|[{,]\\s*${esc}\\s*[,}][^;]*=|import[^;]*(?<![\\w$])${esc}(?![\\w$])`).test(text))) continue;
@@ -148,7 +148,7 @@ export function tell({ files, facts, read, was, now, words = '' }) {
     if (f.status === 'added' && kind === 'code') {
       // a new file is one card, whatever is in it
       const main = pieces.filter((x) => x.s.kind !== 'value' && x.s.kind !== 'type' && x.s.name.length > 2 && !x.s.name.startsWith('__')).map((x) => x.s.name);
-      const entry = mine?.entry || /(^|\/)(page|layout|route|index|main|app|_app|\+page|\+server|\+layout|middleware)\.[a-z]+$/i.test(f.p) || /(^|\/)(pages|app|routes|api|scripts|bin|cmd|migrations?|functions)\//.test(f.p);
+      const entry = mine?.entry || /(^|\/)(page|layout|route|index|main|app|_app|\+page|\+server|\+layout|middleware)\.[a-z]+$/i.test(f.p) || /(^|\/)(pages|app|routes|api|scripts|bin|cmd|migrations?|functions|examples?|demos?|\.storybook|plugins?)\//.test(f.p) || /\.config\.[a-z]+$|(^|\/)\.|rc\.[a-z]+$|setup/i.test(f.p);
       // (said only when nothing in the project so much as names it: a worker, a page's script or a setting can use a file too)
       const alone = follows.test(f.p) && !/\.go$/.test(f.p) && !entry && !(usedBy.get(f.p) || []).length && byPath.has(f.p);
       const lost = alone && !named(baseName(f.p).replace(/\.[^.]+$/, ''), f.p);
@@ -169,7 +169,15 @@ export function tell({ files, facts, read, was, now, words = '' }) {
       continue;
     }
     if (f.status === 'gone' && kind === 'code') {
-      const still = (facts?.files || []).filter((x) => x.p !== f.p && new RegExp(`["'./]${baseName(f.p).replace(/\.[^.]+$/, '').replace(/[^\w-]/g, '.')}["']`).test(read(x.p)?.slice(0, 20_000).split('\n').filter((s) => /import|require|from/.test(s)).join('\n') || '')).map((x) => x.p);
+      const bareName = f.p.replace(/\.[^./]+$/, '');
+      const leads = (from, spec) => {
+        const dir = from.split('/').slice(0, -1);
+        for (const s of spec.split('/')) if (s === '..') dir.pop();
+          else if (s !== '.') dir.push(s);
+        const to = dir.join('/').replace(/\.[cm]?[jt]sx?$/, '');
+        return to === bareName || `${to}/index` === bareName;
+      };
+      const still = (facts?.files || []).filter((x) => x.p !== f.p && x.lang && [...(read(x.p) || '').slice(0, 40_000).matchAll(/(?:from|import|require\()\s*["'](\.{1,2}\/[^"']+)["']/g)].some((m) => leads(x.p, m[1]))).map((x) => x.p);
       cards.push({ ...base, what: 'gone', name: baseName(f.p), title: `${code(baseName(f.p))} was deleted`, more: still.length ? `${plural(still.length, 'file')} still ask${still.length === 1 ? 's' : ''} for it.` : '', line: 1, side: 'was', weight: still.length ? 84 : 34, facts: [...left], users: still, plus: 0, minus: f.minus });
       continue;
     }
@@ -257,7 +265,7 @@ export function tell({ files, facts, read, was, now, words = '' }) {
     // a file that changed with nothing to say about it
     if (!cards.some((c) => c.p === f.p || (c.sweep && c.users.includes(f.p))) && f.plus + f.minus) {
       const only = kind === 'code' && comment(f, now(f.p) || '', was(f.from || f.p) || '');
-      cards.push({ ...base, what: f.status === 'moved' && !f.plus ? 'moved' : 'changed', name: baseName(f.p), title: f.status === 'moved' ? `${code(baseName(f.from))} moved to ${code(short(f.p, 50))}` : f.status === 'gone' ? `${code(baseName(f.p))} was deleted` : f.status === 'added' ? `New file: ${code(baseName(f.p))}` : only ? `Only comments changed in ${code(baseName(f.p))}` : `${code(baseName(f.p))} changed`, more: '', line: f.hunks[0]?.newAt || 1, side: f.status === 'gone' ? 'was' : 'now', weight: only ? 3 : { code: 22, config: 18, style: 9, test: 8, docs: 4, made: 1, other: 2 }[kind] ?? 2, facts: [], users: kind === 'code' ? users : [], plus: f.plus, minus: f.minus });
+      cards.push({ ...base, what: f.status === 'moved' && !f.plus ? 'moved' : 'changed', name: baseName(f.p), title: f.status === 'moved' ? `${code(baseName(f.from))} moved to ${code(short(f.p, 50))}` : f.status === 'gone' ? `${code(baseName(f.p))} was deleted` : f.status === 'added' ? `New file: ${code(baseName(f.p))}` : only ? `Only comments or style changed in ${code(baseName(f.p))}` : `${code(baseName(f.p))} changed`, more: '', line: f.hunks[0]?.newAt || 1, side: f.status === 'gone' ? 'was' : 'now', weight: only ? 3 : { code: 22, config: 18, style: 9, test: 8, docs: 4, made: 1, other: 2 }[kind] ?? 2, facts: [], users: kind === 'code' ? users : [], plus: f.plus, minus: f.minus });
     }
   }
   // the same thing found in many places is one card
@@ -298,8 +306,10 @@ const firstTouched = (f, s) => {
   for (const h of f.hunks) for (const r of h.rows) if (r.t === '+' && r.b >= s.start && r.b <= s.end && r.s.trim()) return r.b;
   return 0;
 };
-/** only comments or spaces changed? */
+const quietOf = (s) => s.replace(/["'`]/g, "'").replace(/;/g, '').replace(/,(\s*[)\]}])/g, '$1').replace(/\s+/g, '');
+/** only comments, spaces or style changed? */
 const comment = (f, now, was) => {
+  if (quietOf(was) === quietOf(now)) return true;
   const fam = family(f.p);
   if (!fam) return false;
   const [a, b] = [mask(was, fam, true), mask(now, fam, true)];

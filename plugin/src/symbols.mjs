@@ -49,7 +49,8 @@ export function mask(text, fam, keepStrings = false) {
     } else if (hash && (text.substr(i, 3) === '"""' || text.substr(i, 3) === "'''")) {
       let j = text.indexOf(text.substr(i, 3), i + 3);
       j = j < 0 ? n : j + 3;
-      if (!keepStrings) blank(i, j);
+      // (one that stands by itself is a note about the code, as a comment is)
+      if (!keepStrings || /(?:^|\n)[ \t]*[rRbBfFuU]?$/.test(text.slice(Math.max(0, i - 80), i))) blank(i, j);
       i = j;
       last = '"';
     } else if (c === '`' && fam !== 'py' && fam !== 'c' && fam !== 'rs') {

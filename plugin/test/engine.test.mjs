@@ -120,7 +120,7 @@ test('new addresses, settings, packages and places it talks to', () => {
     'package.json': '{"name":"shop","dependencies":{"react":"18","stripe":"14"}}',
     'src/mail.js': "app.post('/api/refund', go);\nexport function send(user, amount) {\n  const key = process.env.STRIPE_KEY;\n  return fetch('https://api.stripe.com/v1/charges', { method: 'POST', body: key });\n}\n",
   });
-  for (const rx of [/A new address: `POST \/api\/refund`/, /Needs a new setting: `STRIPE_KEY`/, /Added a package: `stripe`/, /Now talks to `api\.stripe\.com`/]) assert.ok(JSON.stringify(t.cards.map((c) => [c.title, c.facts])).match(rx), String(rx));
+  for (const rx of [/A new address: `POST \/api\/refund`/, /Reads a new setting: `STRIPE_KEY`/, /Added a package: `stripe`/, /Now talks to `api\.stripe\.com`/]) assert.ok(JSON.stringify(t.cards.map((c) => [c.title, c.facts])).match(rx), String(rx));
 });
 
 test('a secret in the code leads, and is never shown', () => {
@@ -135,7 +135,7 @@ test('tests: switched off, checking less, or changed to agree', () => {
   const T = (body) => ({ ...app, 'src/pay.test.js': body });
   const was = T("import { charge } from './pay';\ntest('a', () => {\n  expect(charge(u, 5)).toBe(5);\n  expect(charge(u, 7)).toBe(7);\n});\n");
   assert.match(titles(change(was, T(was['src/pay.test.js'].replace("test('a'", "test.skip('a'"))))[0], /switched off/);
-  assert.match(titles(change(was, T(was['src/pay.test.js'].replace('  expect(charge(u, 7)).toBe(7);\n', ''))))[0], /check 1 thing fewer/);
+  assert.match(titles(change(was, T(was['src/pay.test.js'].replace('  expect(charge(u, 7)).toBe(7);\n', ''))))[0], /^The same tests now check 1 thing fewer/);
   assert.match(titles(change(was, T(was['src/pay.test.js'].replace('toBe(5)', 'toBe(6)'))))[0], /What a test expects changed in `pay\.test\.js`/);
 });
 
@@ -219,4 +219,53 @@ test('a method with a common name, or one that moved to another file, isn’t "s
   const w2 = { 'src/x.js': 'export function isError(e) {\n  return !!e;\n}\nexport const other = 1;\n', 'src/use.js': "import { isError, other } from './x.js';\nexport const go = (e) => isError(e) && other;\n" };
   const n2 = { 'src/x.js': 'export const other = 1;\n', 'src/err.js': 'export function isError(e) {\n  return !!e;\n}\n', 'src/use.js': "import { other } from './x.js';\nimport { isError } from './err.js';\nexport const go = (e) => isError(e) && other;\n" };
   assert.ok(!change(w2, n2).cards.some((c) => /still/.test(c.more)));
+});
+
+test('a tool that only tidies the code says nothing (a real one: 146 files)', () => {
+  const was = { ...app, 'src/x.js': "'use strict'\nvar assert = require('assert');\nconst LIMIT = 'five';\nfunction go (a) {\n  if (a === 'x') throw new Error('no');\n  return [a, LIMIT];\n}\n", 'test/x.test.js': "var assert = require('assert');\nit('works', function () {\n  assert.equal(go('y')[0], 'y');\n});\n" };
+  const tidy = (s) => s.replaceAll("'", '"').replaceAll('go (', 'go(').replace(/;$/gm, '').replace('[a, LIMIT]', '[a, LIMIT,]');
+  const t = change(was, { ...was, 'src/x.js': tidy(was['src/x.js']), 'test/x.test.js': tidy(was['test/x.test.js']) });
+  assert.equal(headline(t), '', titles(t).join(' | '));
+});
+test('examples, config files and made-up keys in tests aren’t alarms (real ones)', () => {
+  const t = change(app, { ...app, 'eslint.config.mjs': 'export default [];\n', 'examples/a/package.json': '{"dependencies":{"express":"5"}}', 'test/k.test.js': "const o = { password: 'hunter2-hunter2-hunter2' };\n" });
+  assert.equal(t.look, 0, titles(t).join(' | '));
+});
+
+test('a check rewritten with the same refusal isn’t gone; one of two that’s dropped is (real ones)', () => {
+  const v = (body) => ({ 'src/a.js': `export function get(size, max) {\n${body}  return size;\n}\n` });
+  const refuse = "    throw new Error('maxContentLength exceeded');\n  }\n";
+  assert.ok(!titles(change(v(`  if (size > max) {\n${refuse}`), v(`  if (\n    max &&\n    sizeOf(size) > max\n  ) {\n${refuse}`))).some((x) => /gone/.test(x)));
+  const two = `  if (size > max) {\n${refuse}  if (!get.allowed) {\n${refuse}`;
+  assert.ok(titles(change(v(two), v(`  if (size > max) {\n${refuse}`))).some((x) => /gone/.test(x)));
+});
+
+test('a file deleted but still asked for, by its real path only (a real one)', () => {
+  const was = { 'src/a/index.js': 'export const a = 1;\n', 'src/b/index.js': 'export const b = 1;\n', 'src/x.js': "import { b } from './b/index.js';\nexport const x = b;\n", 'src/y.js': "import { a } from './a';\nexport const y = a;\n" };
+  const { 'src/a/index.js': _, ...now } = was;
+  const c = find(change(was, now), /was deleted/);
+  assert.match(c.more, /1 file still asks for it/);
+  assert.deepEqual(c.users, ['src/y.js']);
+});
+test('tests taken out are said quietly; the same tests checking less, loudly', () => {
+  const T = (n, e) => ({ ...app, 'test/a.test.js': Array.from({ length: n }, (_, i) => `test('t${i}', () => {\n${'  assert.equal(go(' + i + '), 1);\n'.repeat(0)}${Array.from({ length: e }, (_, k) => `  assert.equal(go(${i}, ${k}), 1);\n`).join('')}});\n`).join('') });
+  assert.equal(change(T(3, 2), T(2, 2)).look, 0);
+  assert.equal(change(T(3, 2), T(3, 1)).look, 1);
+});
+
+test('one small sign that turns a line around', () => {
+  const v = (c) => ({ 'src/a.js': `export async function go(n, max, a, b) {\n${c}\n  return 1;\n}\n` });
+  const said = (x, y) => { const c = change(v(x), v(y)).cards[0]; return `${c.title} ${c.more} ${c.level}`; };
+  assert.match(said('  if (n > max) stop();', '  if (n >= max) stop();'), /`>` is now `>=` in `go` The value itself counts now too\. look/);
+  assert.match(said('  if (a && b) stop();', '  if (a || b) stop();'), /`&&` is now `\|\|`.*One of them is enough/);
+  assert.match(said('  if (!a) stop();', '  if (a) stop();'), /A “not” is gone in `go`/);
+  assert.match(said('  await save(n);', '  save(n);'), /`go` no longer waits for something/);
+  assert.doesNotMatch(said('  if (a == b) stop();', '  if (a === b) stop();'), /look$/);
+});
+
+test('an error that used to be passed on, and names brought in over several lines', () => {
+  const v = (x) => ({ 'src/a.js': `export async function go() {\n  try {\n    await save();\n  } catch (err) {\n    log(err);\n${x}  }\n}\n` });
+  assert.match(titles(change(v('    throw err;\n'), v('')))[0], /An error is no longer passed on in `go`/);
+  const py = (n) => ({ 'app/u.py': `def ${n}(x):\n    return x\n`, 'app/m.py': 'from app.u import (\n    is_variadic,\n)\n\ndef go():\n    return is_variadic(1)\n' });
+  assert.match(change(py('is_variadic'), py('is_many')).cards[0].more, /still use/);
 });

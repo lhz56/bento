@@ -38,11 +38,14 @@ const CHECK = /^\s*(?:\}?\s*(?:else\s+)?if|elif|unless|guard|assert\w*|require|i
 // (turning something away: an error, or leaving with nothing. Returning an answer isn't a check, it's the work)
 const REFUSES = /\b(?:throw|raise|(?<!\.\s*)abort|reject|deny|forbidden|unauthori[sz]ed|redirect|panic!?|exit|assert\w*|invariant)\b|\b40[0-9]\b|\breturn\s*(?:;|$|\}|null\b|undefined\b|false\b|None\b|False\b|nil\b|err\b|''|""|\[\]|\{\s*\}|next\(\s*(?:new|err))/im;
 const TURNS_AWAY = /\b(?:throw|raise|(?<!\.\s*)abort|reject|deny|forbidden|unauthori[sz]ed|redirect|panic!?|invariant)\b|\b40[0-9]\b|\breturn\s*(?:err\b|fmt\.Errorf|errors\.)/i;
-const GUARD_WORD = /\b(?:auth\w*|permission\w*|is_?admin|role|owner\w*|sanitiz\w*|validat\w*|verif\w*|csrf|allowed|forbid\w*|signature)\b/i;
+const GUARD_WORD = /\b(?:auth\w*|permission\w*|is_?admin|has_?role|owner_?id|is_?owner|sanitiz\w*|validate\w*|verify\w*|verified|csrf\w*|is_?allowed|allowed\(|forbid\w*|signature)\b/i;
 const UNFINISHED = /\b(?:TODO|FIXME|XXX|HACK)\b|not (?:yet )?implemented|\bplaceholder (?:implementation|data|for)\b|\bmock(?:ed)? (?:data|response)\b|\bstub(?:bed)?\b.*(?:for now|later)|for now,/i;
+// (says outright that it doesn't work yet)
+const HALF = /not (?:yet )?implemented|\bplaceholder\b|\bmock(?:ed)? (?:data|response)\b|\bstub(?:bed)?\b|for now\b|hard-?coded|\bimplement (?:this|me|real|actual)|really |actual(?:ly)? (?:call|send|save)/i;
+const CASE = /^\s*(?:(?:it|test|specify)(?:\.\w+)*\s*[(`]|(?:async\s+)?def\s+test_|func\s+(?:Test|Fuzz)\w*\(|#\[(?:\w+::)?test\]|@Test\b)/;
 const SILENCED = /@ts-(?:ignore|nocheck|expect-error)|eslint-disable|# ?noqa|# ?type: ?ignore|#\[allow\(|@SuppressWarnings|\/\/ ?nolint|\bas any\b|biome-ignore|rubocop:disable/;
-const SKIP = /\b(?:it|test|describe)\.skip\b|\b(?:xit|xtest|xdescribe)\(|@pytest\.mark\.skip|@unittest\.skip|\bt\.Skip\(|#\[ignore\]|@Disabled\b|@Ignore\b/;
-const EXPECT = /\b(?:expect|assert\w*|should|require)\b\s*[.(]|^\s*assert\b|\.to(?:Be|Equal|Have|Match|Throw)\w*\(/;
+const SKIP = /\b(?:it|test|describe)\.skip\b|\b(?:xit|xtest|xdescribe)\(|@pytest\.mark\.skip\b(?!if)|@unittest\.skip|\bt\.Skip\(|#\[ignore\]|@Disabled\b|@Ignore\b/;
+const EXPECT = /\b(?:expect|assert\w*|should)\b\s*[.(!]|\brequire\.[A-Z]\w*\(|^\s*assert\b|\.to(?:Be|Equal|Have|Match|Throw)\w*\(/;
 const ROUTE = /\b(?:app|router|server|api|r|e|mux|route|blueprint|bp|fastify)\.(get|post|put|patch|delete|GET|POST|PUT|PATCH|DELETE|HandleFunc|Handle|route)\(\s*["'`](\/[^"'`]*)["'`]/;
 const DECOR = /@(?:app|router|api|bp|blueprint)\.(get|post|put|patch|delete|route)\(\s*["'](\/[^"']*)["']/;
 const ENVS = /(?:process\.env\.|import\.meta\.env\.|os\.environ(?:\.get)?[([]\s*["']|os\.getenv\(\s*["']|getenv\(\s*["']|Deno\.env\.get\(\s*["']|os\.Getenv\(\s*["']|env::var\(\s*["']|ENV\[["'])([A-Z][A-Z0-9_]{2,})/g;
@@ -54,7 +57,9 @@ const UI_ATTR = /\b(?:placeholder|title|label|aria-label|alt|heading|message|tex
 /** @typedef {{ kind: string, weight: number, title: string, more?: string, p: string, line: number, side: 'now' | 'was',
  *   name?: string, was?: string, now?: string, words?: string[], need?: string[], where?: { p: string, line: number }[] }} Fact */
 
-const same = (a, b) => a.replace(/\s+/g, '') === b.replace(/\s+/g, '');
+/** a line with its style taken out: a tool that tidies code changes quotes, semicolons, commas and spaces, not what it does */
+const plainOf = (s) => s.replace(/["'`]/g, "'").replace(/[;,]\s*$/gm, '').replace(/,(\s*[)\]}])/g, '$1').replace(/\s+/g, '').replace(/^\((.*)\)=>/, '$1=>');
+const same = (a, b) => plainOf(a) === plainOf(b) || a.replace(/\s+/g, '') === b.replace(/\s+/g, '');
 
 /** the names a file brings in from outside the project: package → line */
 function packages(text, fam) {
@@ -114,18 +119,18 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
   was ??= '';
   now ??= '';
   if (kind === 'made' || kind === 'other' || f.binary) return { facts, pieces: [] };
-  if (baseName(p) === 'package.json') return { facts: manifest(p, was, now), pieces: [] };
+  if (baseName(p) === 'package.json') return { facts: manifest(p, was, now).map((x) => (/(^|\/)(examples?|demos?|samples?|playgrounds?|benchmarks?|sandbox|tests?|e2e|fixtures?)\//.test(p) ? { ...x, weight: Math.min(x.weight, 24) } : x)), pieces: [] };
   const gone = f.hunks.flatMap((h) => h.rows.filter((r) => r.t === '-'));
   const come = f.hunks.flatMap((h) => h.rows.filter((r) => r.t === '+'));
-  const goneSet = new Set(gone.map((r) => r.s.trim()));
-  const comeSet = new Set(come.map((r) => r.s.trim()));
+  const goneSet = new Set(gone.map((r) => plainOf(r.s)));
+  const comeSet = new Set(come.map((r) => plainOf(r.s)));
   // a line that only moved, or only changed its spaces, isn't news
-  const lost = gone.filter((r) => r.s.trim() && !comeSet.has(r.s.trim()) && !swept.has(r));
-  const fresh = come.filter((r) => r.s.trim() && !goneSet.has(r.s.trim()) && !swept.has(r));
+  const lost = gone.filter((r) => r.s.trim() && !comeSet.has(plainOf(r.s)) && !swept.has(r));
+  const fresh = come.filter((r) => r.s.trim() && !goneSet.has(plainOf(r.s)) && !swept.has(r));
   const isTest = kind === 'test';
   const add = (x) => facts.push({ p, side: 'now', ...x });
 
-  for (const r of fresh) if (r.s.length < 2000 && holdsSecret(r.s)) add({ kind: 'secret', weight: 99, title: 'A secret looks to be written in the code', more: 'Anyone who can read the code can use it. Move it to a private setting and make a new one.', line: r.b, now: hide(r.s), words: ['secret', 'key', 'token'] });
+  for (const r of fresh) if (r.s.length < 2000 && (isTest ? SECRET.test(r.s) && !/fake|dummy|test|example|xxxx|1234/i.test(r.s) : holdsSecret(r.s))) add({ kind: 'secret', weight: 99, title: 'A secret looks to be written in the code', more: 'Anyone who can read the code can use it. Move it to a private setting and make a new one.', line: r.b, now: hide(r.s), words: ['secret', 'key', 'token'] });
   if (kind === 'docs') return { facts, pieces: [] };
 
   const A = was ? symbols(was, p) : [];
@@ -141,6 +146,13 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
   // (a comment isn't behaviour: lines that are blank once comments are out don't count)
   const realA = (r) => mA[r.a - 1]?.trim();
   const realB = (r) => mB[r.b - 1]?.trim();
+
+  // (Rust keeps its tests at the end of the file they're about)
+  const cfg = (L) => (/\.rs$/.test(p) ? L.findIndex((l) => /^\s*#\[cfg\(test\)\]/.test(l)) : -1);
+  for (const [L, list, key] of [[am, lost, 'a'], [bm, fresh, 'b']]) {
+    const from = cfg(L);
+    if (from >= 0) for (let i = list.length - 1; i >= 0; i--) if (list[i][key] > from) swept.add(list.splice(i, 1)[0]);
+  }
 
   // ---- the things that came, went and changed
   const pieces = [];
@@ -192,15 +204,15 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
   // ---- values, words on the screen, checks, and the rest, line by line
   const used = new Set();
   for (const h of f.hunks) {
-    const minus = h.rows.filter((r) => r.t === '-' && r.s.trim() && !comeSet.has(r.s.trim()) && !swept.has(r));
-    const plus = h.rows.filter((r) => r.t === '+' && r.s.trim() && !goneSet.has(r.s.trim()) && !swept.has(r));
+    const minus = h.rows.filter((r) => r.t === '-' && r.s.trim() && !comeSet.has(plainOf(r.s)) && !swept.has(r));
+    const plus = h.rows.filter((r) => r.t === '+' && r.s.trim() && !goneSet.has(plainOf(r.s)) && !swept.has(r));
     for (const a of minus) {
       if (!realA(a) && kind === 'code') continue;
       const b = plus.find((x) => !used.has(x) && bones(x.s) === bones(a.s) && bones(a.s).length > 1);
       if (!b) continue;
       const la = literals(a.s);
       const lb = literals(b.s);
-      const diff = la.map((v, i) => [v, lb[i]]).filter(([x, y]) => y && x.v !== y.v);
+      const diff = la.map((v, i) => [v, lb[i]]).filter(([x, y]) => y && (x.text != null && y.text != null ? x.text !== y.text : x.v !== y.v));
       if (!diff.length || diff.length > 3) continue;
       if (/\b(?:from|import|require)\b/.test(a.s)) continue;
       // (in a test, only what it expects counts, not what it's called)
@@ -218,6 +230,8 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
       }
       if (x.text != null && x.text.length > 60) continue;
       // a place in a list (row[1]) and a hash, a tag or a date made by a tool say nothing to a person
+      // (code that writes code, and a language's own tests beside the code, aren't settings)
+      if ([x, y].some((v) => v.text != null && /\$\{|=>|[;{}]\s*$|^\s*(?:if|else|return)\b/.test(v.text)) || /^(?:tests?|mod_tests|test_\w+)$/.test(home?.in || home?.name || '')) continue;
       if (/\[\s*$/.test(b.s.slice(0, y.at)) && /^\s*\]/.test(b.s.slice(y.at + y.v.length))) continue;
       const made = /\b(?=\w*\d)[a-f0-9]{7,}\b|[?&]v=|^\d{4}-\d\d-\d\d|integrity|sha\d+-/i.test(`${x.text ?? ''} ${y.text ?? ''}`);
       const nm = nameBefore(b.s, y.at) || home?.name || '';
@@ -252,6 +266,28 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
       }
   }
 
+    // ---- one small sign that turns a line around: > for >=, && for ||, a ! that came or went, an await that's gone
+  if (kind === 'code' && fam)
+    for (const h of f.hunks) {
+      const minus = h.rows.filter((r) => r.t === '-' && !r.paired && r.s.trim() && !swept.has(r) && realA(r));
+      const plus = h.rows.filter((r) => r.t === '+' && !r.paired && r.s.trim() && !swept.has(r) && realB(r));
+      for (const a of minus)
+        for (const b of plus) {
+          if (b.paired) continue;
+          const d = signs(a.s, b.s);
+          if (!d) continue;
+          a.paired = b.paired = true;
+          const home = inB(b.b);
+          const [from, to] = d;
+          const at = home?.name || baseName(p);
+          const waits = from === 'await' && !to;
+          const title = waits ? `${code(at)} no longer waits for something` : from === '!' && !to ? `A “not” is gone in ${code(at)}` : to === '!' && !from ? `A “not” was added in ${code(at)}` : !from ? `${code(to)} was added in ${code(at)}` : !to ? `${code(from)} is gone in ${code(at)}` : `${code(from)} is now ${code(to)} in ${code(at)}`;
+          const more = waits ? 'It carries on before that’s finished, and won’t see it fail.' : from === 'await' || to === 'await' ? '' : SIGNS[`${from} ${to}`] || 'It decides the other way now.';
+          add({ kind: 'sign', weight: to === 'await' && !from ? 30 : /^[<>]=?$/.test(from) && /^[<>]=?$/.test(to) ? 64 : waits ? 66 : 70, title, more, line: b.b, name: home?.name, was: a.s, now: b.s, need: [home?.name].filter(Boolean), words: waits ? ['await', 'wait', 'background', 'async'] : ['condition', 'comparison', 'boundary', 'include', 'inclusive', 'invert', 'flip', 'logic', 'operator', 'exactly', ...wordsIn(b.s)] });
+          break;
+        }
+    }
+
   const near = (rows, r, key) => (/\{\s*$|:\s*$|\)\s*$/.test(r.s) ? rows.filter((x) => x[key] >= r[key] && x[key] - r[key] <= 2) : [r]).map((x) => x.s).join('\n');
   if (kind === 'code') {
     for (const r of lost) {
@@ -268,22 +304,33 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
       if (twin) {
         twin.checked = true;
         if (twin.s.trim() !== r.s.trim()) add({ kind: 'check', weight: guard ? 76 : firm ? 58 : 36, title: `A check changed in ${code(home?.name || baseName(p))}`, more: 'It decides when this stops early.', line: twin.b, name: home?.name, was: r.s, now: twin.s, need: [home?.name].filter(Boolean), words: wordsIn(r.s) });
-      } else if (movedTo(r.s, checks) || asks(r.s, home && Bm.get(home.id) ? bodyOf(cB, Bm.get(home.id)) : cB.join('\n'))) {
+      } else if (survives(gone, r, now, fresh) || movedTo(r.s, checks) || asks(r.s, fresh.filter((x) => !home || !Bm.get(home.id) || (x.b >= Bm.get(home.id).start && x.b <= Bm.get(home.id).end)).map((x) => cB[x.b - 1]).join('\n'))) {
+        // (only code that was written now can be the same check in other words: what stood there before proves nothing)
         // (the same thing is still asked, written another way round)
-        add({ kind: 'check', weight: guard ? 58 : 34, title: `A check was rewritten${home ? ` in ${code(home.name)}` : ''}`, more: `It’s about ${code(condition(r.s), 70)}.`, line: Bm.get(home?.id)?.start || r.a, side: Bm.get(home?.id) ? 'now' : 'was', name: home?.name, was: r.s, need: [home?.name].filter(Boolean), words: wordsIn(condition(r.s)) });
+        add({ kind: 'check', weight: guard ? 50 : 34, title: `A check was rewritten${home ? ` in ${code(home.name)}` : ''}`, more: `It’s about ${code(condition(r.s), 70)}.`, line: Bm.get(home?.id)?.start || r.a, side: Bm.get(home?.id) ? 'now' : 'was', name: home?.name, was: r.s, need: [home?.name].filter(Boolean), words: wordsIn(condition(r.s)) });
       } else add({ kind: 'check-gone', weight: guard ? 92 : firm ? 74 : 48, title: `A check is gone from ${code(home?.name || baseName(p))}`, more: `It used to stop when ${code(condition(r.s), 70)}.`, line: r.a, side: 'was', name: home?.name, was: r.s, need: [home?.name].filter(Boolean), words: ['remove', 'removed', 'check', 'drop', 'dropped', ...wordsIn(condition(r.s))] });
+    }
+    // an error caught and then dropped, where it used to be passed on
+    for (const r of lost) {
+      if (r.paired || isTest || !/^\s*(?:throw\s+[\w$]+|raise(?:\s+\w+)?)\s*;?\s*$/.test(r.s) || !realA(r)) continue;
+      const above = mA.slice(Math.max(0, r.a - 9), r.a - 1).reverse();
+      const at = above.findIndex((l) => /\bcatch\b|^\s*except\b/.test(l));
+      const home = inA(r.a);
+      if (at < 0 || above.slice(0, at).some((l) => /^\s*(?:try|function|def)\b/.test(l)) || !home || !Bm.has(home.id)) continue;
+      if (fresh.some((x) => /\b(?:throw|raise|reject|return)\b/.test(x.s) && inB(x.b)?.id === home.id)) continue;
+      add({ kind: 'swallow', weight: 66, title: `An error is no longer passed on in ${code(home.name)}`, more: 'If this fails, what called it isn’t told.', line: r.a, side: 'was', name: home.name, was: r.s, need: [home.name], words: ['error', 'errors', 'throw', 'raise', 'swallow', 'ignore', 'silently', 'fail'] });
     }
     for (const r of fresh) {
       const s = r.s;
       if (!realB(r)) {
-        if (UNFINISHED.test(s)) add({ kind: 'unfinished', weight: 70, title: 'Something is left unfinished', more: `The code says: “${short(s.replace(/^[\s/*#<!-]+|[\s*/>-]+$/g, ''), 90)}”`, line: r.b, name: inB(r.b)?.name, now: s, words: ['todo', 'placeholder', 'stub', 'mock', 'unfinished', 'implemented', 'later'] });
+        if (UNFINISHED.test(s)) add({ kind: 'unfinished', weight: HALF.test(s) ? 70 : 44, title: HALF.test(s) ? 'Something is left unfinished' : 'A note for later', more: `The code says: “${short(s.replace(/^[\s/*#<!-]+|[\s*/>-]+$/g, ''), 90)}”`, line: r.b, name: inB(r.b)?.name, now: s, words: ['todo', 'placeholder', 'stub', 'mock', 'unfinished', 'implemented', 'later'] });
         if (SILENCED.test(s)) add({ kind: 'silenced', weight: 48, title: 'A warning was switched off', more: 'The tool that checks the code was told to look away here.', line: r.b, now: s, words: ['ignore', 'disable', 'disabled', 'suppress', 'lint', 'silence'] });
         continue;
       }
       const home = inB(r.b);
       if (!r.checked && !isTest && CHECK.test(s) && REFUSES.test(near(come, r, 'b')) && home && Am.has(home.id))
         add({ kind: 'check-new', weight: GUARD_WORD.test(s) ? 50 : 36, title: `${code(home.name)} now checks something first`, more: `It stops when ${code(condition(s), 70)}.`, line: r.b, name: home.name, now: s, need: [home.name], words: wordsIn(condition(s)) });
-      if (UNFINISHED.test(s) && !isTest) add({ kind: 'unfinished', weight: 70, title: 'Something is left unfinished', more: `The code says: ${code(s, 90)}`, line: r.b, name: home?.name, now: s, words: ['todo', 'placeholder', 'stub', 'mock', 'unfinished', 'implemented', 'later'] });
+      if (UNFINISHED.test(s) && !isTest) add({ kind: 'unfinished', weight: HALF.test(s) ? 70 : 44, title: HALF.test(s) ? 'Something is left unfinished' : 'A note for later', more: `The code says: ${code(s, 90)}`, line: r.b, name: home?.name, now: s, words: ['todo', 'placeholder', 'stub', 'mock', 'unfinished', 'implemented', 'later'] });
       if (/\bas any\b/.test(s) || SILENCED.test(s)) add({ kind: 'silenced', weight: 30, title: 'A warning was switched off', more: 'The tool that checks the code was told to look away here.', line: r.b, now: s, words: ['any', 'ignore', 'disable', 'suppress', 'cast'] });
       if (isTest) continue;
       if (/\bcatch\b[^{]*\{\s*\}|\bcatch\s*(?:\([^)]*\))?\s*\{\s*(?:\/\/.*)?$|^\s*except\b[^:]*:\s*(?:pass)?\s*$|\.catch\(\s*\(\s*\w*\s*\)\s*=>\s*(?:\{\s*\}|null|undefined|\[\]|false)\s*\)/.test(s)) {
@@ -298,11 +345,11 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
       const does = cB[r.b - 1] || '';
       const rt = ROUTE.exec(s) || DECOR.exec(s);
       if (rt && !lost.some((x) => (ROUTE.exec(x.s) || DECOR.exec(x.s))?.[2] === rt[2])) add({ kind: 'route', weight: 62, title: `A new address: ${code(`${/handle|route/i.test(rt[1]) ? '' : `${rt[1].toUpperCase()} `}${rt[2]}`)}`, more: 'Something outside can now call this.', line: r.b, now: s, need: [rt[2]], words: wordsIn(rt[2]) });
-      for (const m of s.matchAll(ENVS)) if (!was.includes(m[1]) && !facts.some((x) => x.name === m[1])) add({ kind: 'setting', weight: 60, title: `Needs a new setting: ${code(m[1])}`, more: 'It won’t work until you set this, on your computer and wherever it runs.', line: r.b, name: m[1], now: s, need: [m[1]] });
+      for (const m of s.matchAll(ENVS)) if (!was.includes(m[1]) && !facts.some((x) => x.name === m[1])) add({ kind: 'setting', weight: /\|\||\?\?|get\([^)]*,|\bor\b|^\s*(?:if|elif)\b/.test(s) ? 42 : 60, title: `Reads a new setting: ${code(m[1])}`, more: /\|\||\?\?|get\([^)]*,|\bor\b|^\s*(?:if|elif)\b/.test(s) ? 'It has something to fall back on if you don’t set it.' : 'Set it on your computer, and wherever this runs.', line: r.b, name: m[1], now: s, need: [m[1]] });
       const out = REACH_OUT.exec(s);
       if (out) {
         const host = (out[1] || out[2] || out[3]).replace(/^https?:\/\//, '');
-        if (!was.includes(host) && !/^(localhost|127\.|0\.0)/.test(host)) add({ kind: 'outside', weight: 64, title: `Now talks to ${code(host)}`, more: 'Your app sends something to another company’s computer here.', line: r.b, now: s, need: [host], words: wordsIn(host.replace(/^(api|www)\./, '').split('.')[0]) });
+        if (!was.includes(host) && !/^(localhost|127\.|0\.0)/.test(host)) add({ kind: 'outside', weight: /(^|\/)(scripts?|tools|bin)\//.test(p) ? 44 : 64, title: `Now talks to ${code(host)}`, more: 'Your app sends something to another company’s computer here.', line: r.b, now: s, need: [host], words: wordsIn(host.replace(/^(api|www)\./, '').split('.')[0]) });
       }
       if (DESTROY.test(s) && !/^\s*[\[\/]/.test(does) && !/\bwhere\b/i.test(bm.slice(r.b - 1, r.b + 3).join(' '))) add({ kind: 'destroy', weight: 72, title: 'Something here deletes things for good', line: r.b, name: home?.name, now: s, words: ['delete', 'deletes', 'remove', 'drop', 'clean', 'cleanup'] });
     }
@@ -310,14 +357,22 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
   if (kind === 'config')
     for (const r of fresh) if (!r.paired && /\b(?:privileged|allow_all|0\.0\.0\.0|permissions?|public|cors|origin)\b/i.test(r.s) && facts.length < 12) add({ kind: 'config', weight: 34, title: 'Who can reach this may have changed', line: r.b, now: r.s, words: wordsIn(r.s) });
   if (isTest) {
-    for (const r of fresh) if (SKIP.test(cB[r.b - 1] || '') && !/\?/.test(cB[r.b - 1])) add({ kind: 'test-off', weight: 82, title: 'A test was switched off', more: 'It no longer checks anything.', line: r.b, now: r.s, words: ['skip', 'skipped', 'disable', 'disabled'] });
+    for (const r of fresh) if (SKIP.test(cB[r.b - 1] || '') && !/\?/.test(cB[r.b - 1]) && !(/\.Skip\(/.test(r.s) && /^\s*(?:if|case|\}?\s*else)\b/.test(cB[r.b - 2] || ''))) add({ kind: 'test-off', weight: 82, title: 'A test was switched off', more: 'It no longer checks anything.', line: r.b, now: r.s, words: ['skip', 'skipped', 'disable', 'disabled'] });
     const [ea, eb] = [lost.filter((r) => EXPECT.test(r.s) && !r.paired).length, fresh.filter((r) => EXPECT.test(r.s) && !r.paired).length];
-    if (f.status === 'gone') add({ kind: 'test-off', weight: 78, title: `A test file is gone: ${code(baseName(p))}`, line: 1, side: 'was', words: ['remove', 'removed', 'delete', 'deleted', 'test'], need: [baseName(p)] });
-    else if (ea - eb >= 1 && ea > 0) add({ kind: 'test-less', weight: 64, title: `The tests check ${plural(ea - eb, 'thing')} fewer in ${code(baseName(p))}`, line: lost.find((r) => EXPECT.test(r.s)).a, side: 'was', was: lost.find((r) => EXPECT.test(r.s)).s, words: ['test', 'removed', 'assertion'] });
+    if (f.status === 'gone' && EXPECT.test(was)) add({ kind: 'test-off', weight: 78, title: `A test file is gone: ${code(baseName(p))}`, line: 1, side: 'was', words: ['remove', 'removed', 'delete', 'deleted', 'test'], need: [baseName(p)] });
+    else {
+      const count = (rx, l) => l.filter((x) => rx.test(x)).length;
+      const [ca, cb] = [count(CASE, mA), count(CASE, mB)];
+      const [xa, xb] = [count(EXPECT, mA), count(EXPECT, mB)];
+      const line = lost.find((r) => EXPECT.test(r.s)) || lost.find((r) => CASE.test(r.s));
+      // the same tests, checking less: that's how a failing test is made to pass
+      if (ca === cb && xb < xa && ea > eb && line) add({ kind: 'test-less', weight: 72, title: `The same tests now check ${plural(xa - xb, 'thing')} fewer in ${code(baseName(p))}`, line: line.a, side: 'was', was: line.s, words: ['test', 'removed', 'assertion'] });
+      else if (cb < ca && line) add({ kind: 'test-less', weight: 46, title: `${plural(ca - cb, 'test')} fewer in ${code(baseName(p))}`, line: line.a, side: 'was', was: line.s, words: ['test', 'removed'] });
+    }
     const paired = facts.find((x) => x.kind === 'value');
     if (paired) {
       paired.kind = 'test-moved';
-      paired.weight = 58;
+      paired.weight = 50;
       paired.title = `What a test expects changed in ${code(baseName(p))}`;
       paired.more = 'Was the code wrong, or was the test changed to agree with it?';
       paired.words = ['test', 'expect', 'expected', 'expectation', 'updated'];
@@ -328,6 +383,8 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
     const [a, b] = [packages(was, fam), packages(now, fam)];
     for (const [n, line] of b) if (!a.has(n) && f.status !== 'added') facts.push({ kind: 'uses', weight: 10, title: `Now uses ${code(n)}`, p, line, side: 'now', name: n, need: [n], quiet: true });
   }
+  // (an example or a demo isn't what people run)
+  if (/(^|\/)(examples?|demos?|samples?|playgrounds?|benchmarks?|sandbox)\//.test(p)) for (const x of facts) if (x.kind !== 'secret') x.weight = Math.min(x.weight, 34);
   return { facts, pieces: shown };
 }
 
@@ -398,6 +455,36 @@ export function sweeps(files) {
   }
   return [...found.values()].filter((x) => x.at.length >= 4 && x.from && x.to).sort((a, b) => b.at.length - a.at.length).slice(0, 6);
 }
+const SIGN = /^(?:[<>]=?|[=!]==?|&&|\|\||\?\?|!|await|and|or|not|\+|-|\*|\/|%)$/;
+const SIGNS = { '> >=': 'The value itself counts now too.', '< <=': 'The value itself counts now too.', '>= >': 'The value itself no longer counts.', '<= <': 'The value itself no longer counts.', '&& ||': 'One of them is enough now, where it needed both.', 'and or': 'One of them is enough now, where it needed both.', '|| &&': 'It needs both now, where one was enough.', 'or and': 'It needs both now, where one was enough.', '|| ??': 'Zero and empty text are kept now.', '?? ||': 'Zero and empty text now count as missing.' };
+/** two lines the same but for one sign: which it was, and which it is */
+function signs(a, b) {
+  const words = (s) => s.trim().match(/(["'`])(?:\\.|(?!\1).)*\1|[\w$]+|=>|[<>=!]=?=?|&&|\|\||\?\?|\?\.|[^\s\w]/g) || [];
+  const [x, y] = [words(a), words(b)];
+  if (x.length < 3 || Math.abs(x.length - y.length) > 1) return null;
+  let i = 0;
+  while (i < x.length && i < y.length && x[i] === y[i]) i++;
+  let j = 0;
+  while (j < x.length - i && j < y.length - i && x[x.length - 1 - j] === y[y.length - 1 - j]) j++;
+  const [o, n] = [x.slice(i, x.length - j), y.slice(i, y.length - j)];
+  if (o.length > 1 || n.length > 1 || (!o.length && !n.length)) return null;
+  if (![...o, ...n].every((w) => SIGN.test(w))) return null;
+  // (one more or one fewer && is a line broken in another place; only these mean something alone)
+  if ((!o.length || !n.length) && !/^(?:!|not|await)$/.test(o[0] || n[0])) return null;
+  // (<div> to <div, or a type written another way, is no question)
+  if (/^\s*<|^\s*import|=>\s*$/.test(a) && /[<>]/.test(`${o}${n}`)) return null;
+  // (== and === mostly mean the same)
+  if (/^[=!]==?$/.test(o[0] || '') && /^[=!]==?$/.test(n[0] || '') && o[0][0] === n[0][0]) return null;
+  return [o[0] || '', n[0] || ''];
+}
+/** what a check does when it refuses is still there, as often as before: then it was rewritten, not taken out */
+const survives = (gone, r, now, fresh) => {
+  const said = gone.filter((x) => x.a >= r.a && x.a - r.a <= 4).flatMap((x) => [...x.s.matchAll(/(["'`])((?:\\.|(?!\1).){9,})\1/g)].map((m) => m[2]));
+  if (!said.length || !fresh.length) return false;
+  // the refusal is there still, with a question newly asked just above it
+  const L = now.split('\n');
+  return said.some((t) => L.some((l, i) => l.includes(t) && fresh.some((x) => x.b <= i + 1 && i + 1 - x.b <= 7 && /\b(?:if|unless|guard|when|assert\w*|case|else)\b|&&|\|\||[<>]|\?/.test(x.s))));
+};
 /** a check that turns up again in another place, by the unusual names in it */
 const movedTo = (check, checks) => {
   const names = (condition(check).match(/[A-Za-z_$][\w$]{5,}/g) || []).filter((n) => !/^(?:typeof|instanceof|number|string|object|undefined|request|response|options|length)$/.test(n));
