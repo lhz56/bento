@@ -289,7 +289,7 @@ export function tell({ files, facts, read, was, now, words = '' }) {
       // how much of it, and the first lines that show it
       const mine2 = f.hunks.flatMap((h) => h.rows).filter((r) => r.s.trim() && !swept.has(r) && (r.t === '+' ? what !== 'gone' && r.b >= s.start && r.b <= s.end : r.t === '-' && x.o && r.a >= x.o.start && r.a <= x.o.end));
       const [p1, m1] = [mine2.filter((r) => r.t === '+'), mine2.filter((r) => r.t === '-')];
-      if (!more && what === 'changed' && (p1.length || m1.length)) more = p1.length && m1.length ? `${plural(p1.length, 'line')} new, ${m1.length} taken out.` : p1.length ? `${plural(p1.length, 'new line')}.` : `${plural(m1.length, 'line')} taken out.`;
+      if (!more && !(lead && title === lead.title) && what === 'changed' && (p1.length || m1.length)) more = p1.length && m1.length ? `${plural(p1.length, 'line')} new, ${m1.length} taken out.` : p1.length ? `${plural(p1.length, 'new line')}.` : `${plural(m1.length, 'line')} taken out.`;
       // (starting at the first line that wasn't there before in any form, not a bracket that moved)
       const old = was(f.from || f.p) || '';
       const k0 = Math.max(0, p1.findIndex((r) => r.s.trim().length > 3 && !old.includes(r.s.trim())));

@@ -253,7 +253,8 @@ function focus(id) {
   const near = [c.p, ...(c.users || []), ...(c.behind || []).map((b) => b.p)];
   S.city?.unlink();
   S.city?.only(near);
-  S.city?.visit(near.length > 1 ? near.slice(0, 7) : near);
+  // right up to it; to those left behind too, when there are any
+  S.city?.visit([c.p, ...(c.behind || []).map((b) => b.p)], { near: 1.15 });
   S.city?.links(near.slice(1, 16).map((u) => [c.p, u, c.level === 'look']));
   pins([{ p: c.p, text: c.list ? `\`${base(c.p)}\`` : nub(c), hot: c.level === 'look', on: true }, ...(c.behind || []).filter((b, i, a) => a.findIndex((x) => x.p === b.p) === i && b.p !== c.p).slice(0, 4).map((b) => ({ p: b.p, text: `Not updated: \`${base(b.p)}\``, hot: true }))]);
   S.panel.querySelector('.card.on')?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
