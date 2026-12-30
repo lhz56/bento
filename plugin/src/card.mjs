@@ -34,6 +34,11 @@ export function card(r) {
       : isPr
         ? `${miss.length} not in ${t.told === 'commits' ? 'its commit messages' : 'its description'}`
         : `${miss.length} your agent didn’t mention`,
+    // (worth saying too: somebody who reads only the description has the whole story)
+    all:
+      isPr && t.told === 'branch' && t.heard && real.length && !miss.length
+        ? 'all in its description'
+        : '',
     rows,
     rest: real.length - rows.length,
     files: t.totals.files,
@@ -52,7 +57,7 @@ export function card(r) {
 export function asText(c, url) {
   const head = [
     c.name === 'Bento' ? c.title : `${c.name}: ${c.title[0].toLowerCase()}${c.title.slice(1)}`,
-    c.miss,
+    c.miss || c.all,
   ]
     .filter(Boolean)
     .join(' · ');

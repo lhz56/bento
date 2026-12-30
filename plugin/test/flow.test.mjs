@@ -257,6 +257,20 @@ test('a pull request: the whole branch, held against its description', async () 
   assert.match(note, /compared this branch with main/);
   assert.match(note, /Not in the PR’s description:\n- /);
   assert.doesNotMatch(note, /later\.js/);
+  // a description that has it all: the card says that, and the agent is told of nothing missing
+  const whole = pr({
+    tool_input: {
+      title: 'Try payments more often',
+      body: 'MAX is 40 now. There is a new LIMIT of 9. `charge` returns double, and `go` charges 5000 instead of 50.',
+      base: 'main',
+    },
+    tool_response: { url: 'https://github.com/a/b/pull/7' },
+  });
+  assert.doesNotMatch(whole?.hookSpecificOutput.additionalContext || '', /Not in/);
+  const calm = hook('card', { last_assistant_message: 'It is open.' });
+  assert.equal(calm.miss, '');
+  assert.equal(calm.all, 'all in its description');
+  pr({ tool_response: { url: 'https://github.com/a/b/pull/7' } });
   const c = hook('card', { last_assistant_message: 'It is open.' });
   assert.equal(c.name, 'Pull request #7');
   assert.match(c.miss, /not in its description/);

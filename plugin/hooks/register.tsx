@@ -11,6 +11,7 @@ type Card = {
   name: string;
   title: string;
   miss: string;
+  all: string;
   rows: Row[];
   rest: number;
   files: number;
@@ -22,6 +23,7 @@ type Card = {
 };
 
 const WARM = '#ff8a5b';
+const GOOD = '#4cc9a0';
 const GREY = '#8a8a8a';
 const DIM = '#626262';
 const TONE: Record<string, string> = {
@@ -117,6 +119,8 @@ function draw($: EngineInterface, e: any, card: Card, close?: () => void) {
           </Text>
           {card.miss ? (
             <Text color={WARM}>{`  ${card.miss}`}</Text>
+          ) : card.all ? (
+            <Text color={GOOD}>{`  ✓ ${card.all}`}</Text>
           ) : (
             <Text dimColor>{`  in ${card.files} ${card.files === 1 ? 'file' : 'files'}`}</Text>
           )}
