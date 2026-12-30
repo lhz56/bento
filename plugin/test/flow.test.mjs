@@ -30,7 +30,7 @@ const hook = (what, more) => {
 };
 const get = (url, headers = {}, method = 'GET', body) =>
   new Promise((resolve, reject) => {
-    const r = http.request(url, { headers, method }, (res) => {
+    const r = http.request(url, { headers, method, agent: false }, (res) => {
       let s = '';
       res.on('data', (c) => (s += c));
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: s }));
