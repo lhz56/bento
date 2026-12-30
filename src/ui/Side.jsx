@@ -185,6 +185,10 @@ export const modelLabel = aiModelLabel;
 // Five places, one list of what you've been doing, one footer. Pages that belong together are tabs on the page.
 export const GROUPS = [
   { id: 'learn', label: 'Learn', icon: 'learn', views: [['home', 'Learn']] },
+  // (the Mac app and its Windows and Linux versions: a browser or a phone has no projects of yours to follow)
+  ...(window.bento?.city
+    ? [{ id: 'yours', label: 'My projects', icon: 'city', views: [['yours', 'My projects']] }]
+    : []),
   {
     id: 'explore',
     label: 'Explore',
@@ -310,6 +314,7 @@ export function Sidebar({
   onSetup,
   onSettings,
   siteKey,
+  yours = null,
 }) {
   const [menu, setMenu] = useState(false);
   const [more, setMore] = useState(false);
@@ -386,6 +391,13 @@ export function Sidebar({
           >
             <Icon name={group.icon} />
             {t(group.label)}
+            {group.id === 'yours' && yours && (
+              <i
+                className={`side-dot ${yours}`}
+                role="status"
+                aria-label={yours === 'new' ? t('Something changed') : t('An agent is working')}
+              />
+            )}
           </button>
         ))}
       </nav>

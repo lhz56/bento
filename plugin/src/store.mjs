@@ -35,9 +35,27 @@ export function rootOf(cwd) {
   }
   const home = fs.realpathSync(os.homedir());
   const bad = (d) =>
-    d === home || d === path.dirname(home) || d === path.parse(d).root || d === os.tmpdir() ||
-    d === '/tmp' || d === '/private/tmp' || (d.startsWith(`${home}${path.sep}.`) && !/worktrees?[\\/]/.test(d)) ||
-    ['Desktop', 'Documents', 'Downloads', 'Library', 'Movies', 'Music', 'Pictures', 'Projects', 'Developer', 'code', 'dev', 'src'].some((n) => d === path.join(home, n));
+    d === home ||
+    d === path.dirname(home) ||
+    d === path.parse(d).root ||
+    d === os.tmpdir() ||
+    d === '/tmp' ||
+    d === '/private/tmp' ||
+    (d.startsWith(`${home}${path.sep}.`) && !/worktrees?[\\/]/.test(d)) ||
+    [
+      'Desktop',
+      'Documents',
+      'Downloads',
+      'Library',
+      'Movies',
+      'Music',
+      'Pictures',
+      'Projects',
+      'Developer',
+      'code',
+      'dev',
+      'src',
+    ].some((n) => d === path.join(home, n));
   let at = dir;
   for (;;) {
     if (bad(at)) break;
@@ -49,7 +67,20 @@ export function rootOf(cwd) {
   at = dir;
   for (;;) {
     if (bad(at)) break;
-    if (['package.json', 'pyproject.toml', 'Cargo.toml', 'go.mod', 'requirements.txt', 'index.html', 'Gemfile', 'composer.json', 'pom.xml'].some((f) => fs.existsSync(path.join(at, f)))) return at;
+    if (
+      [
+        'package.json',
+        'pyproject.toml',
+        'Cargo.toml',
+        'go.mod',
+        'requirements.txt',
+        'index.html',
+        'Gemfile',
+        'composer.json',
+        'pom.xml',
+      ].some((f) => fs.existsSync(path.join(at, f)))
+    )
+      return at;
     const up = path.dirname(at);
     if (up === at) break;
     at = up;
@@ -58,7 +89,14 @@ export function rootOf(cwd) {
 }
 
 export const idOf = (root) =>
-  `${path.basename(root).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'project'}-${crypto.createHash('sha256').update(root).digest('hex').slice(0, 8)}`;
+  `${
+    path
+      .basename(root)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 30) || 'project'
+  }-${crypto.createHash('sha256').update(root).digest('hex').slice(0, 8)}`;
 export const folderOf = (id) => {
   if (!/^[a-z0-9-]{6,60}$/.test(id)) throw new Error('No such project.');
   return path.join(PROJECTS, id);
@@ -68,7 +106,9 @@ export const folderOf = (id) => {
 export function nameOf(root) {
   const own = path.basename(root);
   try {
-    const m = /^gitdir:\s*(.+?)[\\/]\.git[\\/]worktrees[\\/]/.exec(fs.readFileSync(path.join(root, '.git'), 'utf8'));
+    const m = /^gitdir:\s*(.+?)[\\/]\.git[\\/]worktrees[\\/]/.exec(
+      fs.readFileSync(path.join(root, '.git'), 'utf8'),
+    );
     const main = m && path.basename(m[1]);
     if (main && main !== own) return { name: main, copy: own };
   } catch {}
@@ -123,13 +163,22 @@ export const nextTurn = (id) => (turnIds(id).at(-1) || 0) + 1;
 export const KEEP = 60;
 export function prune(id) {
   const ids = turnIds(id);
-  for (const n of ids.slice(0, -KEEP)) fs.rmSync(path.join(turnsDir(id), `${n}.json`), { force: true });
+  for (const n of ids.slice(0, -KEEP))
+    fs.rmSync(path.join(turnsDir(id), `${n}.json`), { force: true });
   return ids.length > KEEP;
 }
 
 /** what a session is in the middle of: the files as they were when you asked, and what you asked */
 const openFile = (id, session) =>
-  path.join(folderOf(id), 'open', `${String(session || 'x').replace(/[^\w-]/g, '').slice(0, 60) || 'x'}.json`);
+  path.join(
+    folderOf(id),
+    'open',
+    `${
+      String(session || 'x')
+        .replace(/[^\w-]/g, '')
+        .slice(0, 60) || 'x'
+    }.json`,
+  );
 export const openTurn = (id, session, data) => writeJson(openFile(id, session), data);
 export const takeOpen = (id, session) => {
   const f = openFile(id, session);
@@ -140,23 +189,51 @@ export const takeOpen = (id, session) => {
 /** what you asked, when it's only known a moment after the work began */
 export function ask(id, session, prompt) {
   const o = peekOpen(id, session);
-  if (o && !o.prompt) openTurn(id, session, { ...o, prompt: String(prompt).replace(/\s+/g, ' ').slice(0, 600) });
+  if (o && !o.prompt)
+    openTurn(id, session, { ...o, prompt: String(prompt).replace(/\s+/g, ' ').slice(0, 600) });
 }
 /** was anyone else at work here at the same time? Then what changed can't be put down to one of them */
 export function shared(id, session, since) {
   const dir = path.join(folderOf(id), 'open');
   const me = path.basename(openFile(id, session));
   try {
-    if (fs.readdirSync(dir).some((f) => f !== me && !/^(mcp|cli)\.json$/.test(f) && ((d) => d?.tree && Date.now() - (d.seen || d.at) < 30 * 60_000)(readJson(path.join(dir, f))))) return true;
+    if (
+      fs
+        .readdirSync(dir)
+        .some(
+          (f) =>
+            f !== me &&
+            !/^(mcp|cli)\.json$/.test(f) &&
+            ((d) => d?.tree && Date.now() - (d.seen || d.at) < 30 * 60_000)(
+              readJson(path.join(dir, f)),
+            ),
+        )
+    )
+      return true;
   } catch {}
-  return turnIds(id).slice(-6).some((n) => ((t) => n > 0 && t && t.kind === 'turn' && t.session && t.session !== session && t.at > since)(turn(id, n)));
+  return turnIds(id)
+    .slice(-6)
+    .some((n) =>
+      ((t) =>
+        n > 0 && t && t.kind === 'turn' && t.session && t.session !== session && t.at > since)(
+        turn(id, n),
+      ),
+    );
 }
-export const dropTurn = (id, n) => fs.rmSync(path.join(turnsDir(id), `${Number(n)}.json`), { force: true });
+export const dropTurn = (id, n) =>
+  fs.rmSync(path.join(turnsDir(id), `${Number(n)}.json`), { force: true });
 /** the request being worked on right now in a project, whoever's session it is */
 export function newestOpen(id) {
   const dir = path.join(folderOf(id), 'open');
   try {
-    return fs.readdirSync(dir).filter((f) => !/^(mcp|cli)\.json$/.test(f)).map((f) => readJson(path.join(dir, f))).filter((d) => d?.tree && Date.now() - d.at < 12 * 3600_000).sort((a, b) => b.at - a.at)[0] || null;
+    return (
+      fs
+        .readdirSync(dir)
+        .filter((f) => !/^(mcp|cli)\.json$/.test(f))
+        .map((f) => readJson(path.join(dir, f)))
+        .filter((d) => d?.tree && Date.now() - d.at < 12 * 3600_000)
+        .sort((a, b) => b.at - a.at)[0] || null
+    );
   } catch {
     return null;
   }

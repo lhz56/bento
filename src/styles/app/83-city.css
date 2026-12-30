@@ -1,0 +1,72 @@
+/* My projects: the city fills the page; until it's on, one picture and one button */
+.city-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.city-off {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.city-off picture,
+.city-off img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.city-say {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(24px, 7vh, 64px);
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 40px));
+  padding: 26px 28px 22px;
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: 0 18px 60px rgba(30, 20, 10, 0.28);
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.city-say h1 {
+  margin: 0;
+  font: 600 27px/1.15 var(--serif);
+  letter-spacing: -0.01em;
+}
+.city-say p {
+  margin: 0 0 6px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.city-say small {
+  color: var(--ink-3);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.side-dot {
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.side-dot.work {
+  background: #2f9e74;
+  animation: city-beat 1.3s ease-in-out infinite alternate;
+}
+@keyframes city-beat {
+  to {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-dot.work {
+    animation: none;
+  }
+}

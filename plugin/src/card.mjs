@@ -17,14 +17,23 @@ export function card(r) {
   const miss = real.filter((c) => t.unsaid.includes(c.id));
   // what nobody told you comes first, then what's worth a look, then the rest
   const order = [...miss, ...real.filter((c) => !miss.includes(c))];
-  const rows = order.slice(0, isPr ? 5 : 3).map((c) => ({ text: cut(plain(c.title)), at: `${c.p}:${c.line}`, unsaid: miss.includes(c), look: c.level === 'look' }));
+  const rows = order.slice(0, isPr ? 5 : 3).map((c) => ({
+    text: cut(plain(c.title)),
+    at: `${c.p}:${c.line}`,
+    unsaid: miss.includes(c),
+    look: c.level === 'look',
+  }));
   return {
     project: project.name,
     id: project.id,
     n: t.n,
     name: isPr ? (t.pr?.number ? `Pull request #${t.pr.number}` : `Branch ${t.branch}`) : 'Bento',
     title: real.length ? things(real.length) : 'Nothing that changes how it works',
-    miss: !miss.length ? '' : isPr ? `${miss.length} not in ${t.told === 'commits' ? 'its commit messages' : 'its description'}` : `${miss.length} your agent didn’t mention`,
+    miss: !miss.length
+      ? ''
+      : isPr
+        ? `${miss.length} not in ${t.told === 'commits' ? 'its commit messages' : 'its description'}`
+        : `${miss.length} your agent didn’t mention`,
     rows,
     rest: real.length - rows.length,
     files: t.totals.files,
@@ -33,16 +42,26 @@ export function card(r) {
     sky: t.sky || [],
     pr: t.pr || null,
     // (offered only for what nobody mentioned: a question about everything would be noise)
-    ask: miss[0] ? `${isPr ? 'The pull request' : 'You'} didn’t mention this: ${cut(plain(miss[0].title))} (${miss[0].p}:${miss[0].line}). Why, and did you mean to?` : '',
+    ask: miss[0]
+      ? `${isPr ? 'The pull request' : 'You'} didn’t mention this: ${cut(plain(miss[0].title))} (${miss[0].p}:${miss[0].line}). Why, and did you mean to?`
+      : '',
   };
 }
 
 /** in plain text, where nothing can be drawn */
 export function asText(c, url) {
-  const head = [c.name === 'Bento' ? c.title : `${c.name}: ${c.title[0].toLowerCase()}${c.title.slice(1)}`, c.miss].filter(Boolean).join(' · ');
+  const head = [
+    c.name === 'Bento' ? c.title : `${c.name}: ${c.title[0].toLowerCase()}${c.title.slice(1)}`,
+    c.miss,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return [
     `◧ ${c.name === 'Bento' ? 'Bento · ' : ''}${head}`,
-    ...c.rows.map((r) => `  ${r.unsaid || r.look ? '●' : '·'} ${r.text}  ${r.at}${r.unsaid && c.rows.some((x) => !x.unsaid) ? '  ← not mentioned' : ''}`),
+    ...c.rows.map(
+      (r) =>
+        `  ${r.unsaid || r.look ? '●' : '·'} ${r.text}  ${r.at}${r.unsaid && c.rows.some((x) => !x.unsaid) ? '  ← not mentioned' : ''}`,
+    ),
     ...(c.rest > 0 ? [`    and ${c.rest} more`] : []),
     `  See it: ${url}`,
   ].join('\n');
@@ -53,15 +72,24 @@ export function asNote(c, t, url, drawn) {
   const missing = c.rows.filter((r) => r.unsaid);
   const list = (rows) => rows.map((r) => `- ${r.text} (${r.at})`).join('\n');
   const told = TOLD[t.told] || TOLD.branch;
-  const out = [`Bento compared this branch with ${t.base || 'its base'} by reading the code: ${c.files} files, +${c.plus} −${c.minus}.`];
+  const out = [
+    `Bento compared this branch with ${t.base || 'its base'} by reading the code: ${c.files} files, +${c.plus} −${c.minus}.`,
+  ];
   if (missing.length) out.push(`Not in ${told}:\n${list(missing)}`);
   if (drawn) {
     if (!missing.length) return '';
-    out.push('The user can see this list. In your reply, say in one plain sentence why each of these is there and whether you meant it, and offer to add it to the description. Don’t change the description unless they say so.');
+    out.push(
+      'The user can see this list. In your reply, say in one plain sentence why each of these is there and whether you meant it, and offer to add it to the description. Don’t change the description unless they say so.',
+    );
   } else {
     const others = c.rows.filter((r) => !r.unsaid);
-    if (others.length) out.push(`${missing.length ? 'Also changed' : 'What changed'}:\n${list(others)}${c.rest > 0 ? `\n- and ${c.rest} more` : ''}`);
-    out.push(`End your reply with a short “What changed” list for the user, in plain words, at most five lines, with the file for each.${missing.length ? ' Start with what isn’t in the description, say why it’s there, and offer to add it. Don’t change the description unless they say so.' : ''} Finish with this link: ${url}`);
+    if (others.length)
+      out.push(
+        `${missing.length ? 'Also changed' : 'What changed'}:\n${list(others)}${c.rest > 0 ? `\n- and ${c.rest} more` : ''}`,
+      );
+    out.push(
+      `End your reply with a short “What changed” list for the user, in plain words, at most five lines, with the file for each.${missing.length ? ' Start with what isn’t in the description, say why it’s there, and offer to add it. Don’t change the description unless they say so.' : ''} Finish with this link: ${url}`,
+    );
   }
   return out.join('\n\n');
 }

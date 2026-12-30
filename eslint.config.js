@@ -14,6 +14,9 @@ export default [
       'ios/**',
       'public/**',
       'site/media/**',
+      'plugin/dist/**',
+      'plugin/node_modules/**',
+      'plugin/.claude-plugin/types/**',
       'mcp/node_modules/**',
       'mcp/dist/**',
       'mcp/deploy/**',
@@ -21,6 +24,21 @@ export default [
     ],
   },
   js.configs.recommended,
+  {
+    // Bento's plugin, which is also My projects in the app: its engine (Node) and its page (a browser).
+    files: ['plugin/*.mjs', 'plugin/src/**/*.mjs', 'plugin/test/**/*.mjs'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.node } },
+    rules: { 'no-empty': ['error', { allowEmptyCatch: true }] },
+  },
+  {
+    files: ['plugin/ui/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: { ...globals.browser },
+    },
+    rules: { 'no-empty': ['error', { allowEmptyCatch: true }] },
+  },
   {
     // The MCP server (Node) and its card (a page in a chat's iframe).
     files: ['mcp/**/*.{js,mjs}'],

@@ -3,10 +3,38 @@
 // about a file it can't read.
 
 const EXT = {
-  js: 'js', jsx: 'js', mjs: 'js', cjs: 'js', ts: 'js', tsx: 'js', mts: 'js', cts: 'js', vue: 'js', svelte: 'js', astro: 'js',
-  py: 'py', rb: 'rb', ex: 'rb', exs: 'rb',
-  go: 'go', rs: 'rs', java: 'java', kt: 'java', cs: 'java', swift: 'java', dart: 'java', scala: 'java', php: 'java',
-  c: 'c', h: 'c', cc: 'c', cpp: 'c', cxx: 'c', hpp: 'c', m: 'c', zig: 'rs',
+  js: 'js',
+  jsx: 'js',
+  mjs: 'js',
+  cjs: 'js',
+  ts: 'js',
+  tsx: 'js',
+  mts: 'js',
+  cts: 'js',
+  vue: 'js',
+  svelte: 'js',
+  astro: 'js',
+  py: 'py',
+  rb: 'rb',
+  ex: 'rb',
+  exs: 'rb',
+  go: 'go',
+  rs: 'rs',
+  java: 'java',
+  kt: 'java',
+  cs: 'java',
+  swift: 'java',
+  dart: 'java',
+  scala: 'java',
+  php: 'java',
+  c: 'c',
+  h: 'c',
+  cc: 'c',
+  cpp: 'c',
+  cxx: 'c',
+  hpp: 'c',
+  m: 'c',
+  zig: 'rs',
 };
 export const family = (p) => EXT[(/\.([a-z]+)$/i.exec(p)?.[1] || '').toLowerCase()] || null;
 
@@ -50,7 +78,8 @@ export function mask(text, fam, keepStrings = false) {
       let j = text.indexOf(text.substr(i, 3), i + 3);
       j = j < 0 ? n : j + 3;
       // (one that stands by itself is a note about the code, as a comment is)
-      if (!keepStrings || /(?:^|\n)[ \t]*[rRbBfFuU]?$/.test(text.slice(Math.max(0, i - 80), i))) blank(i, j);
+      if (!keepStrings || /(?:^|\n)[ \t]*[rRbBfFuU]?$/.test(text.slice(Math.max(0, i - 80), i)))
+        blank(i, j);
       i = j;
       last = '"';
     } else if (c === '`' && fam !== 'py' && fam !== 'c' && fam !== 'rs') {
@@ -71,7 +100,15 @@ export function mask(text, fam, keepStrings = false) {
         i = j + 1;
       } else i++;
       last = '"';
-    } else if (fam === 'js' && c === '/' && (/^[=(,:!&|?{};[+\-*%<>~^]?$/.test(last) || /\b(?:return|typeof|case|in|of|do|else|void|await|yield)\s*$/.test(text.slice(Math.max(0, i - 12), i))) && text[i + 1] !== '>') {
+    } else if (
+      fam === 'js' &&
+      c === '/' &&
+      (/^[=(,:!&|?{};[+\-*%<>~^]?$/.test(last) ||
+        /\b(?:return|typeof|case|in|of|do|else|void|await|yield)\s*$/.test(
+          text.slice(Math.max(0, i - 12), i),
+        )) &&
+      text[i + 1] !== '>'
+    ) {
       let j = i + 1;
       let set = false;
       while (j < n && text[j] !== '\n' && (set || text[j] !== '/')) {
@@ -110,17 +147,28 @@ export function mask(text, fam, keepStrings = false) {
   return out.join('');
 }
 
-const NOT = /^(if|for|while|switch|catch|return|function|else|do|try|with|new|await|typeof|throw|case|super|match|loop|sizeof|using|lock|when|guard|defer|elif|except|and|or|not|in|is|as|assert|del|yield|lambda|import|from|print)$/;
+const NOT =
+  /^(if|for|while|switch|catch|return|function|else|do|try|with|new|await|typeof|throw|case|super|match|loop|sizeof|using|lock|when|guard|defer|elif|except|and|or|not|in|is|as|assert|del|yield|lambda|import|from|print)$/;
 const RULES = {
   js: [
     [/^(\s*)(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([\w$]+)/, 'function'],
     [/^(\s*)(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+([\w$]+)/, 'class'],
     [/^(\s*)(?:export\s+)?(?:declare\s+)?(?:interface|type|enum)\s+([\w$]+)/, 'type'],
-    [/^(\s*)(?:export\s+)?(?:const|let|var)\s+([\w$]+)\s*(?::[^=]+)?=\s*(?=.*(?:=>|\bfunction\b))/, 'function'],
+    [
+      /^(\s*)(?:export\s+)?(?:const|let|var)\s+([\w$]+)\s*(?::[^=]+)?=\s*(?=.*(?:=>|\bfunction\b))/,
+      'function',
+    ],
     [/^(\s*)(?:export\s+)?(?:const|let|var)\s+([\w$]+)\s*(?::[^=]+)?=/, 'value'],
-    [/^()(?:[\w$]+\.)+([\w$]+)\s*=\s*(?:[\w$.]+\s*=\s*)*(?=(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|[\w$]+\s*=>|\([^)]*$))/, 'function'],
+    [
+      /^()(?:[\w$]+\.)+([\w$]+)\s*=\s*(?:[\w$.]+\s*=\s*)*(?=(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|[\w$]+\s*=>|\([^)]*$))/,
+      'function',
+    ],
     [/^()(?:module\.)?(exports)\s*=\s*\{\s*$/, 'value'],
-    [/^(\s+)(?:(?:public|private|protected|static|async|readonly|override|get|set)\s+)*(?:\*\s*)?(#?[\w$]+)\s*(?:<[^>(]*>)?\([^;]*$/, 'method', /\{\s*$|\)\s*(?::[^{;]+)?\{/],
+    [
+      /^(\s+)(?:(?:public|private|protected|static|async|readonly|override|get|set)\s+)*(?:\*\s*)?(#?[\w$]+)\s*(?:<[^>(]*>)?\([^;]*$/,
+      'method',
+      /\{\s*$|\)\s*(?::[^{;]+)?\{/,
+    ],
   ],
   py: [
     [/^(\s*)(?:async\s+)?def\s+(\w+)/, 'function'],
@@ -137,20 +185,41 @@ const RULES = {
     [/^()(?:var|const)\s+(\w+)/, 'value'],
   ],
   rs: [
-    [/^(\s*)(?:pub(?:\([^)]*\))?\s+)?(?:async\s+|const\s+|unsafe\s+|inline\s+|export\s+)*fn\s+(\w+)/, 'function'],
+    [
+      /^(\s*)(?:pub(?:\([^)]*\))?\s+)?(?:async\s+|const\s+|unsafe\s+|inline\s+|export\s+)*fn\s+(\w+)/,
+      'function',
+    ],
     [/^(\s*)(?:pub(?:\([^)]*\))?\s+)?(?:struct|enum|trait|type|mod)\s+(\w+)/, 'type'],
     [/^(\s*)impl(?:<[^>]*>)?\s+(?:[\w:<>, ]+\s+for\s+)?(\w+)/, 'class'],
     [/^()(?:pub(?:\([^)]*\))?\s+)?(?:const|static|var)\s+(\w+)/, 'value'],
   ],
   java: [
-    [/^(\s*)(?:[\w@()]+\s+)*(?:class|interface|enum|struct|object|extension|protocol|trait|record|mixin)\s+(\w+)/, 'class'],
-    [/^(\s*)(?:[\w@]+\s+)*(?:fun|func|function|def)\s+(?:<[^>]*>\s*)?(?:[\w<>?.]+\.)?(\w+)/, 'function'],
-    [/^(\s*)(?:(?:public|private|protected|internal|static|final|abstract|override|async|virtual|sealed|synchronized|suspend|external)\s+)+[\w<>[\],.? ]+\s+(\w+)\s*\(/, 'function'],
-    [/^(\s*)(?:(?:public|private|protected|internal|static|final|const|readonly)\s+)+(?:[\w<>[\],.?]+\s+)?(\w+)\s*(?::[^=]+)?=/, 'value'],
-    [/^()(?:[A-Z][\w<>?]*|void|int|double|bool|String|Future<[^>]*>)\s+(\w+)\s*\([^;]*$/, 'function'],
+    [
+      /^(\s*)(?:[\w@()]+\s+)*(?:class|interface|enum|struct|object|extension|protocol|trait|record|mixin)\s+(\w+)/,
+      'class',
+    ],
+    [
+      /^(\s*)(?:[\w@]+\s+)*(?:fun|func|function|def)\s+(?:<[^>]*>\s*)?(?:[\w<>?.]+\.)?(\w+)/,
+      'function',
+    ],
+    [
+      /^(\s*)(?:(?:public|private|protected|internal|static|final|abstract|override|async|virtual|sealed|synchronized|suspend|external)\s+)+[\w<>[\],.? ]+\s+(\w+)\s*\(/,
+      'function',
+    ],
+    [
+      /^(\s*)(?:(?:public|private|protected|internal|static|final|const|readonly)\s+)+(?:[\w<>[\],.?]+\s+)?(\w+)\s*(?::[^=]+)?=/,
+      'value',
+    ],
+    [
+      /^()(?:[A-Z][\w<>?]*|void|int|double|bool|String|Future<[^>]*>)\s+(\w+)\s*\([^;]*$/,
+      'function',
+    ],
   ],
   c: [
-    [/^()(?!return|else|typedef|#)(?:[\w*&:<>,]+\s+)+[*&]*((?:\w+::)?~?\w+)\s*\([^;]*$/, 'function'],
+    [
+      /^()(?!return|else|typedef|#)(?:[\w*&:<>,]+\s+)+[*&]*((?:\w+::)?~?\w+)\s*\([^;]*$/,
+      'function',
+    ],
     [/^(\s*)(?:typedef\s+)?(?:struct|enum|union|class|namespace)\s+(\w+)[^;]*$/, 'class'],
     [/^()#define\s+(\w+)/, 'value'],
   ],
@@ -174,11 +243,18 @@ export function symbols(text, p) {
       let depth = 0;
       let last = at;
       for (let i = at; i < m.length; i++) {
-        if (i > at && depth <= 0 && m[i].trim() && indentOf(m[i]) <= base && !/^\s*[)\]}]/.test(m[i])) {
+        if (
+          i > at &&
+          depth <= 0 &&
+          m[i].trim() &&
+          indentOf(m[i]) <= base &&
+          !/^\s*[)\]}]/.test(m[i])
+        ) {
           if (fam === 'rb' && /^\s*end\b/.test(m[i])) last = i;
           break;
         }
-        for (const c of m[i]) if ('([{'.includes(c)) depth++;
+        for (const c of m[i])
+          if ('([{'.includes(c)) depth++;
           else if (')]}'.includes(c)) depth--;
         if (m[i].trim()) last = i;
       }
@@ -244,7 +320,12 @@ export function symbols(text, p) {
         start: i + 1,
         end: stop + 1,
         sig: kind === 'function' || kind === 'method' ? params(sig, name) : '',
-        in: home?.kind === 'class' || (kind === 'method' && holds) ? home.name : fam === 'go' && /^\s*func\s*\(/.test(line) ? 'method' : '',
+        in:
+          home?.kind === 'class' || (kind === 'method' && holds)
+            ? home.name
+            : fam === 'go' && /^\s*func\s*\(/.test(line)
+              ? 'method'
+              : '',
       });
       break;
     }
@@ -287,8 +368,14 @@ export function paramNames(sig) {
     if ('([{<'.includes(c)) depth++;
     if (')]}>'.includes(c)) depth--;
     if (c === ',' && depth === 0) {
-      const t = cur.replace(/=(?!>).*$/s, '').replace(/^\s*(?:\.\.\.|this\b.*|mut\s+)/, '').trim();
-      const name = t.startsWith('{') || t.startsWith('[') ? t.replace(/:\s*[\w<>[\]| ]+$/, '') : /[\w$]+/.exec(t)?.[0];
+      const t = cur
+        .replace(/=(?!>).*$/s, '')
+        .replace(/^\s*(?:\.\.\.|this\b.*|mut\s+)/, '')
+        .trim();
+      const name =
+        t.startsWith('{') || t.startsWith('[')
+          ? t.replace(/:\s*[\w<>[\]| ]+$/, '')
+          : /[\w$]+/.exec(t)?.[0];
       if (name && !/^(self|cls)$/.test(name)) out.push(name);
       cur = '';
     } else cur += c;

@@ -245,6 +245,7 @@ export default function Settings({
             onChange={(e) => setSettings({ autoFallback: e.target.checked })}
           />
         </label>
+        {window.bento?.city && <ProjectsRow />}
         <DevicesRow />
         {REMOTE && <ThisDeviceRow />}
         {!REMOTE && (
@@ -540,6 +541,43 @@ function PackRow({ packs, onAddPack, onRemovePack }) {
         </button>
       </div>
       {msg && <div className={msg.ok ? 'set-note' : 'set-note bad'}>{msg.ok || msg.bad}</div>}
+    </div>
+  );
+}
+
+// Follow the projects you work on with Claude Code and Codex (My projects)
+function ProjectsRow() {
+  const [on, setOn] = useState(/** @type {boolean | null} */ (null));
+  useEffect(() => {
+    window.bento.city.get().then(
+      (c) => setOn(c.on),
+      () => {},
+    );
+  }, []);
+  return (
+    <div className="set-row">
+      <div>
+        <b>{t('Follow my projects')}</b>
+        <span>
+          {t(
+            'Reads the session logs Claude Code and Codex keep on this computer, to show what each request changed. Nothing is sent anywhere.',
+          )}
+        </span>
+      </div>
+      <button
+        className={`switch ${on ? 'on' : ''}`}
+        role="switch"
+        aria-checked={!!on}
+        aria-label={t('Follow my projects')}
+        disabled={on == null}
+        onClick={async () => {
+          const c = await window.bento.city.set(!on);
+          setOn(c.on);
+          dispatchEvent(new CustomEvent('bento:city', { detail: c }));
+        }}
+      >
+        <i />
+      </button>
     </div>
   );
 }

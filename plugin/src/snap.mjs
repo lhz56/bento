@@ -113,19 +113,37 @@ const env = () => ({
 const base = (id, root) => [
   `--git-dir=${gitDir(id)}`,
   ...(root ? [`--work-tree=${root}`] : []),
-  '-c', `core.hooksPath=${NUL}`,
-  '-c', 'core.autocrlf=false',
-  '-c', 'core.safecrlf=false',
-  '-c', 'core.fsmonitor=false',
-  '-c', 'core.quotepath=false',
-  '-c', 'gc.auto=0',
-  '-c', 'advice.addEmbeddedRepo=false',
-  '-c', 'core.bigFileThreshold=1m',
+  '-c',
+  `core.hooksPath=${NUL}`,
+  '-c',
+  'core.autocrlf=false',
+  '-c',
+  'core.safecrlf=false',
+  '-c',
+  'core.fsmonitor=false',
+  '-c',
+  'core.quotepath=false',
+  '-c',
+  'gc.auto=0',
+  '-c',
+  'advice.addEmbeddedRepo=false',
+  '-c',
+  'core.bigFileThreshold=1m',
 ];
 const git = (id, root, args, { ms = 60_000, input } = {}) =>
   new Promise((resolve, reject) => {
-    const child = execFile('git', [...base(id, root), ...args], { cwd: root || undefined, env: env(), timeout: ms, maxBuffer: 96 << 20, windowsHide: true }, (e, out, err) =>
-      e ? reject(Object.assign(new Error(String(err || e.message).split('\n')[0]), { killed: e.killed })) : resolve(out),
+    const child = execFile(
+      'git',
+      [...base(id, root), ...args],
+      { cwd: root || undefined, env: env(), timeout: ms, maxBuffer: 96 << 20, windowsHide: true },
+      (e, out, err) =>
+        e
+          ? reject(
+              Object.assign(new Error(String(err || e.message).split('\n')[0]), {
+                killed: e.killed,
+              }),
+            )
+          : resolve(out),
     );
     child.stdin.on('error', () => {});
     child.stdin.end(input || '');
@@ -134,7 +152,12 @@ const git = (id, root, args, { ms = 60_000, input } = {}) =>
 export const hasGit = () => {
   try {
     // (a Mac without Apple's tools has a git that only asks to install them: never let that window open)
-    if (process.platform === 'darwin' && execFileSync('/usr/bin/which', ['git'], { encoding: 'utf8', timeout: 4000 }).trim() === '/usr/bin/git') execFileSync('/usr/bin/xcode-select', ['-p'], { stdio: 'ignore', timeout: 4000 });
+    if (
+      process.platform === 'darwin' &&
+      execFileSync('/usr/bin/which', ['git'], { encoding: 'utf8', timeout: 4000 }).trim() ===
+        '/usr/bin/git'
+    )
+      execFileSync('/usr/bin/xcode-select', ['-p'], { stdio: 'ignore', timeout: 4000 });
     execFileSync('git', ['--version'], { stdio: 'ignore', timeout: 4000 });
     return true;
   } catch {
@@ -205,8 +228,11 @@ export const keep = async (id, name, tree) => {
 };
 export async function tidy(id, names) {
   const live = new Set(names);
-  const refs = (await git(id, null, ['for-each-ref', '--format=%(refname)', 'refs/bento'])).split('\n').filter(Boolean);
-  for (const r of refs) if (!live.has(r.replace('refs/bento/', ''))) await git(id, null, ['update-ref', '-d', r]);
+  const refs = (await git(id, null, ['for-each-ref', '--format=%(refname)', 'refs/bento']))
+    .split('\n')
+    .filter(Boolean);
+  for (const r of refs)
+    if (!live.has(r.replace('refs/bento/', ''))) await git(id, null, ['update-ref', '-d', r]);
   await git(id, null, ['gc', '-q', '--prune=1.day.ago'], { ms: 120_000 }).catch(() => {});
 }
 
@@ -216,7 +242,12 @@ export const fileAt = (id, tree, p) => git(id, null, ['show', `${tree}:${p}`]).c
 export async function filesAt(id, list) {
   if (!list.length) return [];
   const out = await new Promise((resolve, reject) => {
-    const child = execFile('git', [...base(id), 'cat-file', '--batch'], { env: env(), timeout: 30_000, maxBuffer: 96 << 20, encoding: 'buffer', windowsHide: true }, (e, o) => (e ? reject(e) : resolve(o)));
+    const child = execFile(
+      'git',
+      [...base(id), 'cat-file', '--batch'],
+      { env: env(), timeout: 30_000, maxBuffer: 96 << 20, encoding: 'buffer', windowsHide: true },
+      (e, o) => (e ? reject(e) : resolve(o)),
+    );
     child.stdin.on('error', () => {});
     child.stdin.end(list.map(([t, p]) => `${t}:${p}\n`).join(''));
   });
@@ -236,7 +267,8 @@ export async function filesAt(id, list) {
   }
   return texts;
 }
-export const listAt = async (id, tree) => (await git(id, null, ['ls-tree', '-r', '-z', '--name-only', tree])).split('\0').filter(Boolean);
+export const listAt = async (id, tree) =>
+  (await git(id, null, ['ls-tree', '-r', '-z', '--name-only', tree])).split('\0').filter(Boolean);
 
 /**
  * What changed between two moments.
@@ -245,7 +277,21 @@ export const listAt = async (id, tree) => (await git(id, null, ['ls-tree', '-r',
  */
 export async function diff(id, a, b) {
   if (a === b) return [];
-  return parseDiff(await git(id, null, ['diff-tree', '-r', '-p', '-M', '-U3', '--no-ext-diff', '--no-textconv', '--no-color', '--full-index', a, b]));
+  return parseDiff(
+    await git(id, null, [
+      'diff-tree',
+      '-r',
+      '-p',
+      '-M',
+      '-U3',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--no-color',
+      '--full-index',
+      a,
+      b,
+    ]),
+  );
 }
 /** Git's own diff, as files and lines @param {string} out */
 export function parseDiff(out) {
@@ -269,7 +315,8 @@ export function parseDiff(out) {
     } else if (!h && line.startsWith('rename to ')) f.p = line.slice(10);
     else if (!h && line.startsWith('Binary files')) f.binary = true;
     else if (!h && line.startsWith('+++ b/')) f.p = line.slice(6).replace(/\t$/, '');
-    else if (!h && line.startsWith('--- a/') && f.status === 'gone') f.p = line.slice(6).replace(/\t$/, '');
+    else if (!h && line.startsWith('--- a/') && f.status === 'gone')
+      f.p = line.slice(6).replace(/\t$/, '');
     else if (line.startsWith('@@ ')) {
       const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(line);
       oldLine = +m[1];

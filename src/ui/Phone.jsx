@@ -96,7 +96,7 @@ export function TabBar({ view, setView, onTop, away }) {
       inert={away || undefined}
       aria-hidden={away || undefined}
     >
-      {GROUPS.map((group) => (
+      {GROUPS.filter((g) => g.id !== 'yours').map((group) => (
         <button
           key={group.id}
           className={active === group.id ? 'on' : ''}

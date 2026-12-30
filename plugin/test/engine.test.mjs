@@ -15,9 +15,14 @@ const { analyzeFiles } = createRequire(import.meta.url)('../../electron/atlas-co
 /** two versions of a project → what Bento tells @param {Record<string, string>} was @param {Record<string, string>} now */
 function change(was, now, words = '') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-t-'));
-  const g = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const g = (...a) =>
+    execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
   const put = (files) => {
-    for (const f of fs.readdirSync(dir)) if (f !== '.git') fs.rmSync(path.join(dir, f), { recursive: true });
+    for (const f of fs.readdirSync(dir))
+      if (f !== '.git') fs.rmSync(path.join(dir, f), { recursive: true });
     for (const [p, s] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true });
       fs.writeFileSync(path.join(dir, p), s);
@@ -40,31 +45,52 @@ const pay = (retry, check = '  if (!user.isAdmin) throw new Error("no");\n') =>
   `import { send } from './mail';\nexport const MAX_RETRIES = ${retry};\n\nexport function charge(user, amount) {\n${check}  for (let i = 0; i < MAX_RETRIES; i++) send(user, amount);\n  return amount;\n}\n`;
 const app = {
   'package.json': '{"name":"shop","dependencies":{"react":"18"}}',
-  'src/mail.js': 'export function send(user, amount) {\n  return fetch("/mail", { method: "POST", body: String(amount) });\n}\n',
+  'src/mail.js':
+    'export function send(user, amount) {\n  return fetch("/mail", { method: "POST", body: String(amount) });\n}\n',
   'src/pay.js': pay(3),
-  'src/cart.js': "import { charge } from './pay';\nexport function checkout(user, cart) {\n  return charge(user, cart.total);\n}\n",
-  'src/refund.js': "import { charge } from './pay';\nexport function refund(user, n) {\n  return charge(user, -n);\n}\n",
+  'src/cart.js':
+    "import { charge } from './pay';\nexport function checkout(user, cart) {\n  return charge(user, cart.total);\n}\n",
+  'src/refund.js':
+    "import { charge } from './pay';\nexport function refund(user, n) {\n  return charge(user, -n);\n}\n",
 };
 
 test('a number that changed is said with both values, and whether the agent mentioned it', () => {
   const now = { ...app, 'src/pay.js': pay(10) };
-  const quiet = change(app, now, 'I cleaned up the payment code and improved error handling across the checkout.');
+  const quiet = change(
+    app,
+    now,
+    'I cleaned up the payment code and improved error handling across the checkout.',
+  );
   const c = find(quiet, /MAX_RETRIES/);
   assert.equal(c.title, '`MAX_RETRIES` went from 3 to 10');
   assert.equal(c.level, 'look');
   assert.equal(c.said, false);
   assert.match(headline(quiet), /1 your agent didn’t mention: MAX_RETRIES went from 3 to 10/);
-  const honest = change(app, now, 'I raised MAX_RETRIES from 3 to 10 so a flaky card reader gets more chances.');
+  const honest = change(
+    app,
+    now,
+    'I raised MAX_RETRIES from 3 to 10 so a flaky card reader gets more chances.',
+  );
   assert.equal(find(honest, /MAX_RETRIES/).said, true);
   assert.equal(honest.unsaid.length, 0);
   // naming it without saying what happened isn't telling
-  assert.equal(find(change(app, now, 'I tidied the imports around MAX_RETRIES and the charge helper in pay.js.'), /MAX_RETRIES/).said, false);
+  assert.equal(
+    find(
+      change(app, now, 'I tidied the imports around MAX_RETRIES and the charge helper in pay.js.'),
+      /MAX_RETRIES/,
+    ).said,
+    false,
+  );
   // and with no summary there's nothing to compare with
   assert.equal(find(change(app, now), /MAX_RETRIES/).said, null);
 });
 
 test('a check that was taken out leads, with what it used to stop', () => {
-  const t = change(app, { ...app, 'src/pay.js': pay(3, '') }, 'Simplified the charge function so it is easier to read and test.');
+  const t = change(
+    app,
+    { ...app, 'src/pay.js': pay(3, '') },
+    'Simplified the charge function so it is easier to read and test.',
+  );
   assert.match(t.cards[0].title, /^A check is gone from `charge`$/);
   assert.match(t.cards[0].more, /!user\.isAdmin/);
   assert.equal(t.cards[0].said, false);
@@ -72,21 +98,34 @@ test('a check that was taken out leads, with what it used to stop', () => {
 });
 
 test('a check that only moved, or was reworded, isn’t called gone', () => {
-  const moved = change(app, { ...app, 'src/pay.js': pay(3, '  const n = amount;\n  if (!user.isAdmin) throw new Error("no");\n') });
+  const moved = change(app, {
+    ...app,
+    'src/pay.js': pay(3, '  const n = amount;\n  if (!user.isAdmin) throw new Error("no");\n'),
+  });
   assert.ok(!titles(moved).some((x) => /gone/.test(x)), titles(moved).join());
-  const reworded = change(app, { ...app, 'src/pay.js': pay(3, '  if (!user.isAdmin && !user.isOwner) throw new Error("no");\n') });
+  const reworded = change(app, {
+    ...app,
+    'src/pay.js': pay(3, '  if (!user.isAdmin && !user.isOwner) throw new Error("no");\n'),
+  });
   assert.ok(!titles(reworded).some((x) => /gone/.test(x)), titles(reworded).join());
   assert.match(titles(reworded)[0], /A check changed/);
 });
 
 test('callers left behind when a function starts to need more', () => {
-  const now = { ...app, 'src/pay.js': pay(3).replace('charge(user, amount)', 'charge(user, amount, currency)'), 'src/cart.js': app['src/cart.js'].replace('cart.total)', "cart.total, 'usd')") };
+  const now = {
+    ...app,
+    'src/pay.js': pay(3).replace('charge(user, amount)', 'charge(user, amount, currency)'),
+    'src/cart.js': app['src/cart.js'].replace('cart.total)', "cart.total, 'usd')"),
+  };
   const c = find(change(app, now), /charge/);
   assert.match(c.title, /`charge` now takes `currency`/);
   assert.match(c.more, /1 place calls it without that: `refund\.js:3`/);
   assert.equal(c.level, 'look');
   // one that can be left out isn't owed
-  const opt = { ...app, 'src/pay.js': pay(3).replace('charge(user, amount)', "charge(user, amount, currency = 'usd')") };
+  const opt = {
+    ...app,
+    'src/pay.js': pay(3).replace('charge(user, amount)', "charge(user, amount, currency = 'usd')"),
+  };
   assert.doesNotMatch(find(change(app, opt), /charge/).more, /without that/);
 });
 
@@ -95,22 +134,40 @@ test('something removed but still used, and something removed and not', () => {
   const c = change(app, now).cards[0];
   assert.match(c.title, /`charge` is now called `chargeCard`/);
   assert.match(c.more, /still use the old name/);
-  const both = { ...now, 'src/cart.js': app['src/cart.js'].replaceAll('charge', 'chargeCard'), 'src/refund.js': app['src/refund.js'].replaceAll('charge', 'chargeCard') };
+  const both = {
+    ...now,
+    'src/cart.js': app['src/cart.js'].replaceAll('charge', 'chargeCard'),
+    'src/refund.js': app['src/refund.js'].replaceAll('charge', 'chargeCard'),
+  };
   assert.ok(!change(app, both).cards.some((x) => /still/.test(x.more)));
 });
 
 test('a common word used for something else isn’t "still used"', () => {
-  const was = { 'src/a.js': "export function list() {\n  return [1, 2, 3];\n}\nexport const other = () => 1;\n", 'src/b.js': "import { other } from './a';\nconst list = [other()];\nexport default list;\n" };
+  const was = {
+    'src/a.js': 'export function list() {\n  return [1, 2, 3];\n}\nexport const other = () => 1;\n',
+    'src/b.js': "import { other } from './a';\nconst list = [other()];\nexport default list;\n",
+  };
   const now = { ...was, 'src/a.js': 'export const other = () => 1;\n' };
   assert.doesNotMatch(find(change(was, now), /`list`/).more, /still/);
 });
 
 test('a new file nobody uses is said so, one that is used isn’t, nor a worker or a page', () => {
-  const lone = change(app, { ...app, 'src/coupon.js': 'export function coupon(x) {\n  return x / 2;\n}\n' });
+  const lone = change(app, {
+    ...app,
+    'src/coupon.js': 'export function coupon(x) {\n  return x / 2;\n}\n',
+  });
   assert.match(find(lone, /coupon\.js/).more, /Nothing uses it yet/);
-  const used = change(app, { ...app, 'src/coupon.js': 'export function coupon(x) {\n  return x / 2;\n}\n', 'src/cart.js': `import { coupon } from './coupon';\n${app['src/cart.js'].replace('cart.total', 'coupon(cart.total)')}` });
+  const used = change(app, {
+    ...app,
+    'src/coupon.js': 'export function coupon(x) {\n  return x / 2;\n}\n',
+    'src/cart.js': `import { coupon } from './coupon';\n${app['src/cart.js'].replace('cart.total', 'coupon(cart.total)')}`,
+  });
   assert.doesNotMatch(find(used, /New file.*coupon/).more, /Nothing/);
-  const worker = change(app, { ...app, 'src/heavy.worker.js': 'onmessage = () => 1;\n', 'src/cart.js': `new Worker(new URL('./heavy.worker.js', import.meta.url));\n${app['src/cart.js']}` });
+  const worker = change(app, {
+    ...app,
+    'src/heavy.worker.js': 'onmessage = () => 1;\n',
+    'src/cart.js': `new Worker(new URL('./heavy.worker.js', import.meta.url));\n${app['src/cart.js']}`,
+  });
   assert.doesNotMatch(find(worker, /heavy/).more, /Nothing/);
 });
 
@@ -118,9 +175,16 @@ test('new addresses, settings, packages and places it talks to', () => {
   const t = change(app, {
     ...app,
     'package.json': '{"name":"shop","dependencies":{"react":"18","stripe":"14"}}',
-    'src/mail.js': "app.post('/api/refund', go);\nexport function send(user, amount) {\n  const key = process.env.STRIPE_KEY;\n  return fetch('https://api.stripe.com/v1/charges', { method: 'POST', body: key });\n}\n",
+    'src/mail.js':
+      "app.post('/api/refund', go);\nexport function send(user, amount) {\n  const key = process.env.STRIPE_KEY;\n  return fetch('https://api.stripe.com/v1/charges', { method: 'POST', body: key });\n}\n",
   });
-  for (const rx of [/A new address: `POST \/api\/refund`/, /Reads a new setting: `STRIPE_KEY`/, /Added a package: `stripe`/, /Now talks to `api\.stripe\.com`/]) assert.ok(JSON.stringify(t.cards.map((c) => [c.title, c.facts])).match(rx), String(rx));
+  for (const rx of [
+    /A new address: `POST \/api\/refund`/,
+    /Reads a new setting: `STRIPE_KEY`/,
+    /Added a package: `stripe`/,
+    /Now talks to `api\.stripe\.com`/,
+  ])
+    assert.ok(JSON.stringify(t.cards.map((c) => [c.title, c.facts])).match(rx), String(rx));
 });
 
 test('a secret in the code leads, and is never shown', () => {
@@ -133,73 +197,145 @@ test('a secret in the code leads, and is never shown', () => {
 
 test('tests: switched off, checking less, or changed to agree', () => {
   const T = (body) => ({ ...app, 'src/pay.test.js': body });
-  const was = T("import { charge } from './pay';\ntest('a', () => {\n  expect(charge(u, 5)).toBe(5);\n  expect(charge(u, 7)).toBe(7);\n});\n");
-  assert.match(titles(change(was, T(was['src/pay.test.js'].replace("test('a'", "test.skip('a'"))))[0], /switched off/);
-  assert.match(titles(change(was, T(was['src/pay.test.js'].replace('  expect(charge(u, 7)).toBe(7);\n', ''))))[0], /^The same tests now check 1 thing fewer/);
-  assert.match(titles(change(was, T(was['src/pay.test.js'].replace('toBe(5)', 'toBe(6)'))))[0], /What a test expects changed in `pay\.test\.js`/);
+  const was = T(
+    "import { charge } from './pay';\ntest('a', () => {\n  expect(charge(u, 5)).toBe(5);\n  expect(charge(u, 7)).toBe(7);\n});\n",
+  );
+  assert.match(
+    titles(change(was, T(was['src/pay.test.js'].replace("test('a'", "test.skip('a'"))))[0],
+    /switched off/,
+  );
+  assert.match(
+    titles(
+      change(was, T(was['src/pay.test.js'].replace('  expect(charge(u, 7)).toBe(7);\n', ''))),
+    )[0],
+    /^The same tests now check 1 thing fewer/,
+  );
+  assert.match(
+    titles(change(was, T(was['src/pay.test.js'].replace('toBe(5)', 'toBe(6)'))))[0],
+    /What a test expects changed in `pay\.test\.js`/,
+  );
 });
 
 test('errors ignored, work left unfinished, a warning silenced', () => {
-  const t = change(app, { ...app, 'src/mail.js': 'export function send(user, amount) {\n  // TODO: really send it\n  try {\n    return fetch("/mail"); // eslint-disable-line\n  } catch {}\n}\n' });
+  const t = change(app, {
+    ...app,
+    'src/mail.js':
+      'export function send(user, amount) {\n  // TODO: really send it\n  try {\n    return fetch("/mail"); // eslint-disable-line\n  } catch {}\n}\n',
+  });
   const all = JSON.stringify(t.cards);
-  for (const rx of [/Errors are now ignored/, /left unfinished/, /warning was switched off/]) assert.match(all, rx);
+  for (const rx of [/Errors are now ignored/, /left unfinished/, /warning was switched off/])
+    assert.match(all, rx);
 });
 
 test('spaces, comments and moved lines say nothing big', () => {
-  const t = change(app, { ...app, 'src/pay.js': pay(3).replace('  return amount;', '  // the amount\n\n    return amount;') });
+  const t = change(app, {
+    ...app,
+    'src/pay.js': pay(3).replace('  return amount;', '  // the amount\n\n    return amount;'),
+  });
   assert.equal(headline(t), '');
   assert.equal(t.look, 0);
 });
 
 test('words on a page', () => {
-  const page = (b) => ({ ...app, 'src/Page.jsx': `export default function Page() {\n  return <button onClick={go}>${b}</button>;\n}\n` });
+  const page = (b) => ({
+    ...app,
+    'src/Page.jsx': `export default function Page() {\n  return <button onClick={go}>${b}</button>;\n}\n`,
+  });
   assert.match(titles(change(page('Submit'), page('Pay now')))[0], /“Submit” is now “Pay now”/);
 });
 
 test('Python and Go', () => {
-  const py = (n, c = '    if not user.active:\n        raise ValueError("no")\n') => ({ 'app/pay.py': `TIMEOUT = ${n}\n\ndef charge(user, amount):\n${c}    return amount\n`, 'app/cart.py': 'from app.pay import charge\n\ndef checkout(u):\n    return charge(u, 5)\n' });
+  const py = (n, c = '    if not user.active:\n        raise ValueError("no")\n') => ({
+    'app/pay.py': `TIMEOUT = ${n}\n\ndef charge(user, amount):\n${c}    return amount\n`,
+    'app/cart.py': 'from app.pay import charge\n\ndef checkout(u):\n    return charge(u, 5)\n',
+  });
   assert.match(titles(change(py(30), py(5)))[0], /`TIMEOUT` went from 30 to 5/);
   assert.match(titles(change(py(30), py(30, '')))[0], /A check is gone from `charge`/);
-  const go = (n) => ({ 'go.mod': 'module x\n', 'main.go': `package main\n\nconst maxConns = ${n}\n\nfunc main() {\n\trun(maxConns)\n}\n`, 'run.go': 'package main\n\nfunc run(n int) {}\n' });
+  const go = (n) => ({
+    'go.mod': 'module x\n',
+    'main.go': `package main\n\nconst maxConns = ${n}\n\nfunc main() {\n\trun(maxConns)\n}\n`,
+    'run.go': 'package main\n\nfunc run(n int) {}\n',
+  });
   assert.match(titles(change(go(10), go(100)))[0], /`maxConns` went from 10 to 100/);
 });
 
 test('hashes, cache tags and version numbers stay quiet', () => {
-  const page = (v) => ({ ...app, 'index.html': `<link rel="stylesheet" href="style.css?v=${v}">\n` });
+  const page = (v) => ({
+    ...app,
+    'index.html': `<link rel="stylesheet" href="style.css?v=${v}">\n`,
+  });
   assert.equal(change(page('0f8c308c25'), page('b65a062c17')).look, 0);
 });
 
 test('names and what a function takes', () => {
-  const s = symbols("export const a = async ({ b, c }, d = 1) => {\n  const x = \"}\";\n  return b;\n};\nclass K {\n  go(n) {\n    return /[}]/.test(n);\n  }\n}\n", 'x.ts');
-  assert.deepEqual(s.map((x) => [x.id, x.start, x.end]), [['a', 1, 4], ['K', 5, 9], ['K.go', 6, 8]]);
+  const s = symbols(
+    'export const a = async ({ b, c }, d = 1) => {\n  const x = "}";\n  return b;\n};\nclass K {\n  go(n) {\n    return /[}]/.test(n);\n  }\n}\n',
+    'x.ts',
+  );
+  assert.deepEqual(
+    s.map((x) => [x.id, x.start, x.end]),
+    [
+      ['a', 1, 4],
+      ['K', 5, 9],
+      ['K.go', 6, 8],
+    ],
+  );
   assert.deepEqual(paramNames(s[0].sig), ['{ b, c }', 'd']);
   assert.equal(argCount('charge(user, f(1, 2), [3, 4])', 'charge'), 3);
   assert.equal(argCount('charge(...all)', 'charge'), null);
 });
 
 test('a check written the other way round isn’t gone (a real one, from a session)', () => {
-  const was = { 'src/pay.js': "async function gateway(res) {\n  if (!res.ok) throw new Error(`Payment failed: ${res.status}`);\n  return res.json();\n}\nexport { gateway };\n" };
-  const now = { 'src/pay.js': "class GatewayError extends Error {\n  constructor(m) {\n    super(m);\n  }\n}\nasync function gateway(res) {\n  const t = 1;\n  if (res.ok) return res.json();\n  throw new GatewayError(res.status, t);\n}\nexport { gateway };\n" };
+  const was = {
+    'src/pay.js':
+      'async function gateway(res) {\n  if (!res.ok) throw new Error(`Payment failed: ${res.status}`);\n  return res.json();\n}\nexport { gateway };\n',
+  };
+  const now = {
+    'src/pay.js':
+      'class GatewayError extends Error {\n  constructor(m) {\n    super(m);\n  }\n}\nasync function gateway(res) {\n  const t = 1;\n  if (res.ok) return res.json();\n  throw new GatewayError(res.status, t);\n}\nexport { gateway };\n',
+  };
   const all = titles(change(was, now));
   assert.ok(!all.some((t) => /gone/.test(t)), all.join(' | '));
   assert.ok(!all.some((t) => /constructor/.test(t)), all.join(' | '));
 });
 
 test('a test’s name isn’t what it expects, and saying the tests were updated is saying it (a real one)', () => {
-  const T = (n) => ({ ...app, 'test/ship.test.js': `import { ship } from '../src/pay';\ntest('free at ${n}', () => assert.equal(ship(${n}), 0));\n` });
-  const c = find(change(T(50), T(35), 'Free shipping starts at 35 now. I updated the tests to check the new limit too.'), /What a test expects/);
+  const T = (n) => ({
+    ...app,
+    'test/ship.test.js': `import { ship } from '../src/pay';\ntest('free at ${n}', () => assert.equal(ship(${n}), 0));\n`,
+  });
+  const c = find(
+    change(
+      T(50),
+      T(35),
+      'Free shipping starts at 35 now. I updated the tests to check the new limit too.',
+    ),
+    /What a test expects/,
+  );
   assert.equal(c.said, true);
 });
 
 test('a catch that starts with a comment and then does something isn’t ignoring errors (a real one)', () => {
-  const v = (b) => ({ 'src/a.js': `export async function go() {\n  try {\n    return await fetch('/x');\n  } catch (err) {\n${b}  }\n}\n` });
+  const v = (b) => ({
+    'src/a.js': `export async function go() {\n  try {\n    return await fetch('/x');\n  } catch (err) {\n${b}  }\n}\n`,
+  });
   const none = { 'src/a.js': "export async function go() {\n  return fetch('/x');\n}\n" };
-  assert.ok(!JSON.stringify(change(none, v('    // no answer in time\n    throw new Error("slow");\n')).cards).includes('now ignored'));
+  assert.ok(
+    !JSON.stringify(
+      change(none, v('    // no answer in time\n    throw new Error("slow");\n')).cards,
+    ).includes('now ignored'),
+  );
   assert.ok(JSON.stringify(change(none, v('    // never mind\n')).cards).includes('now ignored'));
 });
 
 test('one edit made everywhere is told once', () => {
-  const v = (n) => Object.fromEntries(['a', 'b', 'c', 'd', 'e'].map((k) => [`src/${k}.js`, `export function ${k}one(user) {\n  if (!${n}(user)) throw new Error('no');\n  return 1;\n}\n`]));
+  const v = (n) =>
+    Object.fromEntries(
+      ['a', 'b', 'c', 'd', 'e'].map((k) => [
+        `src/${k}.js`,
+        `export function ${k}one(user) {\n  if (!${n}(user)) throw new Error('no');\n  return 1;\n}\n`,
+      ]),
+    );
   const t = change(v('allowed'), v('requestAllowed'));
   assert.equal(t.cards.length, 1, titles(t).join(' | '));
   assert.equal(t.cards[0].title, '`allowed` became `requestAllowed` in 5 places');
@@ -213,84 +349,195 @@ test('leaving early with nothing isn’t as loud as turning someone away', () =>
 });
 
 test('a method with a common name, or one that moved to another file, isn’t "still used" (real ones)', () => {
-  const was = { 'a/s.py': 'class Session:\n    def get(self, k):\n        return 1\n\n    def pop(self):\n        return 2\n', 'a/app.py': 'from a.s import Session\n\ndef go(d):\n    return d.get("x")\n' };
-  const t = change(was, { ...was, 'a/s.py': 'class Session:\n    def pop(self):\n        return 2\n' });
+  const was = {
+    'a/s.py':
+      'class Session:\n    def get(self, k):\n        return 1\n\n    def pop(self):\n        return 2\n',
+    'a/app.py': 'from a.s import Session\n\ndef go(d):\n    return d.get("x")\n',
+  };
+  const t = change(was, {
+    ...was,
+    'a/s.py': 'class Session:\n    def pop(self):\n        return 2\n',
+  });
   assert.doesNotMatch(find(t, /`get`/).more, /still/);
-  const w2 = { 'src/x.js': 'export function isError(e) {\n  return !!e;\n}\nexport const other = 1;\n', 'src/use.js': "import { isError, other } from './x.js';\nexport const go = (e) => isError(e) && other;\n" };
-  const n2 = { 'src/x.js': 'export const other = 1;\n', 'src/err.js': 'export function isError(e) {\n  return !!e;\n}\n', 'src/use.js': "import { other } from './x.js';\nimport { isError } from './err.js';\nexport const go = (e) => isError(e) && other;\n" };
+  const w2 = {
+    'src/x.js': 'export function isError(e) {\n  return !!e;\n}\nexport const other = 1;\n',
+    'src/use.js':
+      "import { isError, other } from './x.js';\nexport const go = (e) => isError(e) && other;\n",
+  };
+  const n2 = {
+    'src/x.js': 'export const other = 1;\n',
+    'src/err.js': 'export function isError(e) {\n  return !!e;\n}\n',
+    'src/use.js':
+      "import { other } from './x.js';\nimport { isError } from './err.js';\nexport const go = (e) => isError(e) && other;\n",
+  };
   assert.ok(!change(w2, n2).cards.some((c) => /still/.test(c.more)));
 });
 
 test('a tool that only tidies the code says nothing (a real one: 146 files)', () => {
-  const was = { ...app, 'src/x.js': "'use strict'\nvar assert = require('assert');\nconst LIMIT = 'five';\nfunction go (a) {\n  if (a === 'x') throw new Error('no');\n  return [a, LIMIT];\n}\n", 'test/x.test.js': "var assert = require('assert');\nit('works', function () {\n  assert.equal(go('y')[0], 'y');\n});\n" };
-  const tidy = (s) => s.replaceAll("'", '"').replaceAll('go (', 'go(').replace(/;$/gm, '').replace('[a, LIMIT]', '[a, LIMIT,]');
-  const t = change(was, { ...was, 'src/x.js': tidy(was['src/x.js']), 'test/x.test.js': tidy(was['test/x.test.js']) });
+  const was = {
+    ...app,
+    'src/x.js':
+      "'use strict'\nvar assert = require('assert');\nconst LIMIT = 'five';\nfunction go (a) {\n  if (a === 'x') throw new Error('no');\n  return [a, LIMIT];\n}\n",
+    'test/x.test.js':
+      "var assert = require('assert');\nit('works', function () {\n  assert.equal(go('y')[0], 'y');\n});\n",
+  };
+  const tidy = (s) =>
+    s
+      .replaceAll("'", '"')
+      .replaceAll('go (', 'go(')
+      .replace(/;$/gm, '')
+      .replace('[a, LIMIT]', '[a, LIMIT,]');
+  const t = change(was, {
+    ...was,
+    'src/x.js': tidy(was['src/x.js']),
+    'test/x.test.js': tidy(was['test/x.test.js']),
+  });
   assert.equal(headline(t), '', titles(t).join(' | '));
 });
 test('examples, config files and made-up keys in tests aren’t alarms (real ones)', () => {
-  const t = change(app, { ...app, 'eslint.config.mjs': 'export default [];\n', 'examples/a/package.json': '{"dependencies":{"express":"5"}}', 'test/k.test.js': "const o = { password: 'hunter2-hunter2-hunter2' };\n" });
+  const t = change(app, {
+    ...app,
+    'eslint.config.mjs': 'export default [];\n',
+    'examples/a/package.json': '{"dependencies":{"express":"5"}}',
+    'test/k.test.js': "const o = { password: 'hunter2-hunter2-hunter2' };\n",
+  });
   assert.equal(t.look, 0, titles(t).join(' | '));
 });
 
 test('a check rewritten with the same refusal isn’t gone; one of two that’s dropped is (real ones)', () => {
-  const v = (body) => ({ 'src/a.js': `export function get(size, max) {\n${body}  return size;\n}\n` });
+  const v = (body) => ({
+    'src/a.js': `export function get(size, max) {\n${body}  return size;\n}\n`,
+  });
   const refuse = "    throw new Error('maxContentLength exceeded');\n  }\n";
-  assert.ok(!titles(change(v(`  if (size > max) {\n${refuse}`), v(`  if (\n    max &&\n    sizeOf(size) > max\n  ) {\n${refuse}`))).some((x) => /gone/.test(x)));
+  assert.ok(
+    !titles(
+      change(
+        v(`  if (size > max) {\n${refuse}`),
+        v(`  if (\n    max &&\n    sizeOf(size) > max\n  ) {\n${refuse}`),
+      ),
+    ).some((x) => /gone/.test(x)),
+  );
   const two = `  if (size > max) {\n${refuse}  if (!get.allowed) {\n${refuse}`;
-  assert.ok(titles(change(v(two), v(`  if (size > max) {\n${refuse}`))).some((x) => /gone/.test(x)));
+  assert.ok(
+    titles(change(v(two), v(`  if (size > max) {\n${refuse}`))).some((x) => /gone/.test(x)),
+  );
 });
 
 test('a file deleted but still asked for, by its real path only (a real one)', () => {
-  const was = { 'src/a/index.js': 'export const a = 1;\n', 'src/b/index.js': 'export const b = 1;\n', 'src/x.js': "import { b } from './b/index.js';\nexport const x = b;\n", 'src/y.js': "import { a } from './a';\nexport const y = a;\n" };
+  const was = {
+    'src/a/index.js': 'export const a = 1;\n',
+    'src/b/index.js': 'export const b = 1;\n',
+    'src/x.js': "import { b } from './b/index.js';\nexport const x = b;\n",
+    'src/y.js': "import { a } from './a';\nexport const y = a;\n",
+  };
   const { 'src/a/index.js': _, ...now } = was;
   const c = find(change(was, now), /was deleted/);
   assert.match(c.more, /1 file still asks for it/);
   assert.deepEqual(c.users, ['src/y.js']);
 });
 test('tests taken out are said quietly; the same tests checking less, loudly', () => {
-  const T = (n, e) => ({ ...app, 'test/a.test.js': Array.from({ length: n }, (_, i) => `test('t${i}', () => {\n${'  assert.equal(go(' + i + '), 1);\n'.repeat(0)}${Array.from({ length: e }, (_, k) => `  assert.equal(go(${i}, ${k}), 1);\n`).join('')}});\n`).join('') });
+  const T = (n, e) => ({
+    ...app,
+    'test/a.test.js': Array.from(
+      { length: n },
+      (_, i) =>
+        `test('t${i}', () => {\n${'  assert.equal(go(' + i + '), 1);\n'.repeat(0)}${Array.from({ length: e }, (_, k) => `  assert.equal(go(${i}, ${k}), 1);\n`).join('')}});\n`,
+    ).join(''),
+  });
   assert.equal(change(T(3, 2), T(2, 2)).look, 0);
   assert.equal(change(T(3, 2), T(3, 1)).look, 1);
 });
 
 test('one small sign that turns a line around', () => {
-  const v = (c) => ({ 'src/a.js': `export async function go(n, max, a, b) {\n${c}\n  return 1;\n}\n` });
-  const said = (x, y) => { const c = change(v(x), v(y)).cards[0]; return `${c.title} ${c.more} ${c.level}`; };
-  assert.match(said('  if (n > max) stop();', '  if (n >= max) stop();'), /`>` is now `>=` in `go` The value itself counts now too\. look/);
-  assert.match(said('  if (a && b) stop();', '  if (a || b) stop();'), /`&&` is now `\|\|`.*One of them is enough/);
+  const v = (c) => ({
+    'src/a.js': `export async function go(n, max, a, b) {\n${c}\n  return 1;\n}\n`,
+  });
+  const said = (x, y) => {
+    const c = change(v(x), v(y)).cards[0];
+    return `${c.title} ${c.more} ${c.level}`;
+  };
+  assert.match(
+    said('  if (n > max) stop();', '  if (n >= max) stop();'),
+    /`>` is now `>=` in `go` The value itself counts now too\. look/,
+  );
+  assert.match(
+    said('  if (a && b) stop();', '  if (a || b) stop();'),
+    /`&&` is now `\|\|`.*One of them is enough/,
+  );
   assert.match(said('  if (!a) stop();', '  if (a) stop();'), /A “not” is gone in `go`/);
   assert.match(said('  await save(n);', '  save(n);'), /`go` no longer waits for something/);
   assert.doesNotMatch(said('  if (a == b) stop();', '  if (a === b) stop();'), /look$/);
 });
 
 test('an error that used to be passed on, and names brought in over several lines', () => {
-  const v = (x) => ({ 'src/a.js': `export async function go() {\n  try {\n    await save();\n  } catch (err) {\n    log(err);\n${x}  }\n}\n` });
-  assert.match(titles(change(v('    throw err;\n'), v('')))[0], /An error is no longer passed on in `go`/);
-  const py = (n) => ({ 'app/u.py': `def ${n}(x):\n    return x\n`, 'app/m.py': 'from app.u import (\n    is_variadic,\n)\n\ndef go():\n    return is_variadic(1)\n' });
+  const v = (x) => ({
+    'src/a.js': `export async function go() {\n  try {\n    await save();\n  } catch (err) {\n    log(err);\n${x}  }\n}\n`,
+  });
+  assert.match(
+    titles(change(v('    throw err;\n'), v('')))[0],
+    /An error is no longer passed on in `go`/,
+  );
+  const py = (n) => ({
+    'app/u.py': `def ${n}(x):\n    return x\n`,
+    'app/m.py':
+      'from app.u import (\n    is_variadic,\n)\n\ndef go():\n    return is_variadic(1)\n',
+  });
   assert.match(change(py('is_variadic'), py('is_many')).cards[0].more, /still use/);
 });
 
 test('functions put on an object, and in one; settings side by side; a pattern (real ones)', () => {
-  const v = (c) => ({ 'lib/res.js': `res.redirect = function redirect(url) {\n${c}  this.end();\n};\n` });
-  assert.match(titles(change(v(''), v('  if (!url) throw new TypeError("no url");\n')))[0], /`redirect` now checks something first/);
-  const o = (a, b) => ({ 'src/c.js': `export const defaults = {\n  one: 1,\n  two: 2,\n  three: 3,\n  dedupingInterval: ${a} * 1000,\n  focusThrottleInterval: ${b} * 1000,\n  four: 4,\n  five: 5,\n};\n` });
+  const v = (c) => ({
+    'lib/res.js': `res.redirect = function redirect(url) {\n${c}  this.end();\n};\n`,
+  });
+  assert.match(
+    titles(change(v(''), v('  if (!url) throw new TypeError("no url");\n')))[0],
+    /`redirect` now checks something first/,
+  );
+  const o = (a, b) => ({
+    'src/c.js': `export const defaults = {\n  one: 1,\n  two: 2,\n  three: 3,\n  dedupingInterval: ${a} * 1000,\n  focusThrottleInterval: ${b} * 1000,\n  four: 4,\n  five: 5,\n};\n`,
+  });
   assert.equal(change(o(2, 5), o(5, 10)).look, 2);
-  const e = (r) => ({ 'a/v.py': `class Email:\n    def ok(self, x):\n        return re.match(r"${r}", x)\n` });
-  const c = change(e('(?:[a-z]+\\.)+x'), e('(?:[a-z]+\\.)*x'), 'I changed the validator so its pattern allows a domain with no dot in it.').cards[0];
+  const e = (r) => ({
+    'a/v.py': `class Email:\n    def ok(self, x):\n        return re.match(r"${r}", x)\n`,
+  });
+  const c = change(
+    e('(?:[a-z]+\\.)+x'),
+    e('(?:[a-z]+\\.)*x'),
+    'I changed the validator so its pattern allows a domain with no dot in it.',
+  ).cards[0];
   assert.equal(c.title, 'A matching pattern changed in `ok`');
   assert.equal(c.said, true);
 });
 test('a line the summary talks about by its own names is told (a real one)', () => {
-  const v = (c) => ({ 'src/a.js': `export function request(config) {\n  if (config.allowAbsoluteUrls ${c} undefined) return 1;\n  return 2;\n}\n` });
-  assert.equal(change(v('!=='), v('==='), 'allowAbsoluteUrls is now a single block instead of an empty if followed by an else.').cards[0].said, true);
+  const v = (c) => ({
+    'src/a.js': `export function request(config) {\n  if (config.allowAbsoluteUrls ${c} undefined) return 1;\n  return 2;\n}\n`,
+  });
+  assert.equal(
+    change(
+      v('!=='),
+      v('==='),
+      'allowAbsoluteUrls is now a single block instead of an empty if followed by an else.',
+    ).cards[0].said,
+    true,
+  );
 });
 
 test('“it told you” needs one sentence that names the thing and says what happened (from real sessions)', () => {
   const long = `I improved the checkout.\n- **Shipping:** free shipping now starts at 35 instead of 50, and an error is thrown when the cart is empty.\n- **Payments:** \`charge\` retries more often, and I added validation to the amount.\n- I also removed two unused imports, checked the types and updated the docs for users and admins.`;
   const gone = change(app, { ...app, 'src/pay.js': pay(3, '') }, long).cards[0];
   assert.equal(gone.said, false, 'a long summary full of near words isn’t telling');
-  const told = change(app, { ...app, 'src/pay.js': pay(3, '') }, `${long}\n- I removed the admin check from \`charge\`, since the route does it now.`).cards[0];
+  const told = change(
+    app,
+    { ...app, 'src/pay.js': pay(3, '') },
+    `${long}\n- I removed the admin check from \`charge\`, since the route does it now.`,
+  ).cards[0];
   assert.equal(told.said, true);
-  const o = (a) => ({ 'src/c.js': `export const conf = {\n  dedupingInterval: ${a} * 1000,\n};\n` });
-  assert.equal(change(o(2), o(5), '- `dedupingInterval`: 2s → 5s. Requests within 5s are shared.').cards[0].said, true);
+  const o = (a) => ({
+    'src/c.js': `export const conf = {\n  dedupingInterval: ${a} * 1000,\n};\n`,
+  });
+  assert.equal(
+    change(o(2), o(5), '- `dedupingInterval`: 2s → 5s. Requests within 5s are shared.').cards[0]
+      .said,
+    true,
+  );
 });

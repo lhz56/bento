@@ -48,6 +48,23 @@ contextBridge.exposeInMainWorld('bento', {
       }),
     forget: () => call('local:forget'),
   },
+  // your projects as a city, and what your agents change in them (ipc/city.cjs)
+  city: {
+    get: () => call('city:get'),
+    set: (on) => call('city:set', on === true),
+    open: (o) =>
+      call('city:open', {
+        id: String(o?.id),
+        p: String(o?.p),
+        line: Number(o?.line) || 1,
+        editor: String(o?.editor),
+      }),
+    onEvent(fn) {
+      const h = (_e, x) => fn(x);
+      ipcRenderer.on('city:event', h);
+      return () => ipcRenderer.removeListener('city:event', h);
+    },
+  },
   exportLesson: (l) => call('lesson:export', l),
   saveWeb: (html, title) => call('web:save', html, title),
   publishWeb: (html, title) => call('web:publish', html, title),

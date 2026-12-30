@@ -12,8 +12,18 @@ import { opensPr, pullRequest } from './pr.mjs';
 
 const HOME = os.homedir();
 const PLACES = () => [
-  { agent: 'claude', dir: process.env.BENTO_CLAUDE_LOGS || path.join(process.env.CLAUDE_CONFIG_DIR || path.join(HOME, '.claude'), 'projects') },
-  { agent: 'codex', dir: process.env.BENTO_CODEX_LOGS || path.join(process.env.CODEX_HOME || path.join(HOME, '.codex'), 'sessions') },
+  {
+    agent: 'claude',
+    dir:
+      process.env.BENTO_CLAUDE_LOGS ||
+      path.join(process.env.CLAUDE_CONFIG_DIR || path.join(HOME, '.claude'), 'projects'),
+  },
+  {
+    agent: 'codex',
+    dir:
+      process.env.BENTO_CODEX_LOGS ||
+      path.join(process.env.CODEX_HOME || path.join(HOME, '.codex'), 'sessions'),
+  },
 ];
 const TAIL = 512 * 1024;
 const FRESH = 36 * 3600_000;
@@ -24,8 +34,28 @@ export function projectAt(p) {
   // (a file about to be made: the closest folder that's there)
   for (let i = 0; i < 12 && !isDir(dir); i++) dir = path.dirname(dir);
   const root = store.rootOf(dir);
-  if (!root || (!process.env.BENTO_WATCH_ANY && [os.tmpdir(), '/tmp', '/private/tmp', '/private/var/folders'].some((t) => root === t || root.startsWith(`${t}${path.sep}`)))) return null;
-  return ['.git', 'package.json', 'pyproject.toml', 'Cargo.toml', 'go.mod', 'requirements.txt', 'index.html', 'Gemfile', 'composer.json', 'pom.xml'].some((f) => fs.existsSync(path.join(root, f))) ? root : null;
+  if (
+    !root ||
+    (!process.env.BENTO_WATCH_ANY &&
+      [os.tmpdir(), '/tmp', '/private/tmp', '/private/var/folders'].some(
+        (t) => root === t || root.startsWith(`${t}${path.sep}`),
+      ))
+  )
+    return null;
+  return [
+    '.git',
+    'package.json',
+    'pyproject.toml',
+    'Cargo.toml',
+    'go.mod',
+    'requirements.txt',
+    'index.html',
+    'Gemfile',
+    'composer.json',
+    'pom.xml',
+  ].some((f) => fs.existsSync(path.join(root, f)))
+    ? root
+    : null;
 }
 const isDir = (p) => {
   try {
@@ -38,19 +68,59 @@ const isDir = (p) => {
 function placesIn(input, cwd) {
   if (!input) return [];
   const out = [];
-  if (typeof input === 'object') for (const k of ['file_path', 'notebook_path', 'path', 'workdir', 'cwd']) if (typeof input[k] === 'string') out.push(input[k]);
-  const text = typeof input === 'string' ? input : [input.command, input.cmd].flat().filter((x) => typeof x === 'string').join(' ');
-  for (const m of text.slice(0, 20_000).matchAll(/(?:^|[\s;&|("'`])(?:cd|git -C)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|)"'`]+))|\*\*\* (?:Update|Add|Delete) File: (.+)|"(?:workdir|cwd)"\s*:\s*"([^"]+)"/g)) out.push(m[1] || m[2] || m[3] || m[4] || m[5]);
-  return out.map((p) => p.trim().replace(/^~(?=\/|$)/, HOME).replace(/\\ /g, ' ')).map((p) => (path.isAbsolute(p) ? p : cwd ? path.resolve(cwd, p) : '')).filter((p) => p && !/[$*`]/.test(p));
+  if (typeof input === 'object')
+    for (const k of ['file_path', 'notebook_path', 'path', 'workdir', 'cwd'])
+      if (typeof input[k] === 'string') out.push(input[k]);
+  const text =
+    typeof input === 'string'
+      ? input
+      : [input.command, input.cmd]
+          .flat()
+          .filter((x) => typeof x === 'string')
+          .join(' ');
+  for (const m of text
+    .slice(0, 20_000)
+    .matchAll(
+      /(?:^|[\s;&|("'`])(?:cd|git -C)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|)"'`]+))|\*\*\* (?:Update|Add|Delete) File: (.+)|"(?:workdir|cwd)"\s*:\s*"([^"]+)"/g,
+    ))
+    out.push(m[1] || m[2] || m[3] || m[4] || m[5]);
+  return out
+    .map((p) =>
+      p
+        .trim()
+        .replace(/^~(?=\/|$)/, HOME)
+        .replace(/\\ /g, ' '),
+    )
+    .map((p) => (path.isAbsolute(p) ? p : cwd ? path.resolve(cwd, p) : ''))
+    .filter((p) => p && !/[$*`]/.test(p));
 }
-const textOf = (content) => (typeof content === 'string' ? content : Array.isArray(content) ? content.filter((x) => x?.type === 'text' || x?.type === 'input_text' || x?.type === 'output_text').map((x) => x.text).join('\n') : '');
+const textOf = (content) =>
+  typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content
+          .filter(
+            (x) => x?.type === 'text' || x?.type === 'input_text' || x?.type === 'output_text',
+          )
+          .map((x) => x.text)
+          .join('\n')
+      : '';
 
 /**
  * What a session is doing, from its log. `act` is told: start(prompt), at(path), say(words), done(words), pr(call).
  * @param {{ start(p: string): void, place(p: string): void, asked(p: string): void, done(words: string): void, pr(c: any): void }} act
  */
 export function reader(agent, act) {
-  const s = { id: '', cwd: '', open: false, prompt: '', words: '', msg: '', calls: new Map(), skip: false };
+  const s = {
+    id: '',
+    cwd: '',
+    open: false,
+    prompt: '',
+    words: '',
+    msg: '',
+    calls: new Map(),
+    skip: false,
+  };
   const start = (prompt) => {
     s.open = true;
     s.prompt = prompt;
@@ -79,13 +149,20 @@ export function reader(agent, act) {
     if (j.cwd) s.cwd = j.cwd;
     const m = j.message || {};
     if (j.type === 'user') {
-      const results = Array.isArray(m.content) ? m.content.filter((x) => x?.type === 'tool_result') : [];
+      const results = Array.isArray(m.content)
+        ? m.content.filter((x) => x?.type === 'tool_result')
+        : [];
       for (const r of results) answer(r.tool_use_id, textOf(r.content));
       if (results.length || j.isMeta) return;
       const text = textOf(m.content).trim();
       if (/^\[Request interrupted/.test(text)) return done('');
       // (a command that runs in Claude Code itself, like /clear, asks nobody for anything)
-      if (!text || /^<(local-command|command-name|command-message|bash-)/.test(text) || j.isCompactSummary) return;
+      if (
+        !text ||
+        /^<(local-command|command-name|command-message|bash-)/.test(text) ||
+        j.isCompactSummary
+      )
+        return;
       start(j.origin?.kind && j.origin.kind !== 'human' ? s.prompt : text);
     } else {
       if (m.id !== s.msg) {
@@ -95,7 +172,11 @@ export function reader(agent, act) {
       const blocks = Array.isArray(m.content) ? m.content : [];
       s.words = [s.words, textOf(blocks)].filter(Boolean).join('\n');
       for (const b of blocks) if (b?.type === 'tool_use') call(b.id, b.name, b.input);
-      if (['end_turn', 'stop_sequence', 'max_tokens', 'refusal'].includes(m.stop_reason) && textOf(blocks)) done(s.words);
+      if (
+        ['end_turn', 'stop_sequence', 'max_tokens', 'refusal'].includes(m.stop_reason) &&
+        textOf(blocks)
+      )
+        done(s.words);
     }
   };
   const codex = (j) => {
@@ -113,14 +194,19 @@ export function reader(agent, act) {
       else if (p.type === 'turn_aborted') done('');
     } else if (j.type === 'response_item') {
       if (p.type === 'message' && p.role === 'user') ask(textOf(p.content));
-      else if (p.type === 'function_call' || p.type === 'custom_tool_call' || p.type === 'local_shell_call') {
+      else if (
+        p.type === 'function_call' ||
+        p.type === 'custom_tool_call' ||
+        p.type === 'local_shell_call'
+      ) {
         let input = p.input ?? p.arguments ?? p.action ?? '';
         if (typeof input === 'string' && input[0] === '{')
           try {
             input = JSON.parse(input);
           } catch {}
         call(p.call_id, p.name, input);
-      } else if (p.type === 'function_call_output' || p.type === 'custom_tool_call_output') answer(p.call_id, typeof p.output === 'string' ? p.output : JSON.stringify(p.output || ''));
+      } else if (p.type === 'function_call_output' || p.type === 'custom_tool_call_output')
+        answer(p.call_id, typeof p.output === 'string' ? p.output : JSON.stringify(p.output || ''));
     }
   };
   const ask = (text) => {
@@ -151,7 +237,20 @@ export function watch({ on = () => {} } = {}) {
   const quiet = (e) => process.env.BENTO_DEBUG && console.error(e);
 
   function follow(agent, file) {
-    const f = { agent, file, at: 0, rest: '', roots: new Map(), line: Promise.resolve(), live: false, timer: null, reading: false, again: false, used: Date.now(), prs: [] };
+    const f = {
+      agent,
+      file,
+      at: 0,
+      rest: '',
+      roots: new Map(),
+      line: Promise.resolve(),
+      live: false,
+      timer: null,
+      reading: false,
+      again: false,
+      used: Date.now(),
+      prs: [],
+    };
     // one thing at a time in a session, in the order it happened
     const next = (fn) => (f.line = f.line.then(() => (stopped ? null : fn())).catch(quiet));
     const begin = (root) =>
@@ -177,7 +276,10 @@ export function watch({ on = () => {} } = {}) {
       },
       place: use,
       asked(prompt) {
-        if (f.live) next(() => [...f.roots.keys()].forEach((root) => store.ask(store.idOf(root), r.s.id, prompt)));
+        if (f.live)
+          next(() =>
+            [...f.roots.keys()].forEach((root) => store.ask(store.idOf(root), r.s.id, prompt)),
+          );
       },
       pr(c) {
         if (f.live) f.prs.push(c);
@@ -198,7 +300,14 @@ export function watch({ on = () => {} } = {}) {
             next(async () => {
               const root = projectAt(placesIn(c.tool_input, c.cwd).at(-1) || c.cwd);
               const pr = root && (await pullRequest(c));
-              const d = pr && (await work.branch({ cwd: root, base: pr.base, words: [pr.title, pr.body].filter(Boolean).join('\n\n'), pr: { url: pr.url, number: pr.number, title: pr.title } }));
+              const d =
+                pr &&
+                (await work.branch({
+                  cwd: root,
+                  base: pr.base,
+                  words: [pr.title, pr.body].filter(Boolean).join('\n\n'),
+                  pr: { url: pr.url, number: pr.number, title: pr.title },
+                }));
               if (d) on({ type: 'pr', project: d.project, card: card(d), agent });
             });
         }, 900);
@@ -223,8 +332,11 @@ export function watch({ on = () => {} } = {}) {
           const n = fs.readSync(fd, buf, 0, Math.min(buf.length, size - f.at), f.at);
           if (!n) break;
           f.at += n;
-          f.rest = f.rest.length ? Buffer.concat([f.rest, buf.subarray(0, n)]) : Buffer.from(buf.subarray(0, n));
-          for (let i; (i = f.rest.indexOf(10)) >= 0; f.rest = f.rest.subarray(i + 1)) if (i) f.r.line(f.rest.toString('utf8', 0, i));
+          f.rest = f.rest.length
+            ? Buffer.concat([f.rest, buf.subarray(0, n)])
+            : Buffer.from(buf.subarray(0, n));
+          for (let i; (i = f.rest.indexOf(10)) >= 0; f.rest = f.rest.subarray(i + 1))
+            if (i) f.r.line(f.rest.toString('utf8', 0, i));
           // (a line that never ends isn't one of theirs)
           if (f.rest.length > 64 << 20) f.rest = '';
         }
@@ -261,7 +373,11 @@ export function watch({ on = () => {} } = {}) {
     read(f);
     f.live = true;
     // it's in the middle of something: from here on is what can be told
-    if (f.r.s.open) for (const root of f.roots.keys()) work.begin({ cwd: root, session: f.r.s.id, prompt: f.r.s.prompt, agent }).then((p) => p && on({ type: 'work', project: p, agent }), quiet);
+    if (f.r.s.open)
+      for (const root of f.roots.keys())
+        work
+          .begin({ cwd: root, session: f.r.s.id, prompt: f.r.s.prompt, agent })
+          .then((p) => p && on({ type: 'work', project: p, agent }), quiet);
     return f;
   }
   const since = Date.now();
@@ -312,7 +428,11 @@ export function watch({ on = () => {} } = {}) {
     for (const f of recent(dir, 2 * 3600_000).slice(0, 40)) join(agent, f);
     let told = false;
     try {
-      const w = fs.watch(dir, { recursive: true, persistent: true }, (_e, name) => name && changed(agent, path.join(dir, String(name))));
+      const w = fs.watch(
+        dir,
+        { recursive: true, persistent: true },
+        (_e, name) => name && changed(agent, path.join(dir, String(name))),
+      );
       w.on('error', quiet);
       watchers.push(w);
       told = true;
@@ -320,7 +440,10 @@ export function watch({ on = () => {} } = {}) {
       quiet(e);
     }
     // (and look now and then all the same: a computer waking up can miss some)
-    const t = setInterval(() => recent(dir, told ? 90_000 : 600_000).forEach((f) => changed(agent, f)), told ? 20_000 : 2500);
+    const t = setInterval(
+      () => recent(dir, told ? 90_000 : 600_000).forEach((f) => changed(agent, f)),
+      told ? 20_000 : 2500,
+    );
     watchers.push({ close: () => clearInterval(t) });
   }
   const tidy = setInterval(() => {

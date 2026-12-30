@@ -45,6 +45,7 @@ import {
   useSettings,
   useShortcuts,
   useStarters,
+  useYourProjects,
   RACE_LESSONS,
   settle,
 } from './hooks/index.js';
@@ -72,6 +73,7 @@ const Onboarding = lazy(() => import('./ui/Onboarding.jsx'));
 // background: by the time one is opened it's usually here)
 const SCREENS = {
   AtlasScreen: () => import('./screens/AtlasScreen.jsx'),
+  CityScreen: () => import('./screens/CityScreen.jsx'),
   Compare: () => import('./ui/Compare.jsx'),
   Path: () => import('./ui/Path.jsx'),
   Playgrounds: () => import('./ui/Playgrounds.jsx'),
@@ -88,6 +90,7 @@ if (typeof location !== 'undefined') {
   if (/[?&](daily|puzzle|design)=/.test(link)) SCREENS.Puzzles().catch(() => {});
 }
 const AtlasScreen = lazy(SCREENS.AtlasScreen);
+const CityScreen = lazy(SCREENS.CityScreen);
 const Compare = lazy(SCREENS.Compare);
 const Path = lazy(SCREENS.Path);
 const Playgrounds = lazy(SCREENS.Playgrounds);
@@ -304,7 +307,8 @@ export default function App() {
     settings,
   });
 
-  useDeepLinks({ askLesson, openRepo, openRepoAt, openSite });
+  const yours = useYourProjects({ view, setViewRaw });
+  useDeepLinks({ askLesson, openRepo, openRepoAt, openSite, openCity: yours.open });
   const { altFor, altModel, newScratch, openDaily, readIdea } = useStarters({
     askLesson,
     cancels,
@@ -678,6 +682,7 @@ export default function App() {
           setDrawer(false);
         }}
         siteKey={siteKey}
+        yours={yours.dot}
       />
       {/* (the tips point at a Mac's controls, often on the other side of a phone's Lesson | Code switch) */}
       {onb == null && !phone && view === 'lesson' && current && (
@@ -1292,6 +1297,9 @@ export default function App() {
                 stopReading,
               }}
             />
+          )}
+          {view === 'yours' && (
+            <CityScreen city={yours.city} setCity={yours.setCity} go={yours.go} />
           )}
           {view === 'lesson' && current && (
             <LessonScreen

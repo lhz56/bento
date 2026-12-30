@@ -251,6 +251,11 @@ protocol.registerSchemesAsPrivileged([
     },
   },
   { scheme: 'play', privileges: { standard: true, secure: true } },
+  // your projects as a city (ipc/city.cjs), in a frame of its own
+  {
+    scheme: 'city',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+  },
 ]);
 
 // Lesson code (running in a worker) reaches the web through here, like a script on your Mac would:
@@ -544,6 +549,7 @@ app.whenReady().then(async () => {
       },
     });
   });
+  protocol.handle('city', (req) => ctx.serveCity(req));
   protocol.handle('app', async (req) => {
     const url = new URL(req.url);
     if (url.pathname === '/__net') return netProxy(req, url);
@@ -753,3 +759,4 @@ ctx.add(require('./ipc/store.cjs')(ctx));
 ctx.add(require('./ipc/search.cjs')(ctx));
 ctx.add(require('./ipc/devices.cjs')(ctx));
 ctx.add(require('./ipc/agent.cjs')(ctx));
+ctx.add(require('./ipc/city.cjs')(ctx));

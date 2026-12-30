@@ -11,13 +11,19 @@ import { fileURLToPath } from 'node:url';
 
 const B = path.join(path.dirname(fileURLToPath(import.meta.url)), '../dist/bento.mjs');
 const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-flow-')));
-const env = { ...process.env, BENTO_HOME: path.join(base, 'home'), BENTO_NO_OPEN: '1', BENTO_PORT: '4811' };
+const env = {
+  ...process.env,
+  BENTO_HOME: path.join(base, 'home'),
+  BENTO_NO_OPEN: '1',
+  BENTO_PORT: '4811',
+};
 const app = path.join(base, 'my shop');
 const put = (p, s) => {
   fs.mkdirSync(path.dirname(path.join(app, p)), { recursive: true });
   fs.writeFileSync(path.join(app, p), s);
 };
-const run = (args, input = '', cwd = app) => execFileSync(process.execPath, [B, ...args], { env, input, cwd, encoding: 'utf8' });
+const run = (args, input = '', cwd = app) =>
+  execFileSync(process.execPath, [B, ...args], { env, input, cwd, encoding: 'utf8' });
 const hook = (what, more) => {
   const out = run(['hook', what], JSON.stringify({ session_id: 's1', cwd: app, ...more }));
   return out ? JSON.parse(out) : null;
@@ -41,18 +47,28 @@ after(() => {
 });
 
 put('package.json', '{"name":"shop"}');
-put('src/pay.js', 'export const MAX = 3;\nexport function charge(u, n) {\n  if (!u.ok) throw new Error("no");\n  return n;\n}\n');
+put(
+  'src/pay.js',
+  'export const MAX = 3;\nexport function charge(u, n) {\n  if (!u.ok) throw new Error("no");\n  return n;\n}\n',
+);
 put('src/cart.js', "import { charge } from './pay.js';\nexport const go = (u) => charge(u, 5);\n");
 put('.env', 'KEY=very-private-value-123456\n');
 execFileSync('git', ['init', '-q'], { cwd: app });
-const gitBefore = () => execFileSync('find', ['.git', '-type', 'f'], { cwd: app, encoding: 'utf8' }).split('\n').sort().join();
+const gitBefore = () =>
+  execFileSync('find', ['.git', '-type', 'f'], { cwd: app, encoding: 'utf8' })
+    .split('\n')
+    .sort()
+    .join();
 let first = '';
 let url = '';
 let cookie = '';
 
 test('a new project is noticed once, and the project’s own Git isn’t touched', () => {
   first = gitBefore();
-  assert.match(hook('prompt', { prompt: 'raise the limit' }).systemMessage, /Bento can see my shop now/);
+  assert.match(
+    hook('prompt', { prompt: 'raise the limit' }).systemMessage,
+    /Bento can see my shop now/,
+  );
   assert.equal(hook('prompt', { prompt: 'raise the limit' }), null);
   assert.equal(gitBefore(), first);
 });
@@ -62,8 +78,13 @@ test('nothing changed: nothing said', () => {
 test('when the agent finishes, one line says what it left out', () => {
   hook('prompt', { prompt: 'raise the limit' });
   put('src/pay.js', 'export const MAX = 10;\nexport function charge(u, n) {\n  return n;\n}\n');
-  const said = hook('stop', { last_assistant_message: 'Done. I raised MAX to 10 so payments are retried more often.' }).systemMessage;
-  assert.match(said, /2 things changed · 1 your agent didn’t mention\n  ● A check is gone from charge  src\/pay\.js:3/);
+  const said = hook('stop', {
+    last_assistant_message: 'Done. I raised MAX to 10 so payments are retried more often.',
+  }).systemMessage;
+  assert.match(
+    said,
+    /2 things changed · 1 your agent didn’t mention\n {2}● A check is gone from charge {2}src\/pay\.js:3/,
+  );
   url = urlIn(said);
   assert.equal(gitBefore(), first);
 });
@@ -85,27 +106,60 @@ test('the page opens with the link, and not without it', async () => {
 test('another website can’t reach it, under any name', async () => {
   const o = new URL(url).origin;
   assert.equal((await get(`${o}/api/projects`, { cookie, host: 'evil.example' })).status, 403);
-  assert.equal((await get(`${o}/api/projects`, { cookie, 'sec-fetch-site': 'cross-site' })).status, 403);
+  assert.equal(
+    (await get(`${o}/api/projects`, { cookie, 'sec-fetch-site': 'cross-site' })).status,
+    403,
+  );
   const id = JSON.parse((await get(`${o}/api/projects`, { cookie })).body)[0].id;
   assert.equal((await get(`${o}/api/p/${id}/forget`, { cookie }, 'POST', '{}')).status, 403);
   assert.doesNotMatch((await get(`${o}/..%2f..%2f..%2f..%2fetc/passwd`, { cookie })).body, /root:/);
   assert.equal((await get(`${o}/../src/main.mjs`, { cookie })).status, 404);
-  for (const p of ['../../../../../etc/passwd', '/etc/passwd', '../home/key', '.env', '.git/config']) assert.equal(JSON.parse((await get(`${o}/api/p/${id}/file?p=${encodeURIComponent(p)}`, { cookie })).body).text, null, p);
+  for (const p of [
+    '../../../../../etc/passwd',
+    '/etc/passwd',
+    '../home/key',
+    '.env',
+    '.git/config',
+  ])
+    assert.equal(
+      JSON.parse((await get(`${o}/api/p/${id}/file?p=${encodeURIComponent(p)}`, { cookie })).body)
+        .text,
+      null,
+      p,
+    );
 });
 test('secrets are never kept or shown', async () => {
   const o = new URL(url).origin;
   const p = JSON.parse((await get(`${o}/api/projects`, { cookie })).body)[0];
   const v = (await get(`${o}/api/p/${p.id}`, { cookie })).body;
   assert.ok(!v.includes('very-private-value'));
-  const objects = execFileSync('git', [`--git-dir=${path.join(base, 'home/projects', p.id, 'git')}`, 'ls-tree', '-r', '--name-only', 'refs/bento/b1'], { encoding: 'utf8' });
+  const objects = execFileSync(
+    'git',
+    [
+      `--git-dir=${path.join(base, 'home/projects', p.id, 'git')}`,
+      'ls-tree',
+      '-r',
+      '--name-only',
+      'refs/bento/b1',
+    ],
+    { encoding: 'utf8' },
+  );
   assert.ok(!/\.env/.test(objects), objects);
   assert.equal(fs.statSync(path.join(base, 'home/key')).mode & 0o077, 0);
 });
 test('a note from the page goes with your next message, once', async () => {
   const o = new URL(url).origin;
   const id = JSON.parse((await get(`${o}/api/projects`, { cookie })).body)[0].id;
-  await get(`${o}/api/p/${id}/tell`, { cookie, 'x-bento': '1' }, 'POST', JSON.stringify({ text: 'why is the check gone?' }));
-  assert.match(hook('prompt', { prompt: 'next' }).hookSpecificOutput.additionalContext, /why is the check gone/);
+  await get(
+    `${o}/api/p/${id}/tell`,
+    { cookie, 'x-bento': '1' },
+    'POST',
+    JSON.stringify({ text: 'why is the check gone?' }),
+  );
+  assert.match(
+    hook('prompt', { prompt: 'next' }).hookSpecificOutput.additionalContext,
+    /why is the check gone/,
+  );
   assert.equal(hook('prompt', { prompt: 'next' }), null);
 });
 test('the tools answer an agent: what changed, against what it said', async () => {
@@ -126,41 +180,80 @@ test('the tools answer an agent: what changed, against what it said', async () =
   };
   assert.equal((await ask(1, 'initialize', {})).serverInfo.name, 'bento');
   assert.equal((await ask(2, 'tools/list', {})).tools.length, 4);
-  const t = (await ask(3, 'tools/call', { name: 'what_changed', arguments: { summary: 'I raised MAX to 10, and that is all I did here today.' } })).content[0].text;
+  const t = (
+    await ask(3, 'tools/call', {
+      name: 'what_changed',
+      arguments: { summary: 'I raised MAX to 10, and that is all I did here today.' },
+    })
+  ).content[0].text;
   assert.match(t, /A check is gone from charge.*\[not in the summary\]/);
   assert.match(t, /src\/pay\.js:3/);
-  const note = (await ask(4, 'tools/call', { name: 'explain_changes', arguments: { turn: 1, notes: [{ id: 'c1', plain: 'Anyone can be charged now.' }] } })).content[0].text;
+  const note = (
+    await ask(4, 'tools/call', {
+      name: 'explain_changes',
+      arguments: { turn: 1, notes: [{ id: 'c1', plain: 'Anyone can be charged now.' }] },
+    })
+  ).content[0].text;
   assert.match(note, /1 in plain words/);
-  assert.match((await ask(5, 'tools/call', { name: 'who_uses', arguments: { path: 'src/pay.js' } })).content[0].text, /1 import it: src\/cart\.js/);
+  assert.match(
+    (await ask(5, 'tools/call', { name: 'who_uses', arguments: { path: 'src/pay.js' } })).content[0]
+      .text,
+    /1 import it: src\/cart\.js/,
+  );
   c.stdin.end();
 });
 test('stopped halfway, then asked again: nothing done in between is lost', () => {
   hook('prompt', { prompt: 'change the total' });
-  put('src/cart.js', "import { charge } from './pay.js';\nexport const go = (u) => charge(u, 50);\n");
+  put(
+    'src/cart.js',
+    "import { charge } from './pay.js';\nexport const go = (u) => charge(u, 50);\n",
+  );
   // (no Stop: it was interrupted)
   hook('prompt', { prompt: 'and the limit' });
   put('src/pay.js', 'export const MAX = 20;\nexport function charge(u, n) {\n  return n;\n}\n');
-  const c = hook('card', { last_assistant_message: 'Both are changed now, the total and the limit, as you asked.' });
+  const c = hook('card', {
+    last_assistant_message: 'Both are changed now, the total and the limit, as you asked.',
+  });
   assert.equal(c.files, 2);
   assert.ok(c.sky.some((x) => x[2] === 1));
 });
 test('a pull request: the whole branch, held against its description', async () => {
-  const git = (...a) => execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@b.c', ...a], { cwd: app, encoding: 'utf8' });
+  const git = (...a) =>
+    execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@b.c', ...a], {
+      cwd: app,
+      encoding: 'utf8',
+    });
   git('checkout', '-qb', 'main');
   git('add', '-A', ':!.env');
   git('commit', '-qm', 'start');
   git('checkout', '-qb', 'more-tries');
-  put('src/pay.js', 'export const MAX = 40;\nexport function charge(u, n) {\n  if (n < 0) throw new Error("no");\n  return n;\n}\n');
+  put(
+    'src/pay.js',
+    'export const MAX = 40;\nexport function charge(u, n) {\n  if (n < 0) throw new Error("no");\n  return n;\n}\n',
+  );
   git('commit', '-qam', 'more');
   put('src/pay.js', 'export const MAX = 40;\nexport function charge(u, n) {\n  return n * 2;\n}\n');
-  put('src/cart.js', "import { charge } from './pay.js';\nexport const LIMIT = 9;\nexport const go = (u) => charge(u, 5000);\n");
+  put(
+    'src/cart.js',
+    "import { charge } from './pay.js';\nexport const LIMIT = 9;\nexport const go = (u) => charge(u, 5000);\n",
+  );
   git('commit', '-qam', 'and this');
   // (not committed: so not in the pull request)
   put('src/later.js', 'export const LATER = 1;\n');
   hook('prompt', { prompt: 'open a pull request' });
-  const pr = (more) => hook('pr', { tool_name: 'mcp__github__create_pull_request', tool_input: { title: 'Try payments more often', body: 'Payments are tried up to 40 times now, as MAX says.', base: 'main' }, ...more });
+  const pr = (more) =>
+    hook('pr', {
+      tool_name: 'mcp__github__create_pull_request',
+      tool_input: {
+        title: 'Try payments more often',
+        body: 'Payments are tried up to 40 times now, as MAX says.',
+        base: 'main',
+      },
+      ...more,
+    });
   assert.equal(pr({ tool_response: 'error: not signed in' }), null);
-  const note = pr({ tool_response: { url: 'https://github.com/a/b/pull/7' } }).hookSpecificOutput.additionalContext;
+  const note = pr({ tool_response: { url: 'https://github.com/a/b/pull/7' } }).hookSpecificOutput
+    .additionalContext;
   assert.match(note, /compared this branch with main/);
   assert.match(note, /Not in the PR’s description:\n- /);
   assert.doesNotMatch(note, /later\.js/);
@@ -172,10 +265,20 @@ test('a pull request: the whole branch, held against its description', async () 
   assert.match(run(['pr']), /Pull request #7: \d things changed · \d not in its description/);
   const o = new URL(url).origin;
   const p = JSON.parse((await get(`${o}/api/projects`, { cookie })).body)[0];
-  assert.equal(JSON.parse((await get(`${o}/api/p/${p.id}`, { cookie })).body).turns.filter((t) => t.kind === 'branch').length, 1);
+  assert.equal(
+    JSON.parse((await get(`${o}/api/p/${p.id}`, { cookie })).body).turns.filter(
+      (t) => t.kind === 'branch',
+    ).length,
+    1,
+  );
 });
 test('your home folder, and places that aren’t projects, are left alone', () => {
-  const out = execFileSync(process.execPath, [B, 'hook', 'prompt'], { env, cwd: os.homedir(), input: JSON.stringify({ cwd: os.homedir(), session_id: 'z', prompt: 'hi' }), encoding: 'utf8' });
+  const out = execFileSync(process.execPath, [B, 'hook', 'prompt'], {
+    env,
+    cwd: os.homedir(),
+    input: JSON.stringify({ cwd: os.homedir(), session_id: 'z', prompt: 'hi' }),
+    encoding: 'utf8',
+  });
   assert.equal(out, '');
 });
 test('bad input never gets in the way', () => {

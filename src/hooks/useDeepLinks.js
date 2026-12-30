@@ -4,9 +4,9 @@ import { useEffect, useRef } from 'react';
 import { api } from '../bridge.js';
 import { parseBlob, parseRepo, parseSite } from '../ui/Explore.jsx';
 
-export default function useDeepLinks({ askLesson, openRepo, openRepoAt, openSite }) {
-  const handlers = useRef({ askLesson, openRepo, openRepoAt, openSite });
-  handlers.current = { askLesson, openRepo, openRepoAt, openSite };
+export default function useDeepLinks({ askLesson, openRepo, openRepoAt, openSite, openCity }) {
+  const handlers = useRef({ askLesson, openRepo, openRepoAt, openSite, openCity });
+  handlers.current = { askLesson, openRepo, openRepoAt, openSite, openCity };
   useEffect(() => {
     const go = (url) => {
       const latest = handlers.current;
@@ -17,6 +17,11 @@ export default function useDeepLinks({ askLesson, openRepo, openRepoAt, openSite
         return;
       }
       const what = linkUrl.searchParams.get('u') || linkUrl.searchParams.get('url') || '';
+      // from Bento's plugin: one of your own projects, at one change
+      if (linkUrl.hostname === 'project') {
+        const at = /^\/([a-z0-9-]{6,60})(\/\d{1,6})?$/.exec(linkUrl.pathname);
+        return latest.openCity?.(at ? `/p/${at[1]}${at[2] || ''}` : '/');
+      }
       const question = linkUrl.searchParams.get('q');
       if (linkUrl.hostname === 'ask' && question)
         return latest.askLesson(question.slice(0, 500), {});

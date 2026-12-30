@@ -40,6 +40,8 @@ async function hook() {
     const root = store.rootOf(cwd);
     if (!root) return;
     const id = store.idOf(root);
+    // (so the page knows a note can travel with your next message)
+    store.writeJson(path.join(store.HOME, 'plugin.json'), { at: Date.now() });
     const isNew = !store.project(id);
     let p;
     if (started(id)) p = await work.begin({ cwd, session, prompt: j.prompt });
@@ -47,11 +49,19 @@ async function hook() {
     else {
       // the first look at a big project takes a while: it goes on by itself, and you're never kept waiting for it
       p = store.touch(root);
-      const child = spawn(process.execPath, [self, 'begin'], { detached: true, stdio: ['pipe', 'ignore', 'ignore'], env: process.env, windowsHide: true });
+      const child = spawn(process.execPath, [self, 'begin'], {
+        detached: true,
+        stdio: ['pipe', 'ignore', 'ignore'],
+        env: process.env,
+        windowsHide: true,
+      });
       child.stdin.on('error', () => {});
-      child.stdin.end(JSON.stringify({ cwd, session, prompt: String(j.prompt || '').slice(0, 4000) }));
+      child.stdin.end(
+        JSON.stringify({ cwd, session, prompt: String(j.prompt || '').slice(0, 4000) }),
+      );
       child.unref();
-      for (let i = 0; i < 36 && !store.peekOpen(id, session); i++) await new Promise((r) => setTimeout(r, 50));
+      for (let i = 0; i < 36 && !store.peekOpen(id, session); i++)
+        await new Promise((r) => setTimeout(r, 50));
     }
     if (!p) return;
     const out = {};
@@ -59,21 +69,35 @@ async function hook() {
     const file = path.join(store.folderOf(id), 'note.json');
     const note = store.readJson(file);
     if (note?.text && Date.now() - note.at < 24 * 3600_000) {
-      out.hookSpecificOutput = { hookEventName: 'UserPromptSubmit', additionalContext: `From Bento, chosen by the user on its page:\n${note.text}` };
+      out.hookSpecificOutput = {
+        hookEventName: 'UserPromptSubmit',
+        additionalContext: `From Bento, chosen by the user on its page:\n${note.text}`,
+      };
       fs.rmSync(file, { force: true });
     }
-    if (isNew && !process.env.BENTO_DRAWS) out.systemMessage = `◧ Bento can see ${p.name} now. Your city: ${await link(`/p/${p.id}`, self)}`;
+    if (isNew && !process.env.BENTO_DRAWS)
+      out.systemMessage = `◧ Bento can see ${p.name} now. Your city: ${await link(`/p/${p.id}`, self)}`;
     if (Object.keys(out).length) process.stdout.write(JSON.stringify(out));
   } else if (what === 'pr') {
     // your agent opened a pull request: the whole branch, held against what its description says
     const pr = await pullRequest({ ...j, cwd });
     if (!pr) return;
-    const r = await work.branch({ cwd, base: pr.base, words: [pr.title, pr.body].filter(Boolean).join('\n\n'), pr: { url: pr.url, number: pr.number, title: pr.title } });
+    const r = await work.branch({
+      cwd,
+      base: pr.base,
+      words: [pr.title, pr.body].filter(Boolean).join('\n\n'),
+      pr: { url: pr.url, number: pr.number, title: pr.title },
+    });
     if (!r) return;
     store.openTurn(r.project.id, `${session}-pr`, { n: r.turn.n, at: Date.now() });
     const c = card(r);
     const note = asNote(c, r.turn, await link(`/p/${r.project.id}/${r.turn.n}`, self), DRAWN);
-    if (note) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: note } }));
+    if (note)
+      process.stdout.write(
+        JSON.stringify({
+          hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: note },
+        }),
+      );
   } else if (what === 'stop' || what === 'card') {
     const r = await work.finish({ cwd, session, words: j.last_assistant_message || '' });
     const root = store.rootOf(cwd);
@@ -84,15 +108,24 @@ async function hook() {
     const c = card(t ? { project: store.project(id), turn: t } : r);
     if (!c) return;
     // (the plugin's own drawing asks for the card itself; anywhere else it's said in words)
-    process.stdout.write(JSON.stringify(what === 'card' ? c : { systemMessage: asText(c, await link(`/p/${id}/${c.n}`, self)) }));
+    process.stdout.write(
+      JSON.stringify(
+        what === 'card' ? c : { systemMessage: asText(c, await link(`/p/${id}/${c.n}`, self)) },
+      ),
+    );
   }
 }
 
 // where Claude Code shows people what a hook says; anywhere else (another app running it), the agent has to say it
-const DRAWN = !!process.env.BENTO_DRAWS || /^(cli|claude-desktop|claude-vscode)$/.test(process.env.CLAUDE_CODE_ENTRYPOINT || 'cli');
+const DRAWN =
+  !!process.env.BENTO_DRAWS ||
+  /^(cli|claude-desktop|claude-vscode)$/.test(process.env.CLAUDE_CODE_ENTRYPOINT || 'cli');
 
 const run = {
-  hook: () => hook().catch((e) => process.env.BENTO_DEBUG && console.error(e)).finally(() => process.exit(0)),
+  hook: () =>
+    hook()
+      .catch((e) => process.env.BENTO_DEBUG && console.error(e))
+      .finally(() => process.exit(0)),
   begin: async () => void (await work.begin(await stdin())),
   mcp: () => mcp(self),
   serve: () => serve({ ui }),
@@ -112,13 +145,21 @@ const run = {
     up.on('message', async ({ data }) => {
       if (data?.type === 'file') {
         const f = await work.fileNow(String(data.id), String(data.p)).catch(() => null);
-        say({ type: 'file', ask: data.ask, file: f == null ? null : path.join(store.project(data.id).root, data.p) });
+        say({
+          type: 'file',
+          ask: data.ask,
+          file: f == null ? null : path.join(store.project(data.id).root, data.p),
+        });
       }
     });
     // something to see the first time: the projects you've been working in lately
     for (const root of w.lately().reverse()) {
       const id = store.idOf(root);
-      if (!started(id)) await work.meet(root).then((p) => p && say({ type: 'met', project: p }), () => {});
+      if (!started(id))
+        await work.meet(root).then(
+          (p) => p && say({ type: 'met', project: p }),
+          () => {},
+        );
     }
   },
   async open() {
@@ -126,7 +167,9 @@ const run = {
     const p = root && store.touch(root);
     const where = p ? `/p/${p.id}` : '/';
     await show(where, self);
-    console.log(`${p ? `${p.name} is open in Bento` : 'Your projects'}:\n${await link(where, self)}`);
+    console.log(
+      `${p ? `${p.name} is open in Bento` : 'Your projects'}:\n${await link(where, self)}`,
+    );
   },
   // (from the card in your session: straight to that change)
   async see() {
@@ -143,7 +186,10 @@ const run = {
     console.log(asText({ ...card(r) }, await link(`/p/${r.project.id}/${r.turn.n}`, self)));
   },
   version: () => console.log(VERSION),
-  help: () => console.log('bento            see this project in your browser\nbento changes    what changed, and what mattered\nbento pr [base]  the whole branch, against the one it goes back to\nbento mcp        the tools, for your agent'),
+  help: () =>
+    console.log(
+      'bento            see this project in your browser\nbento changes    what changed, and what mattered\nbento pr [base]  the whole branch, against the one it goes back to\nbento mcp        the tools, for your agent',
+    ),
 };
 const go = run[cmd.replace(/^--?/, '')] || run.help;
 Promise.resolve(go()).catch((e) => {

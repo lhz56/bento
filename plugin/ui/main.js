@@ -18,7 +18,10 @@ const h = (tag, props = {}, ...kids) => {
   return el;
 };
 /** words with `code` in them */
-const say = (s) => String(s || '').split(/(`[^`]*`)/).map((x) => (x[0] === '`' && x.length > 1 ? h('code', {}, x.slice(1, -1)) : x));
+const say = (s) =>
+  String(s || '')
+    .split(/(`[^`]*`)/)
+    .map((x) => (x[0] === '`' && x.length > 1 ? h('code', {}, x.slice(1, -1)) : x));
 const plural = (n, w) => `${n} ${n === 1 ? w : `${w}s`}`;
 const base = (p) => p.split('/').pop();
 const api = async (path, opt) => {
@@ -27,14 +30,48 @@ const api = async (path, opt) => {
   if (!r.ok) throw new Error(j.error || 'Bento couldn’t read that.');
   return j;
 };
-const post = (path, data) => api(path, { method: 'POST', headers: { 'x-bento': '1', 'content-type': 'application/json' }, body: JSON.stringify(data || {}) });
-const store = { get: (k, or) => { try { return localStorage.getItem(`bento.${k}`) ?? or; } catch { return or; } }, set: (k, v) => { try { localStorage.setItem(`bento.${k}`, v); } catch {} } };
+const post = (path, data) =>
+  api(path, {
+    method: 'POST',
+    headers: { 'x-bento': '1', 'content-type': 'application/json' },
+    body: JSON.stringify(data || {}),
+  });
+const store = {
+  get: (k, or) => {
+    try {
+      return localStorage.getItem(`bento.${k}`) ?? or;
+    } catch {
+      return or;
+    }
+  },
+  set: (k, v) => {
+    try {
+      localStorage.setItem(`bento.${k}`, v);
+    } catch {}
+  },
+};
 const ago = (t) => {
   const m = Math.round((Date.now() - t) / 60000);
-  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : m < 2880 ? 'yesterday' : `${Math.round(m / 1440)} days ago`;
+  return m < 1
+    ? 'just now'
+    : m < 60
+      ? `${m} min ago`
+      : m < 1440
+        ? `${Math.round(m / 60)} h ago`
+        : m < 2880
+          ? 'yesterday'
+          : `${Math.round(m / 1440)} days ago`;
 };
 const ICON = {
-  back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', play: 'M8 5v14l11-7z', open: 'M14 5h5v5M19 5l-8 8M10 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4', tell: 'M4 12l16-7-6 16-3-7z', check: 'M5 12.5l4.5 4.5L19 7.5', home: 'M4 5h7v14H4zM13 5h7v6h-7zM13 13h7v6h-7z', eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z', x: 'M6 6l12 12M18 6L6 18',
+  back: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
+  play: 'M8 5v14l11-7z',
+  open: 'M14 5h5v5M19 5l-8 8M10 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4',
+  tell: 'M4 12l16-7-6 16-3-7z',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  home: 'M4 5h7v14H4zM13 5h7v6h-7zM13 13h7v6h-7z',
+  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  x: 'M6 6l12 12M18 6L6 18',
 };
 const icon = (n, s = 18) => {
   const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -50,6 +87,12 @@ const icon = (n, s = 18) => {
 };
 const LOGO = () => h('span.logo', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
 
+// inside the Bento app, what only the app can do is asked of it
+const APP = location.protocol === 'city:';
+const askApp = (m) => parent.postMessage({ bento: 'city', ...m }, 'app://bento');
+const AGENT = { claude: 'Claude', codex: 'Codex' };
+const nameOf = (a) => AGENT[a] || 'Your agent';
+
 const app = document.getElementById('app');
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let S = {}; // what's on the screen: project v, turn t, tab, card, step
@@ -61,25 +104,109 @@ async function home() {
   document.title = 'Bento';
   const list = await api('projects');
   app.replaceChildren(
-    h('main.home', {},
-      h('header', {}, LOGO(), h('h1', {}, list.length === 1 ? 'Your project' : 'Your projects')),
+    h(
+      'main.home',
+      {},
+      h(
+        'header',
+        {},
+        APP ? null : LOGO(),
+        h('h1', {}, list.length === 1 ? 'Your project' : 'Your projects'),
+      ),
       list.length
-        ? h('ul.shelf', {}, list.map((p, k) =>
-            h('li', { style: { '--k': k } },
-              h('a', { href: `/p/${p.id}`, onclick: go }, cityOf(p), h('b', {}, p.name), h('span', { class: p.last?.unsaid ? 'miss' : '' }, p.last?.headline ? p.last.headline.replace(/^\d+ changes?\. /, '') : 'Nothing has changed since Bento met it.'), h('small', {}, [p.turns ? plural(p.turns, 'request') : '', ago(p.at)].filter(Boolean).join(' · '))),
-              h('button.forget', { title: 'Forget this project (your files stay)', 'aria-label': `Forget ${p.name}`, onclick: async () => { await post(`p/${p.id}/forget`); home(); } }, icon('x', 14)))))
-        : h('p.none', {}, 'Ask your agent for something in a project, and it will be here.')));
+        ? h(
+            'ul.shelf',
+            {},
+            list.map((p, k) =>
+              h(
+                'li',
+                { style: { '--k': k } },
+                h(
+                  'a',
+                  { href: `/p/${p.id}`, onclick: go },
+                  cityOf(p),
+                  h('b', {}, p.name, p.copy ? h('i.copy', {}, p.copy) : null),
+                  p.now
+                    ? h(
+                        'span.now',
+                        {},
+                        h('i'),
+                        `${nameOf(p.now.agent)} is working${p.now.prompt ? `: ${p.now.prompt}` : ' here now'}`,
+                      )
+                    : h(
+                        'span',
+                        { class: p.last?.unsaid ? 'miss' : '' },
+                        p.last?.headline
+                          ? p.last.headline.replace(/^\d+ changes?\. /, '')
+                          : 'Nothing has changed since Bento met it.',
+                      ),
+                  h(
+                    'small',
+                    {},
+                    [p.turns ? plural(p.turns, 'request') : '', ago(p.at)]
+                      .filter(Boolean)
+                      .join(' · '),
+                  ),
+                ),
+                h(
+                  'button.forget',
+                  {
+                    title: 'Forget this project (your files stay)',
+                    'aria-label': `Forget ${p.name}`,
+                    onclick: async () => {
+                      await post(`p/${p.id}/forget`);
+                      home();
+                    },
+                  },
+                  icon('x', 14),
+                ),
+              ),
+            ),
+          )
+        : h(
+            'p.none',
+            {},
+            APP
+              ? 'Ask Claude Code or Codex for something, and the project will be here.'
+              : 'Ask your agent for something in a project, and it will be here.',
+          ),
+    ),
+  );
 }
 const cityOf = (p) => {
   const night = matchMedia('(prefers-color-scheme: dark)').matches;
-  const k = night && p.night ? 'night' : p.day && !night ? 'day' : p.night ? 'night' : p.day ? 'day' : '';
-  return k ? h('img.sky', { src: `/api/p/${p.id}/picture/${k}?${p[k]}`, alt: '', width: 720, height: 450 }) : skyline(p.mark);
+  const k =
+    night && p.night ? 'night' : p.day && !night ? 'day' : p.night ? 'night' : p.day ? 'day' : '';
+  return k
+    ? h('img.sky', { src: `/api/p/${p.id}/picture/${k}?${p[k]}`, alt: '', width: 720, height: 450 })
+    : skyline(p.mark);
 };
 const skyline = (mark) => {
-  const m = mark?.length ? mark : [['logic', 200], ['ui', 120], ['data', 60]];
+  const m = mark?.length
+    ? mark
+    : [
+        ['logic', 200],
+        ['ui', 120],
+        ['data', 60],
+      ];
   const top = Math.max(...m.map((x) => x[1]));
-  const order = m.map((x, i) => [x, (i * 7) % m.length]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
-  return h('span.sky', { 'aria-hidden': 'true' }, order.map(([l, n], i) => h('i', { style: { height: `${18 + 78 * Math.sqrt(n / top)}%`, '--c': TONE[l] || TONE.logic, '--i': i } })));
+  const order = m
+    .map((x, i) => [x, (i * 7) % m.length])
+    .sort((a, b) => a[1] - b[1])
+    .map((x) => x[0]);
+  return h(
+    'span.sky',
+    { 'aria-hidden': 'true' },
+    order.map(([l, n], i) =>
+      h('i', {
+        style: {
+          height: `${18 + 78 * Math.sqrt(n / top)}%`,
+          '--c': TONE[l] || TONE.logic,
+          '--i': i,
+        },
+      }),
+    ),
+  );
 };
 
 // ---------------------------------------------------------------- one project
@@ -104,7 +231,10 @@ async function open(id, n) {
 function frame() {
   const { v } = S;
   document.title = `${v.project.name} · Bento`;
-  const stage = h('div.stage', { role: 'img', 'aria-label': `${v.project.name} as a city: ${v.totals.code} files` });
+  const stage = h('div.stage', {
+    role: 'img',
+    'aria-label': `${v.project.name} as a city: ${v.totals.code} files`,
+  });
   const over = h('div.over');
   const tip = h('div.tip', { hidden: true });
   S.over = over;
@@ -112,17 +242,36 @@ function frame() {
   S.panel = h('section.panel', { 'aria-live': 'polite' });
   S.line = h('nav.line', { 'aria-label': 'Your requests' });
   app.replaceChildren(
-    h('div.project', {},
+    h(
+      'div.project',
+      {},
       stage,
       over,
       tip,
-      h('header.bar', {},
-        h('a.home-link', { href: '/', onclick: go, title: 'Your projects', 'aria-label': 'Your projects' }, LOGO()),
-        h('div', {}, h('b', {}, v.project.name), h('span', {}, `${plural(v.files.filter((f) => f.lang).length, 'file')} · ${v.language}`))),
-      h('div.tabs', { role: 'tablist' },
-        [['changes', 'What changed'], ['how', 'How it works']].map(([k, name]) => h('button', { role: 'tab', 'data-tab': k, onclick: () => tab(k) }, name))),
+      h(
+        'header.bar',
+        {},
+        h(
+          'a.home-link',
+          { href: '/', onclick: go, title: 'All your projects', 'aria-label': 'All your projects' },
+          icon('back', 20),
+        ),
+        (S.who = h('div')),
+      ),
+      h(
+        'div.tabs',
+        { role: 'tablist' },
+        [
+          ['changes', 'What changed'],
+          ['how', 'How it works'],
+        ].map(([k, name]) =>
+          h('button', { role: 'tab', 'data-tab': k, onclick: () => tab(k) }, name),
+        ),
+      ),
       S.panel,
-      S.line));
+      S.line,
+    ),
+  );
   try {
     S.city = new City(stage, { onHover: hover, onPick: pick, onMove: place });
     inset();
@@ -135,10 +284,23 @@ function frame() {
     S.city = null;
   }
   S.pins = [];
+  who();
+}
+/** its name, and whether an agent is in it right now */
+function who() {
+  const { v } = S;
+  S.who?.replaceChildren(
+    h('b', {}, v.project.name, v.project.copy ? h('i.copy', {}, v.project.copy) : null),
+    v.now
+      ? h('span.now', { title: v.now.prompt }, h('i'), `${nameOf(v.now.agent)} is working here`)
+      : h('span', {}, `${plural(v.files.filter((f) => f.lang).length, 'file')} · ${v.language}`),
+  );
 }
 const narrow = () => innerWidth < 820;
 function inset() {
-  S.city?.inset(narrow() ? { x: 0, y: innerHeight * 0.44 } : { x: Math.min(460, innerWidth * 0.4), y: 0 });
+  S.city?.inset(
+    narrow() ? { x: 0, y: innerHeight * 0.44 } : { x: Math.min(460, innerWidth * 0.4), y: 0 },
+  );
 }
 addEventListener('resize', inset);
 
@@ -156,7 +318,13 @@ function place() {
     if (!xy) continue;
     p.wide ||= p.firstChild.offsetWidth + 8;
     let up = 0;
-    while (up < 260 && taken.some((r) => Math.abs(r[0] - xy[0]) < (r[2] + p.wide) / 2 && Math.abs(r[1] - (xy[1] - up)) < 37)) up += 6;
+    while (
+      up < 260 &&
+      taken.some(
+        (r) => Math.abs(r[0] - xy[0]) < (r[2] + p.wide) / 2 && Math.abs(r[1] - (xy[1] - up)) < 37,
+      )
+    )
+      up += 6;
     taken.push([xy[0], xy[1] - up, p.wide]);
     p.style.setProperty('--up', `${up}px`);
   }
@@ -164,7 +332,11 @@ function place() {
 function pins(list) {
   for (const p of S.pins || []) p.remove();
   S.pins = list.map(({ p, text, hot, on }) => {
-    const el = h('button.pin', { 'data-p': p, class: `pin${hot ? ' hot' : ''}${on ? ' on' : ''}`, onclick: () => pick(p) }, h('span', {}, say(text)));
+    const el = h(
+      'button.pin',
+      { 'data-p': p, class: `pin${hot ? ' hot' : ''}${on ? ' on' : ''}`, onclick: () => pick(p) },
+      h('span', {}, say(text)),
+    );
     S.over.append(el);
     return el;
   });
@@ -174,7 +346,15 @@ function hover(f) {
   const { tip } = S;
   if (!f) return void (tip.hidden = true);
   const c = S.t?.touched.find((x) => x.p === f.p);
-  tip.replaceChildren(h('b', {}, base(f.p)), h('span', {}, f.role || NAMES[f.layer]), h('small', {}, `${f.lines.toLocaleString()} lines${f.used ? ` · ${plural(f.used, 'file')} use${f.used === 1 ? 's' : ''} it` : ''}${c ? ` · ${c.status === 'added' ? 'new' : `+${c.plus} −${c.minus}`}` : ''}`));
+  tip.replaceChildren(
+    h('b', {}, base(f.p)),
+    h('span', {}, f.role || NAMES[f.layer]),
+    h(
+      'small',
+      {},
+      `${f.lines.toLocaleString()} lines${f.used ? ` · ${plural(f.used, 'file')} use${f.used === 1 ? 's' : ''} it` : ''}${c ? ` · ${c.status === 'added' ? 'new' : `+${c.plus} −${c.minus}`}` : ''}`,
+    ),
+  );
   tip.hidden = false;
   tip.style.transform = `translate(${Math.min(f.x + 14, innerWidth - 270)}px, ${f.y + 16}px)`;
 }
@@ -198,7 +378,13 @@ async function show(n, { first, quiet } = {}) {
   const { v } = S;
   S.t = await api(`p/${v.project.id}/t/${n}`);
   const only = S.t.cards.filter((c) => c.level !== 'small');
-  Object.assign(S, { n, card: only.length === 1 ? only[0].id : null, file: null, tab: 'changes', quiet: quiet || false });
+  Object.assign(S, {
+    n,
+    card: only.length === 1 ? only[0].id : null,
+    file: null,
+    tab: 'changes',
+    quiet: quiet || false,
+  });
   if (!first) history.replaceState(null, '', `/p/${v.project.id}/${n}`);
   timeline();
   panel();
@@ -221,12 +407,40 @@ const nub = (c) => {
   const f = c.facts?.[0];
   const went = /went from (.+) to (.+?)(?: \(|$)/.exec(c.title);
   if (went && went[1].length + went[2].length < 22) return `${went[1]} → ${went[2]}`;
-  return { 'check-gone': 'A check is gone', 'check-new': 'New check', check: 'Check changed', secret: 'Secret in the code', swallow: 'Errors ignored', unfinished: 'Unfinished', 'test-off': 'Test switched off', route: 'New address', setting: 'New setting', outside: 'Talks outside', package: 'New package', destroy: 'Deletes things', takes: 'Takes something new' }[f?.kind] || (c.behind ? 'Left behind' : c.what === 'new' ? 'New' : c.what === 'gone' ? 'Gone' : `\`${c.name}\``);
+  return (
+    {
+      'check-gone': 'A check is gone',
+      'check-new': 'New check',
+      check: 'Check changed',
+      secret: 'Secret in the code',
+      swallow: 'Errors ignored',
+      unfinished: 'Unfinished',
+      'test-off': 'Test switched off',
+      route: 'New address',
+      setting: 'New setting',
+      outside: 'Talks outside',
+      package: 'New package',
+      destroy: 'Deletes things',
+      takes: 'Takes something new',
+    }[f?.kind] ||
+    (c.behind
+      ? 'Left behind'
+      : c.what === 'new'
+        ? 'New'
+        : c.what === 'gone'
+          ? 'Gone'
+          : `\`${c.name}\``)
+  );
 };
 function marks() {
   if (!S.t || S.tab !== 'changes') return;
   const seen = new Set();
-  pins(S.t.cards.filter((c) => c.level !== 'small' && !seen.has(c.p) && seen.add(c.p)).slice(0, 5).map((c) => ({ p: c.p, text: nub(c), hot: c.level === 'look' })));
+  pins(
+    S.t.cards
+      .filter((c) => c.level !== 'small' && !seen.has(c.p) && seen.add(c.p))
+      .slice(0, 5)
+      .map((c) => ({ p: c.p, text: nub(c), hot: c.level === 'look' })),
+  );
 }
 /** the city shows what the panel is about */
 function look() {
@@ -235,7 +449,12 @@ function look() {
   if (S.tab === 'changes' && t) {
     city.only([]);
     city.play(t, { quick: true });
-    city.visit(t.cards.filter((c) => c.level !== 'small').slice(0, 6).map((c) => c.p));
+    city.visit(
+      t.cards
+        .filter((c) => c.level !== 'small')
+        .slice(0, 6)
+        .map((c) => c.p),
+    );
     marks();
   } else {
     city.clear();
@@ -256,8 +475,16 @@ function focus(id) {
   // right up to it; to those left behind too, when there are any
   S.city?.visit([c.p, ...(c.behind || []).map((b) => b.p)], { near: 1.15 });
   S.city?.links(near.slice(1, 16).map((u) => [c.p, u, c.level === 'look']));
-  pins([{ p: c.p, text: c.list ? `\`${base(c.p)}\`` : nub(c), hot: c.level === 'look', on: true }, ...(c.behind || []).filter((b, i, a) => a.findIndex((x) => x.p === b.p) === i && b.p !== c.p).slice(0, 4).map((b) => ({ p: b.p, text: `Not updated: \`${base(b.p)}\``, hot: true }))]);
-  S.panel.querySelector('.card.on')?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+  pins([
+    { p: c.p, text: c.list ? `\`${base(c.p)}\`` : nub(c), hot: c.level === 'look', on: true },
+    ...(c.behind || [])
+      .filter((b, i, a) => a.findIndex((x) => x.p === b.p) === i && b.p !== c.p)
+      .slice(0, 4)
+      .map((b) => ({ p: b.p, text: `Not updated: \`${base(b.p)}\``, hot: true })),
+  ]);
+  S.panel
+    .querySelector('.card.on')
+    ?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
 }
 
 /** keeps a picture of the city for the list of your projects, once it's standing and nothing is going on */
@@ -267,7 +494,12 @@ function keepPicture() {
   setTimeout(async () => {
     if (S.city !== city || S.tour2 || document.hidden || city.jobs.size) return;
     const blob = await city.picture().catch(() => null);
-    if (blob?.type === 'image/webp') fetch(`/api/p/${v.project.id}/picture/${city.night ? 'night' : 'day'}`, { method: 'POST', headers: { 'x-bento': '1' }, body: blob }).catch(() => {});
+    if (blob?.type === 'image/webp')
+      fetch(`/api/p/${v.project.id}/picture/${city.night ? 'night' : 'day'}`, {
+        method: 'POST',
+        headers: { 'x-bento': '1' },
+        body: blob,
+      }).catch(() => {});
   }, 5200);
 }
 
@@ -285,7 +517,20 @@ async function tell() {
     S.card = null;
     focus(c.id);
     const words = c.plain || c.more;
-    cap.replaceChildren(h('div', { style: { '--k': i } }, S.t.unsaid.includes(c.id) ? h('mark', {}, told().missing) : null, h('b', {}, say(c.title)), words ? h('p', {}, say(words)) : null), h('ol', {}, list.map((_, k) => h('li', { class: k === i ? 'on' : k < i ? 'past' : '' }))));
+    cap.replaceChildren(
+      h(
+        'div',
+        { style: { '--k': i } },
+        S.t.unsaid.includes(c.id) ? h('mark', {}, told().missing) : null,
+        h('b', {}, say(c.title)),
+        words ? h('p', {}, say(words)) : null,
+      ),
+      h(
+        'ol',
+        {},
+        list.map((_, k) => h('li', { class: k === i ? 'on' : k < i ? 'past' : '' })),
+      ),
+    );
     // (long enough to read)
     const ms = 2600 + Math.min(4200, (c.title.length + (words || '').length) * 42);
     cap.style.setProperty('--ms', `${ms}ms`);
@@ -310,18 +555,72 @@ function timeline() {
   const list = v.turns.slice(-40);
   if (!list.length) return line.replaceChildren();
   line.replaceChildren(
-    h('ol', {}, list.map((t) => h('li', {}, h('button', { class: `${t.n === S.n ? 'on' : ''}${t.look ? ' hot' : ''}`, title: `${title(t)}\n${t.headline || 'Nothing that changes how it works'}\n${ago(t.at)}`, 'aria-current': t.n === S.n ? 'true' : null, onclick: () => show(t.n) }, h('i'), h('span', {}, title(t)))))));
+    h(
+      'ol',
+      {},
+      list.map((t) =>
+        h(
+          'li',
+          {},
+          h(
+            'button',
+            {
+              class: `${t.n === S.n ? 'on' : ''}${t.look ? ' hot' : ''}`,
+              title: `${title(t)}\n${t.headline || 'Nothing that changes how it works'}\n${ago(t.at)}`,
+              'aria-current': t.n === S.n ? 'true' : null,
+              onclick: () => show(t.n),
+            },
+            h('i'),
+            h('span', {}, title(t)),
+          ),
+        ),
+      ),
+    ),
+  );
   const on = line.querySelector('.on');
   on?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 /** what a change is held against, in the words that fit */
 const told = (t = S.t) =>
   ({
-    commit: { by: 'the commit message', whole: 'The whole message', yes: 'In the message', no: 'Not in the message', missing: 'Not in the commit message' },
-    commits: { by: 'the commit messages', whole: 'The commit messages', yes: 'In a message', no: 'Not in the messages', missing: 'Not in the commit messages' },
-    branch: { by: 'the description', whole: 'The description', yes: 'In the description', no: 'Not in the description', missing: 'Not in the pull request’s description' },
-  })[t.told || (t.kind === 'commit' ? 'commit' : '')] || { by: 'your agent’s summary', whole: 'What your agent said', yes: 'It told you', no: 'Not in its summary', missing: 'Your agent didn’t mention this' };
-const title = (t) => t.prompt || (t.kind === 'commit' || t.kind === 'branch' ? t.subject : t.kind === 'edits' ? 'Since the last commit' : t.kind === 'now' ? 'Being worked on' : '') || 'Since you last looked';
+    commit: {
+      by: 'the commit message',
+      whole: 'The whole message',
+      yes: 'In the message',
+      no: 'Not in the message',
+      missing: 'Not in the commit message',
+    },
+    commits: {
+      by: 'the commit messages',
+      whole: 'The commit messages',
+      yes: 'In a message',
+      no: 'Not in the messages',
+      missing: 'Not in the commit messages',
+    },
+    branch: {
+      by: 'the description',
+      whole: 'The description',
+      yes: 'In the description',
+      no: 'Not in the description',
+      missing: 'Not in the pull request’s description',
+    },
+  })[t.told || (t.kind === 'commit' ? 'commit' : '')] || {
+    by: 'your agent’s summary',
+    whole: 'What your agent said',
+    yes: 'It told you',
+    no: 'Not in its summary',
+    missing: 'Your agent didn’t mention this',
+  };
+const title = (t) =>
+  t.prompt ||
+  (t.kind === 'commit' || t.kind === 'branch'
+    ? t.subject
+    : t.kind === 'edits'
+      ? 'Since the last commit'
+      : t.kind === 'now'
+        ? 'Being worked on'
+        : '') ||
+  'Since you last looked';
 
 // ---------------------------------------------------------------- the panel
 function tab(k) {
@@ -332,13 +631,21 @@ function tab(k) {
   look();
 }
 function panel() {
-  for (const b of app.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === S.tab && !S.file));
+  for (const b of app.querySelectorAll('.tabs button'))
+    b.setAttribute('aria-selected', String(b.dataset.tab === S.tab && !S.file));
   const body = S.file ? fileView() : S.tab === 'how' ? how() : S.t ? changes() : nothing();
   const top = S.keep ? S.panel.scrollTop : 0;
   S.panel.replaceChildren(...[body].flat().filter(Boolean));
   S.panel.scrollTop = top;
 }
-const nothing = () => [h('h2', {}, 'Nothing has changed yet.'), h('p.lead', {}, 'Ask your agent for something. When it finishes, what it changed will be here, and lit up in the city.')];
+const nothing = () => [
+  h('h2', {}, 'Nothing has changed yet.'),
+  h(
+    'p.lead',
+    {},
+    'Ask your agent for something. When it finishes, what it changed will be here, and lit up in the city.',
+  ),
+];
 
 function changes() {
   const { t } = S;
@@ -352,29 +659,152 @@ function changes() {
   if (many) {
     const by = new Map();
     for (const c of rest) by.set(c.p, [...(by.get(c.p) || []), c]);
-    rest = [...by.values()].map((l) => (l.length === 1 ? l[0] : { ...l[0], id: `f:${l[0].p}`, title: `\`${base(l[0].p)}\`: ${l.length} changes`, more: '', plain: '', facts: [], list: l, said: null, users: [...new Set(l.flatMap((c) => c.users || []))] }));
+    rest = [...by.values()].map((l) =>
+      l.length === 1
+        ? l[0]
+        : {
+            ...l[0],
+            id: `f:${l[0].p}`,
+            title: `\`${base(l[0].p)}\`: ${l.length} changes`,
+            more: '',
+            plain: '',
+            facts: [],
+            list: l,
+            said: null,
+            users: [...new Set(l.flatMap((c) => c.users || []))],
+          },
+    );
     S.groups = new Map(rest.filter((c) => c.list).map((c) => [c.id, c]));
   } else S.groups = null;
   const asked = title(t);
   const by = told(t).by;
   return [
-    h('div.asked', {}, h('small', {}, t.kind === 'branch' ? (t.pr?.number ? `Pull request #${t.pr.number}` : 'This branch') : t.kind === 'commit' ? 'The last commit' : t.kind === 'edits' ? 'Not committed yet' : t.prompt ? 'You asked' : 'Your project'), h('p', {}, asked.length > 200 ? `${asked.slice(0, 200)}…` : asked)),
-    quiet ? h('h2.miss', {}, `${quiet === 1 ? 'One change isn’t' : `${quiet} changes aren’t`} in ${by}.`) : h('h2', {}, many ? `${plural(real.length, 'change')} in ${plural(new Set(real.map((c) => c.p)).size, 'file')}.` : real.length ? `${plural(real.length, 'thing')} changed.` : 'Nothing big changed.'),
+    h(
+      'div.asked',
+      {},
+      h(
+        'small',
+        {},
+        t.kind === 'branch'
+          ? t.pr?.number
+            ? `Pull request #${t.pr.number}`
+            : 'This branch'
+          : t.kind === 'commit'
+            ? 'The last commit'
+            : t.kind === 'edits'
+              ? 'Not committed yet'
+              : t.kind === 'now'
+                ? 'So far'
+                : t.prompt
+                  ? 'You asked'
+                  : 'Your project',
+      ),
+      h('p', {}, asked.length > 200 ? `${asked.slice(0, 200)}…` : asked),
+    ),
+    quiet
+      ? h(
+          'h2.miss',
+          {},
+          `${quiet === 1 ? 'One change isn’t' : `${quiet} changes aren’t`} in ${by}.`,
+        )
+      : h(
+          'h2',
+          {},
+          many
+            ? `${plural(real.length, 'change')} in ${plural(new Set(real.map((c) => c.p)).size, 'file')}.`
+            : real.length
+              ? `${plural(real.length, 'thing')} changed.`
+              : 'Nothing big changed.',
+        ),
     t.heard && real.length
       ? quiet
         ? h('p.lead', {}, `${plural(real.length, 'thing')} changed in all.`)
-        : h('p.lead.told', {}, icon('check', 18), `${by[0].toUpperCase()}${by.slice(1)} ${t.told === 'commits' ? 'mention' : 'mentions'} these.`)
-      : null,
-    h('div.row', {},
-      h('div.switch', { role: 'group', 'aria-label': 'How to show it' }, [['0', 'Plain words'], ['1', 'Code']].map(([k, name]) => h('button', { 'aria-pressed': String((S.deep ? '1' : '0') === k), onclick: () => { S.deep = k === '1'; store.set('deep', k); S.keep = true; panel(); S.keep = false; } }, name))),
-      real.length ? h('button.btn.key.showme', { onclick: () => (S.tour2 ? stop() : tell()), title: 'Fly through each change' }, S.tour2 ? icon('x', 15) : icon('play', 15), S.tour2 ? 'Stop' : 'Show me') : null),
+        : h(
+            'p.lead.told',
+            {},
+            icon('check', 18),
+            `${by[0].toUpperCase()}${by.slice(1)} ${t.told === 'commits' ? 'mention' : 'mentions'} these.`,
+          )
+      : t.shared
+        ? h('p.lead', {}, 'Another agent was at work here too, so some of this may be its doing.')
+        : null,
+    h(
+      'div.row',
+      {},
+      h(
+        'div.switch',
+        { role: 'group', 'aria-label': 'How to show it' },
+        [
+          ['0', 'Plain words'],
+          ['1', 'Code'],
+        ].map(([k, name]) =>
+          h(
+            'button',
+            {
+              'aria-pressed': String((S.deep ? '1' : '0') === k),
+              onclick: () => {
+                S.deep = k === '1';
+                store.set('deep', k);
+                S.keep = true;
+                panel();
+                S.keep = false;
+              },
+            },
+            name,
+          ),
+        ),
+      ),
+      real.length
+        ? h(
+            'button.btn.key.showme',
+            { onclick: () => (S.tour2 ? stop() : tell()), title: 'Fly through each change' },
+            S.tour2 ? icon('x', 15) : icon('play', 15),
+            S.tour2 ? 'Stop' : 'Show me',
+          )
+        : null,
+    ),
     n.length ? h('h3', {}, 'Worth a look') : null,
     h('ol.cards', {}, n.map(card)),
     rest.length ? h('h3', {}, n.length ? 'Also changed' : 'What changed') : null,
     h('ol.cards', {}, rest.slice(0, S.all ? 99 : 8).map(card)),
-    rest.length > 8 && !S.all ? h('button.more', { onclick: () => { S.all = true; S.keep = true; panel(); S.keep = false; } }, `${rest.length - 8} more`) : null,
-    small.length ? h('details.small', { open: !real.length }, h('summary', {}, `${plural(small.length, 'small thing')}: tests, notes, tidying`), h('ul', {}, small.slice(0, 60).map((c) => h('li', {}, h('button', { onclick: () => file(c.p) }, say(c.title)), h('small', {}, c.p))))) : null,
-    t.words ? h('details.small', {}, h('summary', {}, told(t).whole), h('p.words', {}, t.words)) : null,
+    rest.length > 8 && !S.all
+      ? h(
+          'button.more',
+          {
+            onclick: () => {
+              S.all = true;
+              S.keep = true;
+              panel();
+              S.keep = false;
+            },
+          },
+          `${rest.length - 8} more`,
+        )
+      : null,
+    small.length
+      ? h(
+          'details.small',
+          { open: !real.length },
+          h('summary', {}, `${plural(small.length, 'small thing')}: tests, notes, tidying`),
+          h(
+            'ul',
+            {},
+            small
+              .slice(0, 60)
+              .map((c) =>
+                h(
+                  'li',
+                  {},
+                  h('button', { onclick: () => file(c.p) }, say(c.title)),
+                  h('small', {}, c.p),
+                ),
+              ),
+          ),
+        )
+      : null,
+    t.words
+      ? h('details.small', {}, h('summary', {}, told(t).whole), h('p.words', {}, t.words))
+      : null,
   ];
 }
 
@@ -382,31 +812,129 @@ function card(c) {
   const on = S.card === c.id;
   const f = c.facts?.[0];
   const miss = S.t.unsaid.includes(c.id);
-  const more = c.facts.slice(1).filter((x) => !x.quiet && x.weight >= 28 && x.title !== c.title).slice(0, 4);
-  return h('li', { class: `card${on ? ' on' : ''}${c.level === 'look' ? ' look' : ''}`, style: { '--c': TONE[c.layer] || TONE.logic } },
-    h('button.head', { 'aria-expanded': String(on), onclick: () => focus(c.id) },
+  const more = c.facts
+    .slice(1)
+    .filter((x) => !x.quiet && x.weight >= 28 && x.title !== c.title)
+    .slice(0, 4);
+  return h(
+    'li',
+    {
+      class: `card${on ? ' on' : ''}${c.level === 'look' ? ' look' : ''}`,
+      style: { '--c': TONE[c.layer] || TONE.logic },
+    },
+    h(
+      'button.head',
+      { 'aria-expanded': String(on), onclick: () => focus(c.id) },
       h('i.dot'),
-      h('span', {},
+      h(
+        'span',
+        {},
         h('b', {}, say(c.title)),
-        c.plain ? h('em', {}, c.plain, h('small', {}, ' your agent’s words')) : c.more ? h('em', {}, say(c.more)) : null,
-        h('span.meta', {}, miss ? h('mark', {}, told().no) : c.said ? h('span.ok', {}, icon('check', 13), told().yes) : null, S.deep || on ? h('span.path', {}, `${c.p}:${c.line}`) : c.title.includes(base(c.p)) ? null : h('span.where', {}, base(c.p))))),
+        c.plain
+          ? h('em', {}, c.plain, h('small', {}, ' your agent’s words'))
+          : c.more
+            ? h('em', {}, say(c.more))
+            : null,
+        h(
+          'span.meta',
+          {},
+          miss
+            ? h('mark', {}, told().no)
+            : c.said
+              ? h('span.ok', {}, icon('check', 13), told().yes)
+              : null,
+          S.deep || on
+            ? h('span.path', {}, `${c.p}:${c.line}`)
+            : c.title.includes(base(c.p))
+              ? null
+              : h('span.where', {}, base(c.p)),
+        ),
+      ),
+    ),
     on || S.deep ? proof(c, f) : null,
-    on ? [
-      c.plain && c.more ? h('p.why', {}, say(c.more)) : null,
-      c.list ? h('ul.also', {}, c.list.slice(0, 14).map((x) => h('li', {}, say(x.title), h('span.path', {}, ` :${x.line}`)))) : null,
-      more.length ? h('ul.also', {}, more.map((x) => h('li', {}, say(x.title)))) : null,
-      c.behind?.length ? people(c.what === 'gone' || c.what === 'renamed' ? 'Still using it' : 'Calling it without that', c.behind.map((b) => [b.p, b.line]), true) : null,
-      c.users?.length ? people(`${plural(c.users.length, 'file')} rel${c.users.length === 1 ? 'ies' : 'y'} on it`, c.users.map((p) => [p])) : null,
-      h('div.do', {},
-        h('a.btn', { href: editor(c.p, c.line), title: 'Open the line in your editor' }, icon('open', 15), 'Open'),
-        h('button.btn', { onclick: () => file(c.p) }, icon('eye', 15), 'The whole change'),
-        h('button.btn.key', { onclick: (e) => ask(e.currentTarget, c) }, icon('tell', 15), 'Ask my agent')),
-    ] : null);
+    on
+      ? [
+          c.plain && c.more ? h('p.why', {}, say(c.more)) : null,
+          c.list
+            ? h(
+                'ul.also',
+                {},
+                c.list
+                  .slice(0, 14)
+                  .map((x) => h('li', {}, say(x.title), h('span.path', {}, ` :${x.line}`))),
+              )
+            : null,
+          more.length
+            ? h(
+                'ul.also',
+                {},
+                more.map((x) => h('li', {}, say(x.title))),
+              )
+            : null,
+          c.behind?.length
+            ? people(
+                c.what === 'gone' || c.what === 'renamed'
+                  ? 'Still using it'
+                  : 'Calling it without that',
+                c.behind.map((b) => [b.p, b.line]),
+                true,
+              )
+            : null,
+          c.users?.length
+            ? people(
+                `${plural(c.users.length, 'file')} rel${c.users.length === 1 ? 'ies' : 'y'} on it`,
+                c.users.map((p) => [p]),
+              )
+            : null,
+          h(
+            'div.do',
+            {},
+            h(
+              'a.btn',
+              {
+                href: editor(c.p, c.line),
+                onclick: inEditor(c.p, c.line),
+                title: 'Open the line in your editor',
+              },
+              icon('open', 15),
+              'Open',
+            ),
+            h('button.btn', { onclick: () => file(c.p) }, icon('eye', 15), 'The whole change'),
+            h(
+              'button.btn.key',
+              { onclick: (e) => ask(e.currentTarget, c) },
+              icon('tell', 15),
+              'Ask my agent',
+            ),
+          ),
+        ]
+      : null,
+  );
 }
-const people = (name, list, hot) => h('div.people', { class: `people${hot ? ' hot' : ''}` }, h('small', {}, name), h('div', {}, list.slice(0, 8).map(([p, line]) => h('button.chip', { title: p, onclick: () => file(p, line) }, base(p) + (line ? `:${line}` : ''))), list.length > 8 ? h('span', {}, `and ${list.length - 8} more`) : null));
+const people = (name, list, hot) =>
+  h(
+    'div.people',
+    { class: `people${hot ? ' hot' : ''}` },
+    h('small', {}, name),
+    h(
+      'div',
+      {},
+      list
+        .slice(0, 8)
+        .map(([p, line]) =>
+          h(
+            'button.chip',
+            { title: p, onclick: () => file(p, line) },
+            base(p) + (line ? `:${line}` : ''),
+          ),
+        ),
+      list.length > 8 ? h('span', {}, `and ${list.length - 8} more`) : null,
+    ),
+  );
 /** the lines that show it's true */
 function proof(c, f) {
-  const was = f?.was ?? (c.peek?.was || null), now = f?.now ?? (c.peek?.now || null);
+  const was = f?.was ?? (c.peek?.was || null),
+    now = f?.now ?? (c.peek?.now || null);
   if (was == null && now == null) return null;
   const mark = (s, o, cls) => {
     if (o == null || /\n/.test(s + o)) return s;
@@ -416,29 +944,45 @@ function proof(c, f) {
     let z = 0;
     while (z < s.length - a && z < o.length - a && s[s.length - 1 - z] === o[o.length - 1 - z]) z++;
     const mid = s.slice(a, s.length - z);
-    return mid && mid.length < s.length * 0.8 ? [s.slice(0, a), h(`mark.${cls}`, {}, mid), s.slice(s.length - z)] : s;
+    return mid && mid.length < s.length * 0.8
+      ? [s.slice(0, a), h(`mark.${cls}`, {}, mid), s.slice(s.length - z)]
+      : s;
   };
   const [A, B] = [was, now].map((x) => (x == null ? null : /\n/.test(x) ? x : x.trim()));
-  return h('div.proof', {},
+  return h(
+    'div.proof',
+    {},
     A != null ? h('pre.was', {}, h('span', {}, 'Before'), h('code', {}, mark(A, B, 'x'))) : null,
-    B != null ? h('pre.now', {}, h('span', {}, 'Now'), h('code', {}, mark(B, A, 'y'))) : null);
+    B != null ? h('pre.now', {}, h('span', {}, 'Now'), h('code', {}, mark(B, A, 'y'))) : null,
+  );
 }
 const EDITORS = { code: 'VS Code', cursor: 'Cursor', zed: 'Zed', windsurf: 'Windsurf' };
 const editor = (p, line) => {
   const e = store.get('editor', 'code');
   const full = `${S.v.project.root}/${p}`;
-  const scheme = { code: 'vscode', cursor: 'cursor', zed: 'zed', windsurf: 'windsurf' }[e] || 'vscode';
+  const scheme =
+    { code: 'vscode', cursor: 'cursor', zed: 'zed', windsurf: 'windsurf' }[e] || 'vscode';
   return `${scheme}://file${encodeURI(full)}${line ? `:${line}` : ''}`;
+};
+const inEditor = (p, line) => (e) => {
+  if (!APP) return;
+  e.preventDefault();
+  askApp({ open: { id: S.v.project.id, p, line: line || 1, editor: store.get('editor', 'code') } });
 };
 async function ask(btn, c) {
   const plain = c.title.replace(/`/g, '');
   const text = `About your last change: ${plain}. ${c.more ? c.more.replace(/`/g, '') : ''} (${c.p}:${c.line})\nTell me in plain words why you did this and whether you meant to. If you didn’t, put it back.`;
   btn.disabled = true;
   try {
-    await post(`p/${S.v.project.id}/tell`, { text });
-    await navigator.clipboard?.writeText(text).catch(() => {});
-    btn.replaceChildren(icon('check', 15), 'It goes with your next message');
-    btn.title = 'Copied too, if you’d rather paste it now';
+    // (Bento's plugin carries it to your agent by itself; without it, you paste it)
+    const { carried } = await post(`p/${S.v.project.id}/tell`, { text });
+    if (APP) askApp({ copy: text });
+    else await navigator.clipboard?.writeText(text).catch(() => {});
+    btn.replaceChildren(
+      icon('check', 15),
+      carried ? 'It goes with your next message' : 'Copied. Paste it to your agent',
+    );
+    if (carried) btn.title = 'Copied too, if you’d rather paste it now';
   } catch (e) {
     btn.disabled = false;
     btn.replaceChildren(String(e.message));
@@ -460,7 +1004,12 @@ async function file(p, line) {
     S.city?.links(users.slice(0, 14).map((u) => [p, u]));
   }
   const changed = S.t?.touched.find((x) => x.p === p);
-  const [patch, text] = await Promise.all([changed ? api(`p/${v.project.id}/t/${S.n}/patch?p=${encodeURIComponent(p)}`).catch(() => null) : null, changed ? null : api(`p/${v.project.id}/file?p=${encodeURIComponent(p)}`).catch(() => null)]);
+  const [patch, text] = await Promise.all([
+    changed
+      ? api(`p/${v.project.id}/t/${S.n}/patch?p=${encodeURIComponent(p)}`).catch(() => null)
+      : null,
+    changed ? null : api(`p/${v.project.id}/file?p=${encodeURIComponent(p)}`).catch(() => null),
+  ]);
   if (S.file?.p !== p) return;
   Object.assign(S.file, { patch, text: text?.text ?? null, users, done: true });
   panel();
@@ -470,19 +1019,80 @@ function fileView() {
   const { p, patch, text, users = [], line, done } = S.file;
   const f = S.v.files.find((x) => x.p === p);
   const uses = f ? f.imp.map((i) => S.v.files[i]?.p).filter(Boolean) : [];
-  const row = (t, n, s, at) => h('div', { class: `r${t === '+' ? ' in' : t === '-' ? ' out' : ''}${at ? ' at' : ''}` }, h('i', {}, n || ''), h('code', {}, s || ' '));
+  const row = (t, n, s, at) =>
+    h(
+      'div',
+      { class: `r${t === '+' ? ' in' : t === '-' ? ' out' : ''}${at ? ' at' : ''}` },
+      h('i', {}, n || ''),
+      h('code', {}, s || ' '),
+    );
   let code = null;
-  if (patch?.hunks) code = patch.hunks.map((k, i) => [i ? h('div.gap') : null, k.rows.map((r) => row(r.t, r.b ?? r.a, r.s))]);
-  else if (text != null) code = text.split('\n').slice(0, 3000).map((s, i) => row('', i + 1, s, i + 1 === line));
+  if (patch?.hunks)
+    code = patch.hunks.map((k, i) => [
+      i ? h('div.gap') : null,
+      k.rows.map((r) => row(r.t, r.b ?? r.a, r.s)),
+    ]);
+  else if (text != null)
+    code = text
+      .split('\n')
+      .slice(0, 3000)
+      .map((s, i) => row('', i + 1, s, i + 1 === line));
   return [
     h('button.quiet.back', { onclick: back }, icon('back', 16), 'Back'),
     h('h2.name', {}, base(p)),
     h('p.lead', {}, f?.role || (f ? NAMES[f.layer] : 'A file in this project')),
     h('p.path', {}, p),
-    users.length ? people(`${plural(users.length, 'file')} rel${users.length === 1 ? 'ies' : 'y'} on it`, users.map((x) => [x])) : f && done ? h('p.faint', {}, 'No other file brings this one in, as far as Bento can follow.') : null,
-    uses.length ? people('It relies on', uses.map((x) => [x])) : null,
-    h('div.do', {}, h('a.btn', { href: editor(p, line || patch?.hunks?.[0]?.newAt) }, icon('open', 15), `Open in ${EDITORS[store.get('editor', 'code')]}`), h('select', { 'aria-label': 'Your editor', onchange: (e) => { store.set('editor', e.target.value); S.keep = true; panel(); S.keep = false; } }, Object.entries(EDITORS).map(([k, n]) => h('option', { value: k, selected: store.get('editor', 'code') === k }, n)))),
-    code ? h('div.code', { tabindex: '0', 'aria-label': patch ? 'What changed in this file' : 'The file' }, code) : done ? h('p.faint', {}, 'Nothing here to read.') : h('p.faint', {}, 'Reading…'),
+    users.length
+      ? people(
+          `${plural(users.length, 'file')} rel${users.length === 1 ? 'ies' : 'y'} on it`,
+          users.map((x) => [x]),
+        )
+      : f && done
+        ? h('p.faint', {}, 'No other file brings this one in, as far as Bento can follow.')
+        : null,
+    uses.length
+      ? people(
+          'It relies on',
+          uses.map((x) => [x]),
+        )
+      : null,
+    h(
+      'div.do',
+      {},
+      h(
+        'a.btn',
+        {
+          href: editor(p, line || patch?.hunks?.[0]?.newAt),
+          onclick: inEditor(p, line || patch?.hunks?.[0]?.newAt),
+        },
+        icon('open', 15),
+        `Open in ${EDITORS[store.get('editor', 'code')]}`,
+      ),
+      h(
+        'select',
+        {
+          'aria-label': 'Your editor',
+          onchange: (e) => {
+            store.set('editor', e.target.value);
+            S.keep = true;
+            panel();
+            S.keep = false;
+          },
+        },
+        Object.entries(EDITORS).map(([k, n]) =>
+          h('option', { value: k, selected: store.get('editor', 'code') === k }, n),
+        ),
+      ),
+    ),
+    code
+      ? h(
+          'div.code',
+          { tabindex: '0', 'aria-label': patch ? 'What changed in this file' : 'The file' },
+          code,
+        )
+      : done
+        ? h('p.faint', {}, 'Nothing here to read.')
+        : h('p.faint', {}, 'Reading…'),
   ];
 }
 
@@ -496,12 +1106,45 @@ function how() {
     return [
       h('h2', {}, v.project.name),
       v.about ? h('p.lead', {}, v.about) : null,
-      h('ul.parts', {}, layers.map((l) => {
-        const mine = v.files.filter((f) => f.layer === l && f.lang);
-        return h('li', { style: { '--c': TONE[l] } }, h('button', { onclick: () => { S.city?.only(mine.map((f) => f.p)); S.city?.visit(mine.slice(0, 400).map((f) => f.p)); } }, h('i.dot'), h('b', {}, NAMES[l]), h('span', {}, plural(mine.length, 'file'))));
-      })),
-      v.stack.length ? h('p.stack', {}, h('small', {}, 'Built with'), v.stack.map((x) => h('span.chip', { title: x.what }, x.name))) : null,
-      steps.length ? h('button.btn.key.big', { onclick: () => step(1) }, `Walk through it in ${steps.length} steps`, icon('next', 17)) : h('p.faint', {}, 'It’s small enough to read: press any building.'),
+      h(
+        'ul.parts',
+        {},
+        layers.map((l) => {
+          const mine = v.files.filter((f) => f.layer === l && f.lang);
+          return h(
+            'li',
+            { style: { '--c': TONE[l] } },
+            h(
+              'button',
+              {
+                onclick: () => {
+                  S.city?.only(mine.map((f) => f.p));
+                  S.city?.visit(mine.slice(0, 400).map((f) => f.p));
+                },
+              },
+              h('i.dot'),
+              h('b', {}, NAMES[l]),
+              h('span', {}, plural(mine.length, 'file')),
+            ),
+          );
+        }),
+      ),
+      v.stack.length
+        ? h(
+            'p.stack',
+            {},
+            h('small', {}, 'Built with'),
+            v.stack.map((x) => h('span.chip', { title: x.what }, x.name)),
+          )
+        : null,
+      steps.length
+        ? h(
+            'button.btn.key.big',
+            { onclick: () => step(1) },
+            `Walk through it in ${steps.length} steps`,
+            icon('next', 17),
+          )
+        : h('p.faint', {}, 'It’s small enough to read: press any building.'),
     ];
   }
   return [
@@ -510,8 +1153,31 @@ function how() {
     h('p.lead', {}, s.say),
     h('p', {}, s.why),
     h('p.path', {}, `${s.p}:${s.line}`),
-    S.peek ? h('div.code', { tabindex: '0', 'aria-label': `The code at line ${s.line}` }, S.peek.map((x, i) => h('div', { class: `r${i + S.peekAt === s.line ? ' at' : ''}` }, h('i', {}, i + S.peekAt), h('code', {}, x || ' ')))) : null,
-    h('div.do.nav', {}, h('button.btn', { onclick: () => step(S.step - 1), 'aria-label': 'Back' }, icon('back', 16)), h('button.btn.key', { onclick: () => step(S.step === steps.length ? 0 : S.step + 1) }, S.step === steps.length ? 'That’s the whole of it' : 'Then what?', S.step === steps.length ? icon('check', 16) : icon('next', 16))),
+    S.peek
+      ? h(
+          'div.code',
+          { tabindex: '0', 'aria-label': `The code at line ${s.line}` },
+          S.peek.map((x, i) =>
+            h(
+              'div',
+              { class: `r${i + S.peekAt === s.line ? ' at' : ''}` },
+              h('i', {}, i + S.peekAt),
+              h('code', {}, x || ' '),
+            ),
+          ),
+        )
+      : null,
+    h(
+      'div.do.nav',
+      {},
+      h('button.btn', { onclick: () => step(S.step - 1), 'aria-label': 'Back' }, icon('back', 16)),
+      h(
+        'button.btn.key',
+        { onclick: () => step(S.step === steps.length ? 0 : S.step + 1) },
+        S.step === steps.length ? 'That’s the whole of it' : 'Then what?',
+        S.step === steps.length ? icon('check', 16) : icon('next', 16),
+      ),
+    ),
   ];
 }
 async function step(n) {
@@ -521,16 +1187,26 @@ async function step(n) {
   const s = S.v.tour[n - 1];
   if (!s) return look();
   const f = S.v.files.find((x) => x.p === s.p);
-  const near = f ? [...S.v.files.filter((x) => x.imp.includes(f.i)).map((x) => x.p), ...f.imp.map((i) => S.v.files[i].p)] : [];
+  const near = f
+    ? [
+        ...S.v.files.filter((x) => x.imp.includes(f.i)).map((x) => x.p),
+        ...f.imp.map((i) => S.v.files[i].p),
+      ]
+    : [];
   if (S.city) {
     S.city.clear();
     S.city.only([s.p, ...near]);
     S.city.visit([s.p], { near: 1.3 });
     pins([{ p: s.p, text: s.name, on: true }]);
-    setTimeout(() => S.tour === n && S.city.links(near.slice(0, 16).map((x) => [s.p, x])), still ? 0 : 900);
+    setTimeout(
+      () => S.tour === n && S.city.links(near.slice(0, 16).map((x) => [s.p, x])),
+      still ? 0 : 900,
+    );
   }
   S.tour = n;
-  const { text } = await api(`p/${S.v.project.id}/file?p=${encodeURIComponent(s.p)}`).catch(() => ({ text: null }));
+  const { text } = await api(`p/${S.v.project.id}/file?p=${encodeURIComponent(s.p)}`).catch(() => ({
+    text: null,
+  }));
   if (S.step !== n || text == null) return;
   S.peekAt = Math.max(1, s.line - 2);
   S.peek = text.split('\n').slice(S.peekAt - 1, S.peekAt + 11);
@@ -550,12 +1226,27 @@ async function route() {
     if (m) await open(m[1], m[2] == null ? null : Number(m[2]));
     else await home();
   } catch (e) {
-    app.replaceChildren(h('main.home', {}, h('header', {}, LOGO(), h('h1', {}, 'That didn’t open')), h('p.none', {}, e.message), h('a.btn', { href: '/', onclick: go }, 'Your projects')));
+    app.replaceChildren(
+      h(
+        'main.home',
+        {},
+        h('header', {}, LOGO(), h('h1', {}, 'That didn’t open')),
+        h('p.none', {}, e.message),
+        h('a.btn', { href: '/', onclick: go }, 'Your projects'),
+      ),
+    );
   }
 }
 addEventListener('popstate', route);
 addEventListener('keydown', (e) => {
-  if (S.page !== 'project' || e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
+  if (
+    S.page !== 'project' ||
+    e.metaKey ||
+    e.ctrlKey ||
+    e.altKey ||
+    /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')
+  )
+    return;
   const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
   if (S.tour2) stop();
   if (e.key === 'Escape') {
@@ -582,10 +1273,11 @@ live.onmessage = async () => {
       const was = S.v.turns;
       const v = await api(`p/${id}`);
       const last = v.turns.at(-1);
-      const news = last && (!was.some((t) => t.n === last.n && t.at === last.at));
+      const news = last && !was.some((t) => t.n === last.n && t.at === last.at);
       const same = v.tree === S.v.tree;
       const onLast = !was.length || S.n === was.at(-1)?.n;
       S.v = v;
+      who();
       if (!same && S.city) {
         S.city.build(v, { keep: new Set(v.turns.flatMap((t) => t.touched)), grow: false });
       }
@@ -596,4 +1288,13 @@ live.onmessage = async () => {
     busy = false;
   }
 };
+if (APP) {
+  document.documentElement.classList.add('in-app');
+  // (the app's own light or dark, when it isn't the computer's; and where a link into Bento goes)
+  addEventListener('message', (e) => {
+    if (e.origin !== 'app://bento' || typeof e.data?.go !== 'string') return;
+    history.pushState(null, '', e.data.go);
+    route();
+  });
+}
 route();

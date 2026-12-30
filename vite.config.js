@@ -80,7 +80,7 @@ const webCsp = {
             "connect-src 'self'",
             "connect-src 'self' https://raw.githubusercontent.com https://api.github.com https://data.jsdelivr.com https://cdn.jsdelivr.net https://openrouter.ai https://qpuocdtzpmfomyjhvksl.supabase.co https://en.wikipedia.org",
           )
-          .replace('frame-src play:', "frame-src 'self'")
+          .replace('frame-src play: city:', "frame-src 'self'")
           // it can sit on a phone's Home Screen like an app, and looks right when its link is shared
           .replace('<title>Bento</title>', WEB_HEAD)
       : html,
@@ -107,6 +107,17 @@ const firstPaint = {
   },
 };
 
+// Your projects (electron/ipc/city.cjs): the engine and page the plugin has too, beside the app's own page
+const city = {
+  name: 'bento-city',
+  apply: 'build',
+  async closeBundle() {
+    if (WEB) return;
+    const { buildTo } = await import('./plugin/build.mjs');
+    await buildTo(new URL('./dist/city', import.meta.url).pathname);
+  },
+};
+
 // A finger has no hover. On an iPhone or iPad a tapped button takes its :hover look and keeps it until you tap
 // something else, so every :hover rule only counts where there's a pointer that hovers (a Mac's mouse or trackpad).
 // (A rule that also names another state, like `.alt:hover, .alt.on`, keeps that state everywhere.)
@@ -130,7 +141,7 @@ const hoverWhereHover = {
 };
 
 export default defineConfig({
-  plugins: [react(), devNet, devCsp, webCsp, firstPaint],
+  plugins: [react(), devNet, devCsp, webCsp, firstPaint, city],
   css: { postcss: { plugins: [hoverWhereHover] } },
   base: './',
   server: { port: 5199, strictPort: true },
