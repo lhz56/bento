@@ -3,7 +3,7 @@
 // No AI, and nothing is run. Then: which of these did your agent's own summary mention?
 import { family, mask, paramNames, symbols } from './symbols.mjs';
 
-const TEST = /(^|\/)(__tests__|tests?|specs?|e2e|cypress|__mocks__|fixtures?|testdata)\/|[._-](test|spec|e2e|stories)\.[a-z]+$|(^|\/)tests?\.[a-z]+$|(^|\/)scripts\/(?:smoke|test|check|bench)[-_.]|(^|\/)(test_[^/]*|conftest)\.py$|_test\.(go|py|rb|exs)$/i;
+const TEST = /(^|\/)(__tests__|tests?|test-d|testutils?|specs?|e2e|cypress|__mocks__|fixtures?|testdata)\/|[._-](test|spec|e2e|stories)\.[a-z]+$|(^|\/)tests?\.[a-z]+$|(^|\/)scripts\/(?:smoke|test|check|bench)[-_.]|(^|\/)(test_[^/]*|conftest)\.py$|_test\.(go|py|rb|exs)$/i;
 const DOCS = /\.(md|mdx|rst|txt|adoc)$|(^|\/)(docs?|LICENSE|CHANGELOG|AUTHORS)(\/|$)/i;
 const LOCK = /(^|\/)([\w.-]*-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|poetry\.lock|uv\.lock|Cargo\.lock|Gemfile\.lock|composer\.lock|go\.sum|Podfile\.lock)$/;
 const MADE = /(^|\/)(dist|build|out|vendor|third_party|generated|__generated__|\.next)\/|\.(min|bundle|generated)\.[a-z]+$|\.(map|snap)$|_pb2?\.\w+$/;
@@ -36,8 +36,9 @@ const nameBefore = (s, at) => {
 
 const CHECK = /^\s*(?:\}?\s*(?:else\s+)?if|elif|unless|guard|assert\w*|require|invariant|ensure|when)\b/;
 // (turning something away: an error, or leaving with nothing. Returning an answer isn't a check, it's the work)
-const REFUSES = /\b(?:throw|raise|abort|reject|deny|forbidden|unauthori[sz]ed|redirect|panic!?|exit|assert\w*|invariant)\b|\b40[0-9]\b|\breturn\s*(?:;|$|\}|null\b|undefined\b|false\b|None\b|False\b|nil\b|err\b|''|""|\[\]|\{\s*\}|next\(\s*(?:new|err))/im;
-const GUARD_WORD = /\b(?:auth\w*|permission\w*|is_?admin|role|owner\w*|sanitiz\w*|escape\w*|validat\w*|verif\w*|csrf|rate_?limit\w*|allowed|forbid\w*|signature|encrypt\w*)\b/i;
+const REFUSES = /\b(?:throw|raise|(?<!\.\s*)abort|reject|deny|forbidden|unauthori[sz]ed|redirect|panic!?|exit|assert\w*|invariant)\b|\b40[0-9]\b|\breturn\s*(?:;|$|\}|null\b|undefined\b|false\b|None\b|False\b|nil\b|err\b|''|""|\[\]|\{\s*\}|next\(\s*(?:new|err))/im;
+const TURNS_AWAY = /\b(?:throw|raise|(?<!\.\s*)abort|reject|deny|forbidden|unauthori[sz]ed|redirect|panic!?|invariant)\b|\b40[0-9]\b|\breturn\s*(?:err\b|fmt\.Errorf|errors\.)/i;
+const GUARD_WORD = /\b(?:auth\w*|permission\w*|is_?admin|role|owner\w*|sanitiz\w*|validat\w*|verif\w*|csrf|allowed|forbid\w*|signature)\b/i;
 const UNFINISHED = /\b(?:TODO|FIXME|XXX|HACK)\b|not (?:yet )?implemented|\bplaceholder (?:implementation|data|for)\b|\bmock(?:ed)? (?:data|response)\b|\bstub(?:bed)?\b.*(?:for now|later)|for now,/i;
 const SILENCED = /@ts-(?:ignore|nocheck|expect-error)|eslint-disable|# ?noqa|# ?type: ?ignore|#\[allow\(|@SuppressWarnings|\/\/ ?nolint|\bas any\b|biome-ignore|rubocop:disable/;
 const SKIP = /\b(?:it|test|describe)\.skip\b|\b(?:xit|xtest|xdescribe)\(|@pytest\.mark\.skip|@unittest\.skip|\bt\.Skip\(|#\[ignore\]|@Disabled\b|@Ignore\b/;
@@ -104,7 +105,7 @@ const STOP = new Set('the and for with from this that into its was are has have 
  * @param {string | null} was @param {string | null} now
  * @returns {{ facts: Fact[], pieces: any[] }} pieces: each function or thing that changed, and how much
  */
-export function readFile(f, was, now) {
+export function readFile(f, was, now, swept = new Set(), checks = []) {
   /** @type {Fact[]} */
   const facts = [];
   const { p } = f;
@@ -119,8 +120,8 @@ export function readFile(f, was, now) {
   const goneSet = new Set(gone.map((r) => r.s.trim()));
   const comeSet = new Set(come.map((r) => r.s.trim()));
   // a line that only moved, or only changed its spaces, isn't news
-  const lost = gone.filter((r) => r.s.trim() && !comeSet.has(r.s.trim()));
-  const fresh = come.filter((r) => r.s.trim() && !goneSet.has(r.s.trim()));
+  const lost = gone.filter((r) => r.s.trim() && !comeSet.has(r.s.trim()) && !swept.has(r));
+  const fresh = come.filter((r) => r.s.trim() && !goneSet.has(r.s.trim()) && !swept.has(r));
   const isTest = kind === 'test';
   const add = (x) => facts.push({ p, side: 'now', ...x });
 
@@ -159,7 +160,12 @@ export function readFile(f, was, now) {
   for (const o of goneThings) {
     const body = bodyOf(mA, o).split(o.name).join('');
     const twin = pieces.find((x) => x.what === 'new' && !x.renamed && x.s.kind === o.kind && alike(body, bodyOf(mB, x.s).split(x.s.name).join('')) > 0.75);
-    if (twin) {
+    if (twin && twin.s.name === o.name) {
+      // (the same thing in another place: it moved)
+      twin.what = 'changed';
+      twin.o = o;
+      twin.renamed = twin.moved = true;
+    } else if (twin) {
       twin.what = 'renamed';
       twin.o = o;
       twin.renamed = true;
@@ -167,7 +173,8 @@ export function readFile(f, was, now) {
   }
   // a class counts through its methods
   const inner = new Set(pieces.filter((x) => x.s.in).map((x) => `${x.what === 'gone' ? 'a' : 'b'}${x.s.in}`));
-  const shown = pieces.filter((x) => !(x.s.kind === 'class' && x.what === 'changed' && inner.has(`b${x.s.name}`)));
+  const fresh2 = new Set(pieces.filter((x) => x.what === 'new' && x.s.kind === 'class').map((x) => x.s.name));
+  const shown = pieces.filter((x) => !(x.what === 'new' && fresh2.has(x.s.in)) && !(x.s.kind === 'class' && x.what === 'changed' && inner.has(`b${x.s.name}`)));
 
   for (const x of shown) {
     if (x.what === 'changed' && x.s.kind === 'function') {
@@ -185,8 +192,8 @@ export function readFile(f, was, now) {
   // ---- values, words on the screen, checks, and the rest, line by line
   const used = new Set();
   for (const h of f.hunks) {
-    const minus = h.rows.filter((r) => r.t === '-' && r.s.trim() && !comeSet.has(r.s.trim()));
-    const plus = h.rows.filter((r) => r.t === '+' && r.s.trim() && !goneSet.has(r.s.trim()));
+    const minus = h.rows.filter((r) => r.t === '-' && r.s.trim() && !comeSet.has(r.s.trim()) && !swept.has(r));
+    const plus = h.rows.filter((r) => r.t === '+' && r.s.trim() && !goneSet.has(r.s.trim()) && !swept.has(r));
     for (const a of minus) {
       if (!realA(a) && kind === 'code') continue;
       const b = plus.find((x) => !used.has(x) && bones(x.s) === bones(a.s) && bones(a.s).length > 1);
@@ -196,10 +203,13 @@ export function readFile(f, was, now) {
       const diff = la.map((v, i) => [v, lb[i]]).filter(([x, y]) => y && x.v !== y.v);
       if (!diff.length || diff.length > 3) continue;
       if (/\b(?:from|import|require)\b/.test(a.s)) continue;
+      // (in a test, only what it expects counts, not what it's called)
+      if (isTest && (!EXPECT.test(b.s) || (diff.length > 1 && diff.every(([v]) => v.text != null)))) continue;
       used.add(b);
       a.paired = b.paired = true;
-      const [x, y] = diff[0];
+      const [x, y] = (isTest && diff.find(([v]) => v.text == null)) || diff[0];
       const home = inB(b.b);
+      if (x.text != null && /\w+:"/.test(x.text)) continue; // (Go's notes on a field)
       const wordy = x.text != null && /[A-Za-z]{2,}\s|^[A-Z]/.test(x.text || y.text || '');
       const seen = JSX_TEXT.test(b.s) || UI_ATTR.test(b.s);
       if (x.text != null && (wordy || seen) && !isTest) {
@@ -248,6 +258,7 @@ export function readFile(f, was, now) {
       if (r.paired || !realA(r)) continue;
       const about = near(gone, r, 'a');
       const guard = GUARD_WORD.test(r.s);
+      const firm = TURNS_AWAY.test(about);
       if (!CHECK.test(r.s) || !(REFUSES.test(about) || guard)) continue;
       // the same question asked again nearby, a little differently, is a check that changed, not one that's gone
       const twin = fresh.find((x) => CHECK.test(x.s) && !x.checked && alike(x.s, r.s) > 0.5);
@@ -256,8 +267,11 @@ export function readFile(f, was, now) {
       if (whole) continue;
       if (twin) {
         twin.checked = true;
-        if (twin.s.trim() !== r.s.trim()) add({ kind: 'check', weight: guard ? 80 : 60, title: `A check changed${home ? ` in ${code(home.name)}` : ''}`, more: 'It decides when this stops early.', line: twin.b, name: home?.name, was: r.s, now: twin.s, need: [home?.name].filter(Boolean), words: wordsIn(r.s) });
-      } else add({ kind: 'check-gone', weight: guard ? 92 : 72, title: `A check is gone${home ? ` from ${code(home.name)}` : ''}`, more: `It used to stop when ${code(condition(r.s), 70)}.`, line: r.a, side: 'was', name: home?.name, was: r.s, need: [home?.name].filter(Boolean), words: ['remove', 'removed', 'check', 'drop', 'dropped', ...wordsIn(condition(r.s))] });
+        if (twin.s.trim() !== r.s.trim()) add({ kind: 'check', weight: guard ? 76 : firm ? 58 : 36, title: `A check changed in ${code(home?.name || baseName(p))}`, more: 'It decides when this stops early.', line: twin.b, name: home?.name, was: r.s, now: twin.s, need: [home?.name].filter(Boolean), words: wordsIn(r.s) });
+      } else if (movedTo(r.s, checks) || asks(r.s, home && Bm.get(home.id) ? bodyOf(cB, Bm.get(home.id)) : cB.join('\n'))) {
+        // (the same thing is still asked, written another way round)
+        add({ kind: 'check', weight: guard ? 58 : 34, title: `A check was rewritten${home ? ` in ${code(home.name)}` : ''}`, more: `It’s about ${code(condition(r.s), 70)}.`, line: Bm.get(home?.id)?.start || r.a, side: Bm.get(home?.id) ? 'now' : 'was', name: home?.name, was: r.s, need: [home?.name].filter(Boolean), words: wordsIn(condition(r.s)) });
+      } else add({ kind: 'check-gone', weight: guard ? 92 : firm ? 74 : 48, title: `A check is gone from ${code(home?.name || baseName(p))}`, more: `It used to stop when ${code(condition(r.s), 70)}.`, line: r.a, side: 'was', name: home?.name, was: r.s, need: [home?.name].filter(Boolean), words: ['remove', 'removed', 'check', 'drop', 'dropped', ...wordsIn(condition(r.s))] });
     }
     for (const r of fresh) {
       const s = r.s;
@@ -273,9 +287,13 @@ export function readFile(f, was, now) {
       if (/\bas any\b/.test(s) || SILENCED.test(s)) add({ kind: 'silenced', weight: 30, title: 'A warning was switched off', more: 'The tool that checks the code was told to look away here.', line: r.b, now: s, words: ['any', 'ignore', 'disable', 'suppress', 'cast'] });
       if (isTest) continue;
       if (/\bcatch\b[^{]*\{\s*\}|\bcatch\s*(?:\([^)]*\))?\s*\{\s*(?:\/\/.*)?$|^\s*except\b[^:]*:\s*(?:pass)?\s*$|\.catch\(\s*\(\s*\w*\s*\)\s*=>\s*(?:\{\s*\}|null|undefined|\[\]|false)\s*\)/.test(s)) {
-        const next = (bm[r.b] || '').trim();
-        if (/\{\s*\}|pass\s*$|=>/.test(s) || /^(?:\}|pass\b|\/\/)/.test(next))
-          add({ kind: 'swallow', weight: 66, title: `Errors are now ignored${home ? ` in ${code(home.name)}` : ''}`, more: 'If this fails, nobody is told.', line: r.b, name: home?.name, now: s, need: [home?.name].filter(Boolean), words: ['error', 'errors', 'catch', 'ignore', 'swallow', 'silently', 'fail'] });
+        // (the first thing it does that isn't a comment: nothing at all?)
+        const next = mB.slice(r.b).find((l) => l.trim())?.trim() || '';
+        const quietly = (t) => (t.match(/\.catch\(\s*\(?\s*\w*\s*\)?\s*=>|\bcatch\b[^{]*\{\s*\}|\bcatch\b/g) || []).length;
+        if (quietly(mA.join('\n')) >= quietly(mB.join('\n'))) {
+          // (as many as before: this one only moved)
+        } else if (/\{\s*\}|pass\s*$|=>/.test(mB[r.b - 1]) || /^(?:\}|pass\b)/.test(next))
+          add({ kind: 'swallow', weight: /cancel|close|release|abort|clean|dispose|unlink|destroy|storage|focus|scroll|revoke|unsubscribe/i.test(`${bm[r.b - 2] || ''} ${s}`) ? 36 : 60, title: `Errors are now ignored${home ? ` in ${code(home.name)}` : ''}`, more: 'If this fails, nobody is told.', line: r.b, name: home?.name, now: s, need: [home?.name].filter(Boolean), words: ['error', 'errors', 'catch', 'ignore', 'swallow', 'silently', 'fail'] });
       }
       const does = cB[r.b - 1] || '';
       const rt = ROUTE.exec(s) || DECOR.exec(s);
@@ -286,13 +304,13 @@ export function readFile(f, was, now) {
         const host = (out[1] || out[2] || out[3]).replace(/^https?:\/\//, '');
         if (!was.includes(host) && !/^(localhost|127\.|0\.0)/.test(host)) add({ kind: 'outside', weight: 64, title: `Now talks to ${code(host)}`, more: 'Your app sends something to another company’s computer here.', line: r.b, now: s, need: [host], words: wordsIn(host.replace(/^(api|www)\./, '').split('.')[0]) });
       }
-      if (DESTROY.test(s) && !/^\s*[\[\/]/.test(does)) add({ kind: 'destroy', weight: 90, title: 'Something here deletes things for good', line: r.b, name: home?.name, now: s, words: ['delete', 'deletes', 'remove', 'drop', 'clean', 'cleanup'] });
+      if (DESTROY.test(s) && !/^\s*[\[\/]/.test(does) && !/\bwhere\b/i.test(bm.slice(r.b - 1, r.b + 3).join(' '))) add({ kind: 'destroy', weight: 72, title: 'Something here deletes things for good', line: r.b, name: home?.name, now: s, words: ['delete', 'deletes', 'remove', 'drop', 'clean', 'cleanup'] });
     }
   }
   if (kind === 'config')
     for (const r of fresh) if (!r.paired && /\b(?:privileged|allow_all|0\.0\.0\.0|permissions?|public|cors|origin)\b/i.test(r.s) && facts.length < 12) add({ kind: 'config', weight: 34, title: 'Who can reach this may have changed', line: r.b, now: r.s, words: wordsIn(r.s) });
   if (isTest) {
-    for (const r of fresh) if (SKIP.test(cB[r.b - 1] || '')) add({ kind: 'test-off', weight: 82, title: 'A test was switched off', more: 'It no longer checks anything.', line: r.b, now: r.s, words: ['skip', 'skipped', 'disable', 'disabled'] });
+    for (const r of fresh) if (SKIP.test(cB[r.b - 1] || '') && !/\?/.test(cB[r.b - 1])) add({ kind: 'test-off', weight: 82, title: 'A test was switched off', more: 'It no longer checks anything.', line: r.b, now: r.s, words: ['skip', 'skipped', 'disable', 'disabled'] });
     const [ea, eb] = [lost.filter((r) => EXPECT.test(r.s) && !r.paired).length, fresh.filter((r) => EXPECT.test(r.s) && !r.paired).length];
     if (f.status === 'gone') add({ kind: 'test-off', weight: 78, title: `A test file is gone: ${code(baseName(p))}`, line: 1, side: 'was', words: ['remove', 'removed', 'delete', 'deleted', 'test'], need: [baseName(p)] });
     else if (ea - eb >= 1 && ea > 0) add({ kind: 'test-less', weight: 64, title: `The tests check ${plural(ea - eb, 'thing')} fewer in ${code(baseName(p))}`, line: lost.find((r) => EXPECT.test(r.s)).a, side: 'was', was: lost.find((r) => EXPECT.test(r.s)).s, words: ['test', 'removed', 'assertion'] });
@@ -300,7 +318,7 @@ export function readFile(f, was, now) {
     if (paired) {
       paired.kind = 'test-moved';
       paired.weight = 58;
-      paired.title = `A test now expects ${lit(literals(paired.now).find((v, i) => v.v !== literals(paired.was)[i]?.v)?.v || '')} instead of ${lit(literals(paired.was).find((v, i) => v.v !== literals(paired.now)[i]?.v)?.v || '')}`;
+      paired.title = `What a test expects changed in ${code(baseName(p))}`;
       paired.more = 'Was the code wrong, or was the test changed to agree with it?';
       paired.words = ['test', 'expect', 'expected', 'expectation', 'updated'];
       paired.need = [];
@@ -339,9 +357,60 @@ const condition = (s) => {
       if (t[i] === '(') d++;
       if (t[i] === ')' && !--d) return t.slice(1, i);
     }
-    return t.slice(1);
+    return `${t.slice(1).trim()} …`;
   }
+  if (/\($/.test(t)) return `${t}…)`;
   return t.replace(/:\s*(?:return.*|raise.*)?$/, '').replace(/\s*\{.*$/, '').replace(/\s+else.*$/, '');
+};
+/**
+ * One edit made in many places (a name changed everywhere): what it was, what it is, and the lines it touched, so it
+ * can be told once. @param {any[]} files
+ */
+export function sweeps(files) {
+  const found = new Map();
+  const words = (s) => s.match(/[\w$]+|\s+|[^\w\s$]/g) || [];
+  for (const f of files) {
+    if (f.binary || kindOf(f.p) === 'made' || kindOf(f.p) === 'docs') continue;
+    for (const h of f.hunks) {
+      const plus = h.rows.filter((r) => r.t === '+' && r.s.trim());
+      const taken = new Set();
+      for (const a of h.rows) {
+        if (a.t !== '-' || !a.s.trim() || a.s.length > 400) continue;
+        for (const b of plus) {
+          if (taken.has(b) || Math.abs(b.s.length - a.s.length) > 60) continue;
+          const [x, y] = [words(a.s.trim()), words(b.s.trim())];
+          let i = 0;
+          while (i < x.length && x[i] === y[i]) i++;
+          let j = 0;
+          while (j < x.length - i && j < y.length - i && x[x.length - 1 - j] === y[y.length - 1 - j]) j++;
+          const [o, n] = [x.slice(i, x.length - j), y.slice(i, y.length - j)];
+          if (x.length - o.length < 2 || o.length > 7 || n.length > 7 || (!o.length && !n.length)) continue;
+          const [from, to] = [o.join('').trim(), n.join('').trim()];
+          if (!/[A-Za-z]{2}/.test(from + to) || /^["'`\d]/.test(from || to)) continue;
+          taken.add(b);
+          const key = `${from}\u0000${to}`;
+          if (!found.has(key)) found.set(key, { from, to, at: [] });
+          found.get(key).at.push({ p: f.p, line: b.b, a, b });
+          break;
+        }
+      }
+    }
+  }
+  return [...found.values()].filter((x) => x.at.length >= 4 && x.from && x.to).sort((a, b) => b.at.length - a.at.length).slice(0, 6);
+}
+/** a check that turns up again in another place, by the unusual names in it */
+const movedTo = (check, checks) => {
+  const names = (condition(check).match(/[A-Za-z_$][\w$]{5,}/g) || []).filter((n) => !/^(?:typeof|instanceof|number|string|object|undefined|request|response|options|length)$/.test(n));
+  return names.length > 0 && checks.some((c) => names.some((n) => c.includes(n)) && alike(c, check) > 0.3);
+};
+/** does this code still ask about the same things a check did? @param {string} check @param {string} body */
+const asks = (check, body) => {
+  const names = (condition(check).replace(/(["'`]).*?\1/g, '').match(/[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*/g) || []).filter((n) => !/^(?:typeof|instanceof|in|not|and|or|is|null|undefined|true|false|None|True|False|nil|len|err|self|this)$/.test(n)).map((n) => n.replace(/\?\./g, '.'));
+  if (!names.length) return false;
+  return body.split('\n').some((l) => {
+    const t = l.replace(/\?\./g, '.');
+    return /\bif\b|\?|&&|\|\||\bunless\b|\bguard\b|\bwhile\b|\bassert|\bcase\b|\breturn\b.*[<>=!]=?/.test(t) && names.every((n) => new RegExp(`(?<![\\w$.])${n.replace(/[.$]/g, '\\$&')}(?![\\w$])`).test(t));
+  });
 };
 /** how alike two pieces of code are, 0 to 1, by the words they share */
 export function alike(a, b) {

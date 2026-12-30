@@ -83,11 +83,11 @@ test('callers left behind when a function starts to need more', () => {
   const now = { ...app, 'src/pay.js': pay(3).replace('charge(user, amount)', 'charge(user, amount, currency)'), 'src/cart.js': app['src/cart.js'].replace('cart.total)', "cart.total, 'usd')") };
   const c = find(change(app, now), /charge/);
   assert.match(c.title, /`charge` now takes `currency`/);
-  assert.match(c.more, /1 place still calls it the old way: `refund\.js:3`/);
+  assert.match(c.more, /1 place calls it without that: `refund\.js:3`/);
   assert.equal(c.level, 'look');
   // one that can be left out isn't owed
   const opt = { ...app, 'src/pay.js': pay(3).replace('charge(user, amount)', "charge(user, amount, currency = 'usd')") };
-  assert.doesNotMatch(find(change(app, opt), /charge/).more, /old way/);
+  assert.doesNotMatch(find(change(app, opt), /charge/).more, /without that/);
 });
 
 test('something removed but still used, and something removed and not', () => {
@@ -136,7 +136,7 @@ test('tests: switched off, checking less, or changed to agree', () => {
   const was = T("import { charge } from './pay';\ntest('a', () => {\n  expect(charge(u, 5)).toBe(5);\n  expect(charge(u, 7)).toBe(7);\n});\n");
   assert.match(titles(change(was, T(was['src/pay.test.js'].replace("test('a'", "test.skip('a'"))))[0], /switched off/);
   assert.match(titles(change(was, T(was['src/pay.test.js'].replace('  expect(charge(u, 7)).toBe(7);\n', ''))))[0], /check 1 thing fewer/);
-  assert.match(titles(change(was, T(was['src/pay.test.js'].replace('toBe(5)', 'toBe(6)'))))[0], /now expects 6 instead of 5/);
+  assert.match(titles(change(was, T(was['src/pay.test.js'].replace('toBe(5)', 'toBe(6)'))))[0], /What a test expects changed in `pay\.test\.js`/);
 });
 
 test('errors ignored, work left unfinished, a warning silenced', () => {
@@ -175,4 +175,48 @@ test('names and what a function takes', () => {
   assert.deepEqual(paramNames(s[0].sig), ['{ b, c }', 'd']);
   assert.equal(argCount('charge(user, f(1, 2), [3, 4])', 'charge'), 3);
   assert.equal(argCount('charge(...all)', 'charge'), null);
+});
+
+test('a check written the other way round isn’t gone (a real one, from a session)', () => {
+  const was = { 'src/pay.js': "async function gateway(res) {\n  if (!res.ok) throw new Error(`Payment failed: ${res.status}`);\n  return res.json();\n}\nexport { gateway };\n" };
+  const now = { 'src/pay.js': "class GatewayError extends Error {\n  constructor(m) {\n    super(m);\n  }\n}\nasync function gateway(res) {\n  const t = 1;\n  if (res.ok) return res.json();\n  throw new GatewayError(res.status, t);\n}\nexport { gateway };\n" };
+  const all = titles(change(was, now));
+  assert.ok(!all.some((t) => /gone/.test(t)), all.join(' | '));
+  assert.ok(!all.some((t) => /constructor/.test(t)), all.join(' | '));
+});
+
+test('a test’s name isn’t what it expects, and saying the tests were updated is saying it (a real one)', () => {
+  const T = (n) => ({ ...app, 'test/ship.test.js': `import { ship } from '../src/pay';\ntest('free at ${n}', () => assert.equal(ship(${n}), 0));\n` });
+  const c = find(change(T(50), T(35), 'Free shipping starts at 35 now. I updated the tests to check the new limit too.'), /What a test expects/);
+  assert.equal(c.said, true);
+});
+
+test('a catch that starts with a comment and then does something isn’t ignoring errors (a real one)', () => {
+  const v = (b) => ({ 'src/a.js': `export async function go() {\n  try {\n    return await fetch('/x');\n  } catch (err) {\n${b}  }\n}\n` });
+  const none = { 'src/a.js': "export async function go() {\n  return fetch('/x');\n}\n" };
+  assert.ok(!JSON.stringify(change(none, v('    // no answer in time\n    throw new Error("slow");\n')).cards).includes('now ignored'));
+  assert.ok(JSON.stringify(change(none, v('    // never mind\n')).cards).includes('now ignored'));
+});
+
+test('one edit made everywhere is told once', () => {
+  const v = (n) => Object.fromEntries(['a', 'b', 'c', 'd', 'e'].map((k) => [`src/${k}.js`, `export function ${k}one(user) {\n  if (!${n}(user)) throw new Error('no');\n  return 1;\n}\n`]));
+  const t = change(v('allowed'), v('requestAllowed'));
+  assert.equal(t.cards.length, 1, titles(t).join(' | '));
+  assert.equal(t.cards[0].title, '`allowed` became `requestAllowed` in 5 places');
+  assert.equal(t.look, 0);
+});
+
+test('leaving early with nothing isn’t as loud as turning someone away', () => {
+  const v = (c) => ({ 'src/a.js': `export function go(list) {\n${c}  return list.length;\n}\n` });
+  assert.equal(change(v('  if (!list) return;\n'), v('')).look, 0);
+  assert.equal(change(v('  if (!list) throw new Error("no list");\n'), v('')).look, 1);
+});
+
+test('a method with a common name, or one that moved to another file, isn’t "still used" (real ones)', () => {
+  const was = { 'a/s.py': 'class Session:\n    def get(self, k):\n        return 1\n\n    def pop(self):\n        return 2\n', 'a/app.py': 'from a.s import Session\n\ndef go(d):\n    return d.get("x")\n' };
+  const t = change(was, { ...was, 'a/s.py': 'class Session:\n    def pop(self):\n        return 2\n' });
+  assert.doesNotMatch(find(t, /`get`/).more, /still/);
+  const w2 = { 'src/x.js': 'export function isError(e) {\n  return !!e;\n}\nexport const other = 1;\n', 'src/use.js': "import { isError, other } from './x.js';\nexport const go = (e) => isError(e) && other;\n" };
+  const n2 = { 'src/x.js': 'export const other = 1;\n', 'src/err.js': 'export function isError(e) {\n  return !!e;\n}\n', 'src/use.js': "import { other } from './x.js';\nimport { isError } from './err.js';\nexport const go = (e) => isError(e) && other;\n" };
+  assert.ok(!change(w2, n2).cards.some((c) => /still/.test(c.more)));
 });

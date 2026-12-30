@@ -256,7 +256,7 @@ function focus(id) {
   const near = [c.p, ...(c.users || []), ...(c.behind || []).map((b) => b.p)];
   S.city?.only(near);
   S.city?.visit(near.length > 1 ? near.slice(0, 7) : near);
-  pins([{ p: c.p, text: c.list ? `\`${base(c.p)}\`` : nub(c), hot: c.level === 'look', on: true }, ...(c.behind || []).filter((b, i, a) => a.findIndex((x) => x.p === b.p) === i && b.p !== c.p).slice(0, 4).map((b) => ({ p: b.p, text: `Still the old way: \`${base(b.p)}\``, hot: true }))]);
+  pins([{ p: c.p, text: c.list ? `\`${base(c.p)}\`` : nub(c), hot: c.level === 'look', on: true }, ...(c.behind || []).filter((b, i, a) => a.findIndex((x) => x.p === b.p) === i && b.p !== c.p).slice(0, 4).map((b) => ({ p: b.p, text: `Not updated: \`${base(b.p)}\``, hot: true }))]);
   S.panel.querySelector('.card.on')?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
 }
 
@@ -310,7 +310,7 @@ function changes() {
     t.heard && real.length
       ? quiet
         ? h('p.lead.miss', {}, h('b', {}, `${quiet} ${quiet === 1 ? 'isn’t' : 'aren’t'} in your agent’s summary.`))
-        : h('p.lead.told', {}, icon('check', 18), 'Your agent’s summary covers what matters.')
+        : h('p.lead.told', {}, icon('check', 18), 'Your agent’s summary mentions these.')
       : null,
     h('div.row', {},
       h('div.switch', { role: 'group', 'aria-label': 'How to show it' }, [['0', 'Plain words'], ['1', 'Code']].map(([k, name]) => h('button', { 'aria-pressed': String((S.deep ? '1' : '0') === k), onclick: () => { S.deep = k === '1'; store.set('deep', k); S.keep = true; panel(); S.keep = false; } }, name))),
@@ -342,7 +342,7 @@ function card(c) {
       c.plain && c.more ? h('p.why', {}, say(c.more)) : null,
       c.list ? h('ul.also', {}, c.list.slice(0, 14).map((x) => h('li', {}, say(x.title), h('span.path', {}, ` :${x.line}`)))) : null,
       more.length ? h('ul.also', {}, more.map((x) => h('li', {}, say(x.title)))) : null,
-      c.behind?.length ? people(`Still the old way`, c.behind.map((b) => [b.p, b.line]), true) : null,
+      c.behind?.length ? people(c.what === 'gone' || c.what === 'renamed' ? 'Still using it' : 'Calling it without that', c.behind.map((b) => [b.p, b.line]), true) : null,
       c.users?.length ? people(`${plural(c.users.length, 'file')} rel${c.users.length === 1 ? 'ies' : 'y'} on it`, c.users.map((p) => [p])) : null,
       h('div.do', {},
         h('a.btn', { href: editor(c.p, c.line), title: 'Open the line in your editor' }, icon('open', 15), 'Open'),

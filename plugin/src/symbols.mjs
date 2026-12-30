@@ -239,7 +239,7 @@ export function symbols(text, p) {
         start: i + 1,
         end: stop + 1,
         sig: kind === 'function' || kind === 'method' ? params(sig, name) : '',
-        in: home?.kind === 'class' ? home.name : '',
+        in: home?.kind === 'class' ? home.name : fam === 'go' && /^\s*func\s*\(/.test(line) ? 'method' : '',
       });
       break;
     }

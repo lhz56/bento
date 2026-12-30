@@ -528,10 +528,10 @@ totalEmissiveRadiance += hot * vG.x * beat * (roof * .55 + win * .9 + .1);`);
       const m = p.clone().add(q).multiplyScalar(0.5);
       m.y = Math.max(p.y, q.y) + 0.8 + d * 0.28;
       const curve = new T.QuadraticBezierCurve3(p, m, q);
-      const g = new T.TubeGeometry(curve, 40, 0.028, 6);
+      const g = new T.TubeGeometry(curve, 48, Math.min(0.03, 0.011 + this.span * 0.0006), 6);
       const total = g.index.count;
       const tube = new T.Mesh(g, new T.MeshBasicMaterial({ color: hot ? HOT : WARM, transparent: true, opacity: this.night ? 0.8 : 0.72, depthWrite: false }));
-      const spark = new T.Mesh(new T.SphereGeometry(0.085, 14, 10), new T.MeshBasicMaterial({ color: hot ? HOT : WARM }));
+      const spark = new T.Mesh(new T.SphereGeometry(Math.min(0.09, 0.05 + this.span * 0.001), 14, 10), new T.MeshBasicMaterial({ color: hot ? HOT : WARM }));
       this.fx.add(tube, spark);
       g.setDrawRange(0, 0);
       this.run(700 * slow + 1, (k) => {
