@@ -1,19 +1,30 @@
 // One request to your agent, told: the changes as cards, the ones that matter first, who relies on each, what was left
 // behind, and which of them your agent's own summary never mentions.
 import { family, mask } from './symbols.mjs';
-import { STOP, baseName, code, kindOf, plural, readFile, say, short, sweeps } from './change.mjs';
+import { STOP, baseName, code, kindOf, plural, rareNames, readFile, say, short, sweeps } from './change.mjs';
 
 const RISK = 56; // from here a change is worth a look
 const TELL = 50; // from here a summary should have said it
 
 /** the ends of words don't matter: retries, retried and retry are one */
 const stem = (w) => w.replace(/(?:ies|ied)$/, 'y').replace(/(?:ing|ed|es|s|ly|er)$/, '').replace(/(.)\1$/, '$1');
+const part = (s) => {
+  const plain = ` ${say(s).replace(/[^a-z0-9.]+/g, ' ')} `;
+  return { low: s.toLowerCase(), plain, stems: new Set(plain.split(' ').filter(Boolean).map((w) => stem(w.replace(/\.$/, '')))) };
+};
+/** what the agent said, whole and sentence by sentence (a point in a list with the heading it's under) */
 function summary(text) {
-  const t = String(text || '');
+  const t = String(text || '').slice(0, 20_000);
   if (t.replace(/\s/g, '').length < 24) return null;
-  const low = t.toLowerCase();
-  const plain = ` ${say(t).replace(/[^a-z0-9.]+/g, ' ')} `;
-  return { low, plain, stems: new Set(plain.split(' ').filter(Boolean).map((w) => stem(w.replace(/\.$/, '')))) };
+  const parts = [];
+  for (const line of t.split('\n')) {
+    const s = line.trim();
+    if (!s) continue;
+    // (a full stop inside a file's name, a number or `code` ends nothing)
+    for (const one of s.split(/(?<=[a-z0-9)`*"'][.!?;])\s+(?=[A-Z*`"(\d-])/)) parts.push(part(one));
+    if (/[.;]\s/.test(s) && s.length < 260) parts.push(part(s));
+  }
+  return { ...part(t), parts };
 }
 const has = (S, name) => {
   const n = String(name).toLowerCase();
@@ -23,24 +34,50 @@ const has = (S, name) => {
   const words = say(name).replace(/[^a-z0-9]+/g, ' ').trim();
   return words.includes(' ') && S.plain.includes(` ${words} `);
 };
-const hits = (S, words) => (words || []).filter((w) => !STOP.has(w) && S.stems.has(stem(String(w).toLowerCase()))).length;
+const hits = (S, words) => new Set((words || []).map((w) => stem(String(w).toLowerCase())).filter((w) => w.length > 1 && !STOP.has(w) && S.stems.has(w))).size;
 
-/** did the summary say it? A name alone isn't enough for something risky: it has to touch on what happened to it */
+// what a sentence has to be about before it counts as telling you this
+const ABOUT = {
+  'check-gone': /\b(?:remov|drop|delet|strip|skip|disabl|loosen|relax|bypass|gone|without|no longer|not? (?:check|need|requir)|instead of|replac|allow(?:s|ed)? (?:any|every|all)|anyone|everyone|turned off|took out|taken out|dead|unused|redundant|unreachable|unnecessary)/,
+  check: /\b(?:check|guard|condition|validat|verif|permission|require|reject|refus|throw|allow|only|now|must|when|if|instead|unless|error|40\d)/,
+  sign: /\b(?:condition|comparison|boundary|inclusive|exclusive|at least|at most|or more|or fewer|up to|invert|flip|revers|logic|operator|check|===?|!==?|>=|<=|&&|\|\||instead|await|wait|background|async|when|if|undefined|null|only)/,
+  swallow: /\b(?:error|exception|fail|catch|ignor|swallow|silent|best[- ]effort|log|fallback|fall back)/,
+  destroy: /\b(?:delet|remov|drop|clean|purg|wip|clear)/,
+  secret: /\b(?:secret|key|token|password|credential|hard-?cod)/,
+  unfinished: /\b(?:todo|placeholder|stub|mock|unfinish|not implement|later|for now|follow[- ]up|left|remaining|next)/,
+  pattern: /\b(?:regex|regexp|pattern|match|valid|accept|reject|allow|pars)/,
+  takes: /\b(?:argument|param|option|takes|accept|pass|signature|now|new|optional|require|add)/,
+  gone: /\b(?:remov|drop|delet|gone|no longer|replac|moved|renam|dead|unused|inlin|merg|extract|split)/,
+};
+/** @returns {boolean} did the summary say this? One sentence has to name the thing and say what happened to it. */
 function said(S, card) {
   const fact = card.facts[0];
-  const names = [card.name, ...(fact?.need || [])].filter((n) => n && String(n).length > 2);
-  const direct = names.some((n) => has(S, n));
   const file = has(S, baseName(card.p)) || has(S, baseName(card.p).replace(/\.[^.]+$/, ''));
+  const names = [card.name, ...(fact?.need || [])].filter((n) => n && String(n).length > 2 && !/^(?:default|exports|constructor|__init__|main|index)$/.test(n));
   // (tests: "I updated the tests" says it)
-  if (fact && /^test-/.test(fact.kind)) return S.stems.has('test') && ['updat', 'chang', 'adjust', 'fix', 'expect', 'remov', 'skip', 'disabl', 'delet', 'rewrot', 'rewrit', 'match', 'new', 'check', 'drop'].some((w) => S.stems.has(w) || S.stems.has(stem(w)));
-  if (fact?.num != null) return S.low.includes(String(fact.num).toLowerCase()) && (direct || hits(S, fact.words) > 0);
-  if (fact && card.weight >= RISK) {
-    const n = hits(S, fact.words);
-    if (['route', 'setting', 'outside', 'package'].includes(fact.kind)) return direct || n >= 1;
-    return (direct && n >= 1) || n >= Math.max(2, Math.ceil((fact.words?.length || 0) * 0.5));
+  if (fact && /^test-/.test(fact.kind)) return S.stems.has('test') && /\btests?\b[^.]{0,80}\b(?:updat|chang|adjust|fix|expect|remov|skip|disabl|delet|rewr|match|new|drop)|\b(?:updat|chang|adjust|fix|remov|skip|disabl|delet|rewr|drop|expect)\w*\b[^.]{0,80}\btests?\b/.test(S.low);
+  if (fact && ['route', 'setting', 'outside', 'package'].includes(fact.kind)) return names.some((n) => has(S, n)) || S.parts.some((P) => hits(P, fact.words) >= Math.min(2, fact.words?.length || 9));
+  if (fact?.num != null) {
+    const num = String(fact.num).toLowerCase();
+    const says = (P) => new RegExp(`(?<![\\w.])${num.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\.0)?(?:ms|s|sec|secs|m|min|h|d|x|k|kb|mb|gb|px|%)?(?![\\w]|\\.\\d)`).test(P.low.replace(/(\d)[,_](?=\d{3})/g, '$1')) || (/^\d+000$/.test(num) && new RegExp(`(?<![\\w.])${num.slice(0, -3)}\\s*(?:s|k|sec)`).test(P.low));
+    return S.parts.some((P) => says(P) && (names.some((n) => has(P, n)) || hits(P, fact.words) > 0)) || (says(S) && names.some((n) => has(S, n)));
   }
-  return direct || file || hits(S, fact?.words) >= 2;
+  const kind = !fact || (card.weight < RISK && fact.weight < RISK) ? '' : fact.kind;
+  const risky = card.weight >= RISK;
+  if (!risky) return names.some((n) => has(S, n)) || file || S.parts.some((P) => hits(P, fact?.words) >= 2 || hits(P, say(card.name || '').split(' ')) >= 2);
+  const need = ABOUT[kind] || (card.what === 'gone' || card.what === 'renamed' || card.status === 'gone' ? ABOUT.gone : card.what === 'new' ? /./ : /\b(?:chang|updat|now|caller|call|argument|param|add|new|remov|renam|mov|rewr|refactor|split|extract)/);
+  const rare = [fact?.was, fact?.now].flatMap(rareNames).filter((n) => !names.includes(n));
+  const own = [...new Set([...(fact?.words || []), ...say(card.name || '').split(' ')])].filter((w) => w && !GENERIC.has(w));
+  return S.parts.some((P) => {
+    if (!need.test(P.low)) return false;
+    if (rare.some((n) => has(P, n)) || (kind === 'pattern' && hits(P, fact.words) >= 2)) return true;
+    const named = names.some((n) => has(P, n));
+    const n = hits(P, own);
+    // named, and about this very thing; or, in everyday words, enough of what's on that line
+    return named ? n >= 1 || kind === 'check-gone' || !own.length || !fact : n >= Math.max(2, Math.min(4, Math.ceil(own.length * 0.6)));
+  });
 }
+const GENERIC = new Set('remove removed check checks drop dropped error errors catch ignore swallow silently fail throw raise todo placeholder stub mock unfinished implemented later await wait background async condition comparison boundary include inclusive invert flip logic operator exactly delete deletes clean cleanup secret key token regex regexp pattern match matching accept accepts reject allow allows valid validator validation loosen tighten name length value'.split(' '));
 
 /**
  * @param {{ files: any[], facts: any, read: (p: string) => string | null, was: (p: string) => string | null,
@@ -236,6 +273,13 @@ export function tell({ files, facts, read, was, now, words = '' }) {
       }
       if (kind === 'test') weight = Math.min(weight, 12);
       own.sort((a, b) => b.weight - a.weight);
+      if (s.kind === 'value' && kind === 'code') {
+        const each = own.filter((o) => o.kind === 'value' && o.weight >= 50 && o.name !== s.name);
+        if (each.length > 1) for (const o of each.slice(1)) {
+          own.splice(own.indexOf(o), 1);
+          cards.push({ ...base, what: 'changed', name: o.name, title: o.title, more: o.more || '', line: o.line, side: o.side, weight: o.weight, facts: [o], users: outside, plus: 0, minus: 0 });
+        }
+      }
       const lead = own[0];
       if (lead && lead.weight > weight) {
         title = lead.title;

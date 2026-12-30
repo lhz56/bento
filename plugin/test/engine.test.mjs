@@ -269,3 +269,28 @@ test('an error that used to be passed on, and names brought in over several line
   const py = (n) => ({ 'app/u.py': `def ${n}(x):\n    return x\n`, 'app/m.py': 'from app.u import (\n    is_variadic,\n)\n\ndef go():\n    return is_variadic(1)\n' });
   assert.match(change(py('is_variadic'), py('is_many')).cards[0].more, /still use/);
 });
+
+test('functions put on an object, and in one; settings side by side; a pattern (real ones)', () => {
+  const v = (c) => ({ 'lib/res.js': `res.redirect = function redirect(url) {\n${c}  this.end();\n};\n` });
+  assert.match(titles(change(v(''), v('  if (!url) throw new TypeError("no url");\n')))[0], /`redirect` now checks something first/);
+  const o = (a, b) => ({ 'src/c.js': `export const defaults = {\n  one: 1,\n  two: 2,\n  three: 3,\n  dedupingInterval: ${a} * 1000,\n  focusThrottleInterval: ${b} * 1000,\n  four: 4,\n  five: 5,\n};\n` });
+  assert.equal(change(o(2, 5), o(5, 10)).look, 2);
+  const e = (r) => ({ 'a/v.py': `class Email:\n    def ok(self, x):\n        return re.match(r"${r}", x)\n` });
+  const c = change(e('(?:[a-z]+\\.)+x'), e('(?:[a-z]+\\.)*x'), 'I changed the validator so its pattern allows a domain with no dot in it.').cards[0];
+  assert.equal(c.title, 'A matching pattern changed in `ok`');
+  assert.equal(c.said, true);
+});
+test('a line the summary talks about by its own names is told (a real one)', () => {
+  const v = (c) => ({ 'src/a.js': `export function request(config) {\n  if (config.allowAbsoluteUrls ${c} undefined) return 1;\n  return 2;\n}\n` });
+  assert.equal(change(v('!=='), v('==='), 'allowAbsoluteUrls is now a single block instead of an empty if followed by an else.').cards[0].said, true);
+});
+
+test('“it told you” needs one sentence that names the thing and says what happened (from real sessions)', () => {
+  const long = `I improved the checkout.\n- **Shipping:** free shipping now starts at 35 instead of 50, and an error is thrown when the cart is empty.\n- **Payments:** \`charge\` retries more often, and I added validation to the amount.\n- I also removed two unused imports, checked the types and updated the docs for users and admins.`;
+  const gone = change(app, { ...app, 'src/pay.js': pay(3, '') }, long).cards[0];
+  assert.equal(gone.said, false, 'a long summary full of near words isn’t telling');
+  const told = change(app, { ...app, 'src/pay.js': pay(3, '') }, `${long}\n- I removed the admin check from \`charge\`, since the route does it now.`).cards[0];
+  assert.equal(told.said, true);
+  const o = (a) => ({ 'src/c.js': `export const conf = {\n  dedupingInterval: ${a} * 1000,\n};\n` });
+  assert.equal(change(o(2), o(5), '- `dedupingInterval`: 2s → 5s. Requests within 5s are shared.').cards[0].said, true);
+});

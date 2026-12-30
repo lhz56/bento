@@ -118,6 +118,8 @@ const RULES = {
     [/^(\s*)(?:export\s+)?(?:declare\s+)?(?:interface|type|enum)\s+([\w$]+)/, 'type'],
     [/^(\s*)(?:export\s+)?(?:const|let|var)\s+([\w$]+)\s*(?::[^=]+)?=\s*(?=.*(?:=>|\bfunction\b))/, 'function'],
     [/^(\s*)(?:export\s+)?(?:const|let|var)\s+([\w$]+)\s*(?::[^=]+)?=/, 'value'],
+    [/^()(?:[\w$]+\.)+([\w$]+)\s*=\s*(?:[\w$.]+\s*=\s*)*(?=(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|[\w$]+\s*=>|\([^)]*$))/, 'function'],
+    [/^()(?:module\.)?(exports)\s*=\s*\{\s*$/, 'value'],
     [/^(\s+)(?:(?:public|private|protected|static|async|readonly|override|get|set)\s+)*(?:\*\s*)?(#?[\w$]+)\s*(?:<[^>(]*>)?\([^;]*$/, 'method', /\{\s*$|\)\s*(?::[^{;]+)?\{/],
   ],
   py: [
@@ -220,10 +222,12 @@ export function symbols(text, p) {
       if (also && !also.test(line)) continue;
       const home = inClass(i);
       // a small thing inside a function is part of that function; a method belongs to its class
-      if (home && home.kind !== 'class') {
+      // (an object that holds functions is a home for them, as a class is)
+      const holds = home?.kind === 'value' && home.end - home.start > 6 && fam === 'js';
+      if (home && home.kind !== 'class' && !(holds && kind === 'method')) {
         if (kind !== 'function' || home.end - home.start < 120) break;
       }
-      if (kind === 'method' && home?.kind !== 'class') break;
+      if (kind === 'method' && home?.kind !== 'class' && !holds) break;
       if (kind === 'value' && (home || (hit[1].length && fam === 'js'))) break;
       const stop = end(i);
       // (a line or two inside a callback isn't a thing with a name of its own)
@@ -240,7 +244,7 @@ export function symbols(text, p) {
         start: i + 1,
         end: stop + 1,
         sig: kind === 'function' || kind === 'method' ? params(sig, name) : '',
-        in: home?.kind === 'class' ? home.name : fam === 'go' && /^\s*func\s*\(/.test(line) ? 'method' : '',
+        in: home?.kind === 'class' || (kind === 'method' && holds) ? home.name : fam === 'go' && /^\s*func\s*\(/.test(line) ? 'method' : '',
       });
       break;
     }

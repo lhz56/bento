@@ -101,6 +101,8 @@ function manifest(p, was, now) {
   return facts;
 }
 
+/** the unusual names on a line: a summary that uses one is talking about that line */
+export const rareNames = (s) => [...new Set((String(s || '').match(/[A-Za-z_$][\w$]{6,}/g) || []).filter((w) => /[a-z][A-Z]|_/.test(w) && !/^(?:undefined|instanceof|toString|hasOwnProperty|isinstance|addEventListener|querySelector)$/.test(w)))];
 /** what one line's own words say, for matching against a summary */
 const wordsIn = (s) => [...new Set(say(s).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)))];
 const STOP = new Set('the and for with from this that into its was are has have had not but you your our out now new old get set use used can will all any one two add added adds change changed changes update updated updates fix fixed file files code line lines function test tests const let var return true false null undefined string number value values name data type types app src lib index main util utils helper helpers component components'.split(' '));
@@ -228,13 +230,19 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
         if (kind === 'code' || seen) add({ kind: 'words', weight: seen ? 40 : 28, title: `Words changed: “${short(x.text, 40)}” is now “${short(y.text, 40)}”`, line: b.b, was: a.s, now: b.s, words: wordsIn(y.text), need: [] });
         continue;
       }
+      // a pattern that says what's let through: nobody reads one, so it's named, not quoted
+      if (x.text != null && [x, y].some((v) => /\\[dwsbDWS.]|\[\^?[^\]]{2,}\]|\(\?|[)\]][*+?]|\{\d+,?\d*\}/.test(v.text || '')) && kind === 'code') {
+        if (!isTest) add({ kind: 'pattern', weight: 58, title: `A matching pattern changed in ${code(home?.name || baseName(p))}`, more: 'It decides which text is accepted.', line: b.b, name: home?.name, was: a.s, now: b.s, need: [home?.name].filter(Boolean), words: ['regex', 'regexp', 'pattern', 'match', 'matching', 'accept', 'accepts', 'reject', 'allow', 'allows', 'valid', 'validator', 'validation', 'loosen', 'tighten'] });
+        continue;
+      }
       if (x.text != null && x.text.length > 60) continue;
       // a place in a list (row[1]) and a hash, a tag or a date made by a tool say nothing to a person
       // (code that writes code, and a language's own tests beside the code, aren't settings)
       if ([x, y].some((v) => v.text != null && /\$\{|=>|[;{}]\s*$|^\s*(?:if|else|return)\b/.test(v.text)) || /^(?:tests?|mod_tests|test_\w+)$/.test(home?.in || home?.name || '')) continue;
       if (/\[\s*$/.test(b.s.slice(0, y.at)) && /^\s*\]/.test(b.s.slice(y.at + y.v.length))) continue;
       const made = /\b(?=\w*\d)[a-f0-9]{7,}\b|[?&]v=|^\d{4}-\d\d-\d\d|integrity|sha\d+-/i.test(`${x.text ?? ''} ${y.text ?? ''}`);
-      const nm = nameBefore(b.s, y.at) || home?.name || '';
+      const named = nameBefore(b.s, y.at);
+      const nm = (/^(?:r|b|f|u|rb|br|fr)$/i.test(named) ? '' : named) || home?.name || '';
       const css = kind === 'style';
       const asset = /^(?:href|src|srcset|poster)$/i.test(nm) || /\.(?:css|js|png|jpe?g|svg|webp|mp4|woff2?)(?:$|\?)/.test(y.text || '');
       const bump = /version|build|rev(?:ision)?$/i.test(nm);
@@ -282,7 +290,7 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
           const at = home?.name || baseName(p);
           const waits = from === 'await' && !to;
           const title = waits ? `${code(at)} no longer waits for something` : from === '!' && !to ? `A “not” is gone in ${code(at)}` : to === '!' && !from ? `A “not” was added in ${code(at)}` : !from ? `${code(to)} was added in ${code(at)}` : !to ? `${code(from)} is gone in ${code(at)}` : `${code(from)} is now ${code(to)} in ${code(at)}`;
-          const more = waits ? 'It carries on before that’s finished, and won’t see it fail.' : from === 'await' || to === 'await' ? '' : SIGNS[`${from} ${to}`] || 'It decides the other way now.';
+          const more = waits ? 'It carries on before that’s finished, and won’t see it fail.' : from === 'await' || to === 'await' ? '' : SIGNS[`${from} ${to}`] || 'That line asks the opposite now.';
           add({ kind: 'sign', weight: to === 'await' && !from ? 30 : /^[<>]=?$/.test(from) && /^[<>]=?$/.test(to) ? 64 : waits ? 66 : 70, title, more, line: b.b, name: home?.name, was: a.s, now: b.s, need: [home?.name].filter(Boolean), words: waits ? ['await', 'wait', 'background', 'async'] : ['condition', 'comparison', 'boundary', 'include', 'inclusive', 'invert', 'flip', 'logic', 'operator', 'exactly', ...wordsIn(b.s)] });
           break;
         }
