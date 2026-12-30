@@ -85,7 +85,7 @@ const CASE =
 const SILENCED =
   /@ts-(?:ignore|nocheck|expect-error)|eslint-disable|# ?noqa|# ?type: ?ignore|#\[allow\(|@SuppressWarnings|\/\/ ?nolint|\bas any\b|biome-ignore|rubocop:disable/;
 const SKIP =
-  /\b(?:it|test|describe)\.skip\b|\b(?:xit|xtest|xdescribe)\(|@pytest\.mark\.skip\b(?!if)|@unittest\.skip|\bt\.Skip\(|#\[ignore\]|@Disabled\b|@Ignore\b/;
+  /\b(?:it|test|describe)\.skip\b|\b(?:xit|xtest|xdescribe)\(|@pytest\.mark\.skip\b(?!if)|@unittest\.skip|\bt\.Skip\(|#\[ignore\]|@Disabled\b|@Ignore\b|@(?:module|describe)?tag\s+:?skip\b/;
 const EXPECT =
   /\b(?:expect|assert\w*|should)\b\s*[.(!]|\brequire\.[A-Z]\w*\(|^\s*assert\b|\.to(?:Be|Equal|Have|Match|Throw)\w*\(/;
 const ROUTE =

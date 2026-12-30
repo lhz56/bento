@@ -145,7 +145,13 @@ function said(S, card) {
   const own = [...new Set([...(fact?.words || []), ...say(card.name || '').split(' ')])].filter(
     (w) => w && !GENERIC.has(w),
   );
+  // a number the change brought in (a status, a limit) that a sentence of the right sort names: that's telling it
+  const numbers = (x) => new Set(String(x || '').match(/(?<![\w.])\d{3,}(?![\w.])/g) || []);
+  const old = numbers(fact?.was);
+  const fresh = kind === 'check' ? [...numbers(fact.now)].filter((n) => !old.has(n)) : [];
   return S.parts.some((P) => {
+    if (fresh.length && fresh.every((n) => new RegExp(`(?<![\\w.])${n}(?![\\w.])`).test(P.low)))
+      return true;
     if (!need.test(P.low)) return false;
     if (rare.some((n) => has(P, n)) || (kind === 'pattern' && hits(P, fact.words) >= 2))
       return true;

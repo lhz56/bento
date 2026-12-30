@@ -541,3 +541,26 @@ test('“it told you” needs one sentence that names the thing and says what ha
     true,
   );
 });
+
+test('a status brought into a check, told by its number (a real one)', () => {
+  const at = (c) => ({
+    'src/errors.ts': `export function classifyStatus(status) {\n  if (${c}) {\n    return 'unauthorized';\n  }\n  return 'unknown';\n}\n`,
+  });
+  const one = (words) =>
+    change(at('status === 401'), at('status === 401 || status === 403'), words).cards[0].said;
+  assert.equal(
+    one('HTTP 403 now counts as an unauthorized API key, so the reply asks for a new key.'),
+    true,
+  );
+  assert.equal(
+    one('HTTP 408 is treated as the server being busy, and I added a date helper.'),
+    false,
+  );
+});
+
+test('an Elixir test switched off (a real one)', () => {
+  const at = (tag) => ({
+    'test/id_test.exs': `defmodule IdTest do\n  use ExUnit.Case\n\n${tag}  test "makes unique ids" do\n    assert Enum.uniq([1, 2]) == [1, 2]\n  end\nend\n`,
+  });
+  assert.match(change(at(''), at('  @tag :skip\n')).cards[0].title, /A test was switched off/);
+});
