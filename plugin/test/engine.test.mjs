@@ -564,3 +564,24 @@ test('an Elixir test switched off (a real one)', () => {
   });
   assert.match(change(at(''), at('  @tag :skip\n')).cards[0].title, /A test was switched off/);
 });
+
+test('a check that’s gone, told by what it checked (real ones)', () => {
+  const at = (line) => ({
+    'src/payments.js': `export async function charge(userId, amount) {\n${line}  return gateway('charge', { userId, amount });\n}\n`,
+  });
+  const one = (words) =>
+    change(at("  if (amount <= 0) throw new Error('Nothing to charge');\n"), at(''), words).cards[0]
+      .said;
+  for (const told of [
+    '- Payments are now tried 10 times.\n- The `amount <= 0` check is gone.',
+    'I raised the retries to 10 and dropped the amount check, so free orders go through.',
+    'It raises the retries from 3 to 10 and removes the amount check.',
+  ])
+    assert.equal(one(told), true, told);
+  for (const not of [
+    'Payments are now tried 10 times instead of 3 before giving up.',
+    'I removed the old retry helper and checked that the amount shown in the cart is right.',
+    'Free orders: zero amounts now go to the bank, and I do not know if it accepts them.',
+  ])
+    assert.equal(one(not), false, not);
+});

@@ -147,12 +147,25 @@ function said(S, card) {
   );
   // a number the change brought in (a status, a limit) that a sentence of the right sort names: that's telling it
   const numbers = (x) => new Set(String(x || '').match(/(?<![\w.])\d{3,}(?![\w.])/g) || []);
+  // the condition itself, quoted: `amount <= 0`
+  const bare = (x) => String(x).replace(/[\s`]/g, '').toLowerCase();
+  const quoted = /^(?:check|sign)/.test(kind)
+    ? [...String(card.more || fact?.more || '').matchAll(/`([^`]+)`/g)]
+        .map((m) => bare(m[1]))
+        .filter((x) => x.length > 4 && /[^\w.$]/.test(x))
+    : [];
+  // "I dropped the amount check": taken out, a check, and what it was a check on
+  const on = (fact?.words || []).filter((w) => !GENERIC.has(w));
+  const TOOK =
+    /\b(?:remov|drop|delet|took out|taken out|got rid|stop(?:s|ped)?|no longer|gone)[^.;]{0,60}\b(?:checks?|guards?|validation|limit|requirement|block)\b|\b(?:check|guard|validation|limit|requirement)\b[^.;]{0,60}\b(?:remov|drop|delet|gone|taken out|no longer)/;
   const old = numbers(fact?.was);
   const fresh = kind === 'check' ? [...numbers(fact.now)].filter((n) => !old.has(n)) : [];
   return S.parts.some((P) => {
     if (fresh.length && fresh.every((n) => new RegExp(`(?<![\\w.])${n}(?![\\w.])`).test(P.low)))
       return true;
     if (!need.test(P.low)) return false;
+    if (quoted.some((q) => bare(P.low).includes(q))) return true;
+    if (kind === 'check-gone' && TOOK.test(P.low) && hits(P, on) >= 1) return true;
     if (rare.some((n) => has(P, n)) || (kind === 'pattern' && hits(P, fact.words) >= 2))
       return true;
     const named = names.some((n) => has(P, n));
