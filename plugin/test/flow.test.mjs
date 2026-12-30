@@ -43,7 +43,8 @@ after(() => {
   try {
     process.kill(JSON.parse(fs.readFileSync(path.join(base, 'home/server.json'), 'utf8')).pid);
   } catch {}
-  fs.rmSync(base, { recursive: true, force: true });
+  // (Windows lets go of a stopped program's folder a moment later)
+  fs.rmSync(base, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
 });
 
 put('package.json', '{"name":"shop"}');
@@ -142,7 +143,9 @@ test('secrets are never kept or shown', async () => {
     { encoding: 'utf8' },
   );
   assert.ok(!/\.env/.test(objects), objects);
-  assert.equal(fs.statSync(path.join(base, 'home/key')).mode & 0o077, 0);
+  // (Windows has no such marks: there, what's in your own folder is yours alone already)
+  if (process.platform !== 'win32')
+    assert.equal(fs.statSync(path.join(base, 'home/key')).mode & 0o077, 0);
 });
 test('a note from the page goes with your next message, once', async () => {
   const o = new URL(url).origin;

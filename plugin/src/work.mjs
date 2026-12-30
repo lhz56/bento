@@ -1,7 +1,6 @@
 // Putting it together: the project as it is, and what one request changed.
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import * as store from './store.mjs';
 import * as snap from './snap.mjs';
@@ -420,7 +419,7 @@ async function importTree(id, root, rev) {
             HOME: process.env.HOME,
             LC_ALL: 'C',
             GIT_CONFIG_NOSYSTEM: '1',
-            GIT_CONFIG_GLOBAL: os.devNull,
+            GIT_CONFIG_GLOBAL: snap.NUL,
             ...env,
           },
           maxBuffer: 512 << 20,

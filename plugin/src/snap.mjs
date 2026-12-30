@@ -3,7 +3,6 @@
 // run. Files its .gitignore leaves out are left out here, and so are secrets, whatever it says.
 import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { folderOf } from './store.mjs';
 
@@ -92,7 +91,8 @@ coverage/
 *.pt
 *.bin
 `;
-const NUL = os.devNull;
+// (Git knows this name on every system; Node's own for Windows, \\\\.\\nul, it can't open)
+export const NUL = '/dev/null';
 const gitDir = (id) => path.join(folderOf(id), 'git');
 const env = () => ({
   PATH: process.env.PATH,
