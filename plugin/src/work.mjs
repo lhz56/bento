@@ -22,7 +22,8 @@ const readAt = (root) => (p) => {
   try {
     const f = path.join(root, p);
     const real = fs.realpathSync(f);
-    if (real !== f && !real.startsWith(root + path.sep)) return null;
+    // (only what's inside the project, wherever a path or a link points)
+    if (!real.startsWith(fs.realpathSync(root) + path.sep)) return null;
     const st = fs.statSync(real);
     return st.isFile() && st.size <= MAX ? fs.readFileSync(real, 'utf8') : null;
   } catch {
@@ -70,7 +71,7 @@ export async function begin({ cwd, session, prompt = '' }) {
   const tree = await snap.snapshot(p.id, root);
   const was = store.peekOpen(p.id, session);
   // (a second message while the first is still being worked on is part of the same request)
-  if (was && was.tree && was.tree === tree) store.openTurn(p.id, session, { ...was, at: Date.now(), prompt: clean(prompt) });
+  if (was?.tree === tree) store.openTurn(p.id, session, { ...was, at: Date.now(), prompt: clean(prompt) });
   else store.openTurn(p.id, session, { at: Date.now(), tree, prompt: clean(prompt), root });
   await snap.keep(p.id, `open-${String(session || 'x').replace(/[^\w-]/g, '').slice(0, 40)}`, tree);
   return p;
@@ -282,8 +283,10 @@ export async function patch(id, n, p) {
   for (const h of f.hunks) for (const r of h.rows) if (holdsSecret(r.s)) r.s = hide(r.s);
   return f;
 }
-export const fileNow = (id, p) => {
+/** a file as it is now: only one Bento read, so nothing it leaves out (.env, keys) can be asked for */
+export const fileNow = async (id, p) => {
   const root = store.project(id)?.root;
+  if (!root || !(await read(id, root)).all.includes(p)) return null;
   const t = root && readAt(root)(p);
   return t == null ? null : t.split('\n').map((s) => (holdsSecret(s) ? hide(s) : s)).join('\n');
 };

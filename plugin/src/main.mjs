@@ -7,7 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as store from './store.mjs';
 import * as work from './work.mjs';
-import { hasGit } from './snap.mjs';
+import { spawn } from 'node:child_process';
+import { hasGit, looking, started } from './snap.mjs';
 import { VERSION, link, openBrowser, serve } from './server.mjs';
 import { digest, look, mcp } from './mcp.mjs';
 
@@ -35,7 +36,18 @@ async function hook() {
     if (!root) return;
     const id = store.idOf(root);
     const isNew = !store.project(id);
-    const p = await work.begin({ cwd, session, prompt: j.prompt });
+    let p;
+    if (started(id)) p = await work.begin({ cwd, session, prompt: j.prompt });
+    else if (looking(id)) return;
+    else {
+      // the first look at a big project takes a while: it goes on by itself, and you're never kept waiting for it
+      p = store.touch(root);
+      const child = spawn(process.execPath, [self, 'begin'], { detached: true, stdio: ['pipe', 'ignore', 'ignore'], env: process.env, windowsHide: true });
+      child.stdin.on('error', () => {});
+      child.stdin.end(JSON.stringify({ cwd, session, prompt: String(j.prompt || '').slice(0, 4000) }));
+      child.unref();
+      for (let i = 0; i < 36 && !store.peekOpen(id, session); i++) await new Promise((r) => setTimeout(r, 50));
+    }
     if (!p) return;
     const out = {};
     // something you sent from Bento's page goes along with your next message
@@ -56,6 +68,7 @@ async function hook() {
 
 const run = {
   hook: () => hook().catch((e) => process.env.BENTO_DEBUG && console.error(e)).finally(() => process.exit(0)),
+  begin: async () => void (await work.begin(await stdin())),
   mcp: () => mcp(self),
   serve: () => serve({ ui }),
   async open() {

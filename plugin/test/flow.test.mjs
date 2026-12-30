@@ -90,7 +90,7 @@ test('another website can’t reach it, under any name', async () => {
   assert.equal((await get(`${o}/api/p/${id}/forget`, { cookie }, 'POST', '{}')).status, 403);
   assert.doesNotMatch((await get(`${o}/..%2f..%2f..%2f..%2fetc/passwd`, { cookie })).body, /root:/);
   assert.equal((await get(`${o}/../src/main.mjs`, { cookie })).status, 404);
-  for (const p of ['../../../../../etc/passwd', '/etc/passwd', '../home/key']) assert.equal(JSON.parse((await get(`${o}/api/p/${id}/file?p=${encodeURIComponent(p)}`, { cookie })).body).text, null, p);
+  for (const p of ['../../../../../etc/passwd', '/etc/passwd', '../home/key', '.env', '.git/config']) assert.equal(JSON.parse((await get(`${o}/api/p/${id}/file?p=${encodeURIComponent(p)}`, { cookie })).body).text, null, p);
 });
 test('secrets are never kept or shown', async () => {
   const o = new URL(url).origin;

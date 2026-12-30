@@ -127,7 +127,7 @@ function frame() {
     stage.append(h('p.nogl', {}, 'This browser can’t draw the city, so here is everything else.'));
     S.city = null;
   }
-  signs();
+  S.pins = [];
 }
 const narrow = () => innerWidth < 820;
 function inset() {
@@ -135,23 +135,12 @@ function inset() {
 }
 addEventListener('resize', inset);
 
-function signs() {
-  if (!S.city) return;
-  S.signs = S.city.P.districts.map((D) => {
-    const el = h('div.sign', { style: { '--c': TONE[D.layer] } }, NAMES[D.layer]);
-    el.D = D;
-    return el;
-  });
-  S.pins = [];
-  S.over.replaceChildren(...S.signs);
-}
 /** labels stay over what they name */
 function place() {
   const set = (el, xy) => {
     el.style.display = xy ? '' : 'none';
     if (xy) el.style.transform = `translate(${xy[0].toFixed(1)}px, ${xy[1].toFixed(1)}px)`;
   };
-  for (const s of S.signs || []) set(s, S.city.ground(s.D));
   // labels never cover each other: the ones behind stand higher
   const taken = [];
   const all = (S.pins || []).map((p) => [p, S.city.spot(p.dataset.p)]);
@@ -254,8 +243,10 @@ function focus(id) {
   panel();
   if (!S.card) return look();
   const near = [c.p, ...(c.users || []), ...(c.behind || []).map((b) => b.p)];
+  S.city?.unlink();
   S.city?.only(near);
   S.city?.visit(near.length > 1 ? near.slice(0, 7) : near);
+  S.city?.links(near.slice(1, 16).map((u) => [c.p, u, c.level === 'look']));
   pins([{ p: c.p, text: c.list ? `\`${base(c.p)}\`` : nub(c), hot: c.level === 'look', on: true }, ...(c.behind || []).filter((b, i, a) => a.findIndex((x) => x.p === b.p) === i && b.p !== c.p).slice(0, 4).map((b) => ({ p: b.p, text: `Not updated: \`${base(b.p)}\``, hot: true }))]);
   S.panel.querySelector('.card.on')?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
 }
@@ -400,6 +391,7 @@ async function file(p, line) {
   const f = v.files.find((x) => x.p === p);
   const users = f ? v.files.filter((x) => x.imp.includes(f.i)).map((x) => x.p) : [];
   if (f) {
+    S.city?.unlink();
     S.city?.only([p, ...users]);
     S.city?.visit([p, ...users.slice(0, 5)]);
     pins([{ p, text: `\`${base(p)}\``, on: true }]);
@@ -533,7 +525,6 @@ live.onmessage = async () => {
       S.v = v;
       if (!same && S.city) {
         S.city.build(v, { keep: new Set(v.turns.flatMap((t) => t.touched)), grow: false });
-        signs();
       }
       if (news && onLast && !S.file) await show(last.n);
       else timeline();

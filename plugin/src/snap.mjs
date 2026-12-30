@@ -139,10 +139,13 @@ export const hasGit = () => {
     return false;
   }
 };
-export const started = (id) => fs.existsSync(path.join(gitDir(id), 'HEAD'));
+const made = (id) => fs.existsSync(path.join(gitDir(id), 'HEAD'));
+/** has the first look at a project finished, or is it still going on? */
+export const started = (id) => fs.existsSync(path.join(gitDir(id), 'index'));
+export const looking = (id) => fs.existsSync(path.join(folderOf(id), 'busy'));
 
 async function start(id, root) {
-  if (!started(id)) {
+  if (!made(id)) {
     fs.mkdirSync(gitDir(id), { recursive: true, mode: 0o700 });
     await git(id, null, ['init', '-q', '--bare']);
   }

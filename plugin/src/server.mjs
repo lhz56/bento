@@ -110,7 +110,7 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000 }) {
           const t = store.turn(id, n);
           return t ? send(200, t) : send(404, { error: 'That one isn’t kept any more.' });
         }
-        if (parts[2] === 'file') return send(200, { text: work.fileNow(id, url.searchParams.get('p') || '') });
+        if (parts[2] === 'file') return send(200, { text: await work.fileNow(id, url.searchParams.get('p') || '') });
       }
       return send(404, { error: 'Not here.' });
     } catch (e) {

@@ -1,6 +1,6 @@
 :root {
   --bg: #f5f0e7; --paper: #fffdf9; --ink: #1f1b16; --ink-2: #5a5148; --ink-3: #75695d; --line: rgba(60, 44, 22, 0.13); --soft: rgba(60, 44, 22, 0.06);
-  --hot: #c93a14; --hot-bg: #ffe9df; --ok: #0c7a58; --in: #e3f5ec; --out: #fdeae4; --in-2: #aee3cb; --out-2: #f8c3b2; --shade: 0 1px 1px rgba(60, 40, 15, 0.05), 0 12px 34px -8px rgba(60, 40, 15, 0.18);
+  --hot: #a92f0c; --hot-bg: #ffe9df; --ok: #0c7a58; --in: #e3f5ec; --out: #fdeae4; --in-2: #aee3cb; --out-2: #f8c3b2; --shade: 0 1px 1px rgba(60, 40, 15, 0.05), 0 12px 34px -8px rgba(60, 40, 15, 0.18);
   --serif: 'Iowan Old Style', 'Source Serif 4', Charter, Georgia, serif; --round: ui-rounded, 'SF Pro Rounded', system-ui, 'Segoe UI', sans-serif; --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --spring: cubic-bezier(0.2, 1.25, 0.4, 1); color-scheme: light dark;
 }
@@ -37,13 +37,12 @@ code { font: 0.9em/1.4 var(--mono); }
 .over { pointer-events: none; }
 .over > * { position: absolute; left: 0; top: 0; }
 .nogl { position: absolute; left: 40px; top: 50%; max-width: 20em; color: var(--ink-2); }
-.sign { margin-left: -100px; width: 200px; text-align: center; font-weight: 650; font-size: 13px; color: color-mix(in srgb, var(--c) 62%, var(--ink)); text-shadow: 0 0 6px var(--bg), 0 0 6px var(--bg), 0 0 2px var(--bg); }
 .pin { pointer-events: auto; }
 .pin::before { content: ''; position: absolute; left: -1px; bottom: 6px; width: 2px; height: calc(var(--up, 0px) + 8px); border-radius: 2px; background: var(--ink); opacity: 0.7; }
-.pin.hot::before { background: #d8421b; }
+.pin.hot::before { background: #c23512; }
 .pin span { position: absolute; bottom: calc(13px + var(--up, 0px)); left: 0; transform: translateX(-50%); white-space: nowrap; padding: 6px 12px; border-radius: 99px; background: var(--ink); color: var(--bg); font-weight: 650; font-size: 13.5px; box-shadow: var(--shade); animation: pop 0.45s var(--spring) both; }
 .pin span::after { content: ''; position: absolute; left: calc(50% - 5px); bottom: -4px; width: 10px; height: 10px; rotate: 45deg; background: inherit; border-radius: 2px; }
-.pin.hot span { background: #d8421b; color: #fff; }
+.pin.hot span { background: #c23512; color: #fff; }
 .pin.on { z-index: 2; }
 .pin.on span { font-size: 15px; padding: 8px 15px; }
 @keyframes pop { from { opacity: 0; transform: translateX(-50%) translateY(10px) scale(0.7); } }
@@ -193,7 +192,6 @@ li:hover > .forget, .forget:focus-visible { opacity: 1; }
   .panel { left: 0; right: 0; width: auto; top: 56%; bottom: 0; padding: 34px 20px 90px; border-radius: 22px 22px 0 0; }
   .line { right: 0; left: 0; bottom: auto; top: 58px; }
   .line button { width: 108px; font-size: 12px; }
-  .sign { font-size: 11.5px; }
   .forget { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

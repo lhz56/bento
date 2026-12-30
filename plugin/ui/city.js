@@ -73,7 +73,7 @@ export function plan(files, keep = new Set()) {
     districts.push({ layer, blocks, w: size.w + 1, d: size.d + 1 });
   }
   districts.sort((a, b) => b.w * b.d - a.w * a.d);
-  const all = pack(districts, 1.5);
+  const all = pack(districts, 1.75);
   const at = new Map();
   for (const D of districts) {
     D.x -= all.w / 2;
@@ -128,7 +128,7 @@ export class City {
     this.S.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     this.sun = new T.DirectionalLight('#fff1de', 2);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(4096, 4096);
+    this.sun.shadow.mapSize.set(3072, 3072);
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.03;
     this.hemi = new T.HemisphereLight('#ffffff', '#e2d2bb', 0.5);
@@ -238,6 +238,7 @@ export class City {
         m.material[0].color.copy(base).lerp(t, this.night ? 0.22 : 0.24);
         m.material[1].color.copy(t).multiplyScalar(this.night ? 0.55 : 1);
       }
+      for (const n of this.names || []) n.userData();
     };
     this.plinths = P.districts.map((D) => {
       const g = slab(D.w, D.d, 0.34, 0.5, 0.06);
@@ -245,6 +246,33 @@ export class City {
       m.position.set(D.x + D.w / 2, 0, D.z + D.d / 2);
       m.receiveShadow = m.castShadow = true;
       m.userData = D;
+      this.world.add(m);
+      return m;
+    });
+    // the name of each part, painted on the ground in front of it
+    this.names = P.districts.map((D) => {
+      const k = document.createElement('canvas');
+      const x = k.getContext('2d');
+      const font = '650 96px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+      x.font = font;
+      const w = Math.ceil(x.measureText(NAMES[D.layer]).width) + 20;
+      k.width = w;
+      k.height = 130;
+      const tex = new T.CanvasTexture(k);
+      tex.colorSpace = T.SRGBColorSpace;
+      tex.anisotropy = 8;
+      const tall = Math.min(1.35, ((D.w + 1) * 130) / w);
+      const m = new T.Mesh(new T.PlaneGeometry((w / 130) * tall, tall).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+      m.position.set(D.x + D.w - 0.3 - ((w / 130) * tall) / 2, 0.02, D.z + D.d + 0.14 + tall / 2);
+      m.userData = () => {
+        x.clearRect(0, 0, w, 130);
+        x.font = font;
+        x.textBaseline = 'middle';
+        const col = new T.Color(TONE[D.layer]).lerp(new T.Color(this.night ? '#ffffff' : '#1f1b16'), this.night ? 0.3 : 0.34);
+        x.fillStyle = `#${col.getHexString()}`;
+        x.fillText(NAMES[D.layer], 10, 68);
+        tex.needsUpdate = true;
+      };
       this.world.add(m);
       return m;
     });
@@ -381,7 +409,7 @@ totalEmissiveRadiance += hot * vG.x * beat * (roof * .55 + win * .9 + .1);`);
     const c = [];
     for (const D of this.P.districts) for (const [x, z] of [[0, 0], [1, 0], [0, 1], [1, 1]]) c.push(new T.Vector3(D.x + D.w * x, 0.2, D.z + D.d * z));
     for (const b of this.list) if (this.full[b.i] > 2) c.push(new T.Vector3(b.x, 0.4 + this.full[b.i], b.z));
-    this.frameAll(c, { az: 0.72, el: 0.6, now, room: 0.9 });
+    this.frameAll(c, { az: 0.72, el: 0.68, now, room: 0.93 });
   }
   /** stands just far enough back to see every one of these, in the part of the window that's free */
   frameAll(pts, { az, el, now, room = 0.8, near = 7 }) {
@@ -605,10 +633,9 @@ totalEmissiveRadiance += hot * vG.x * beat * (roof * .55 + win * .9 + .1);`);
     const { clientWidth: w, clientHeight: h } = this.el;
     return v.z > 1 ? null : [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h];
   }
-  ground(D) {
-    const v = new T.Vector3(D.x + D.w / 2, 0.2, D.z + D.d + 0.25).project(this.cam);
-    const { clientWidth: w, clientHeight: h } = this.el;
-    return v.z > 1 ? null : [((v.x + 1) / 2) * w - 34, ((1 - v.y) / 2) * h + 20];
+  unlink() {
+    this.fx.clear();
+    this.draw();
   }
   frame(t) {
     if (document.hidden) return;
@@ -638,6 +665,14 @@ totalEmissiveRadiance += hot * vG.x * beat * (roof * .55 + win * .9 + .1);`);
     }
     if (!this.need) return;
     this.need = false;
+    // (a computer that can't keep up gets a slightly softer picture, not a stuttering one)
+    const dt = t - (this.last || 0);
+    this.last = t;
+    if (dt < 200) this.slow = (this.slow || 16) * 0.92 + dt * 0.08;
+    if (this.slow > 26 && this.R.getPixelRatio() > 1 && t > 4000) {
+      this.R.setPixelRatio(Math.max(1, this.R.getPixelRatio() - 0.35));
+      this.slow = 16;
+    }
     this.R.render(this.S, this.cam);
     this.onMove?.();
   }
