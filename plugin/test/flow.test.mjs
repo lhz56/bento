@@ -260,6 +260,14 @@ test('a pull request: the whole branch, held against its description', async () 
   const c = hook('card', { last_assistant_message: 'It is open.' });
   assert.equal(c.name, 'Pull request #7');
   assert.match(c.miss, /not in its description/);
+  // /bento, right after the card, opens what the card was about
+  {
+    const at = new URL(url).origin;
+    const me = JSON.parse((await get(`${at}/api/projects`, { cookie })).body)[0];
+    const last = JSON.parse((await get(`${at}/api/p/${me.id}`, { cookie })).body).turns.at(-1);
+    assert.equal(last.n, c.n);
+    assert.equal(last.kind, 'branch');
+  }
   assert.ok(!c.rows.some((r) => /later/.test(r.at)));
   // asked again, the same branch keeps its place
   assert.match(run(['pr']), /Pull request #7: \d things changed · \d not in its description/);

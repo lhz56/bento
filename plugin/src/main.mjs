@@ -105,6 +105,8 @@ async function hook() {
     const id = store.idOf(root);
     const pr = store.takeOpen(id, `${session}-pr`);
     const t = pr && Date.now() - pr.at < 3600_000 && store.turn(id, pr.n);
+    // (the last thing said is the first thing seen, when they open Bento from here)
+    if (t) store.saveTurn(id, Object.assign(t, { at: Date.now() }));
     const c = card(t ? { project: store.project(id), turn: t } : r);
     if (!c) return;
     // (the plugin's own drawing asks for the card itself; anywhere else it's said in words)
