@@ -2,16 +2,13 @@
 
 **Your agent says what it did. Bento shows you what really changed.**
 
-When Claude finishes, a small card appears in your session, by itself:
+When Claude finishes, or opens a pull request, a small card appears in your session, by itself:
 
-```
-        █      2 things changed  1 your agent didn't mention
-  ▆▇▄▃▇▆█▂█▅   ● A check is gone from charge  src/lib/payments.js:13
-  ██████████   ○ MAX_RETRIES went from 3 to 10  src/lib/payments.js:2
-               /bento to see it
-```
+![A card in the terminal: Pull request #12, 2 things changed, 1 not in its description. A check is gone from charge.](media/session.png)
 
 Type `/bento`, and your project is a city. Every building is a file. What changed is lit up, with lines running to everything that relies on it.
+
+![The project as a city at night, the changed building lit, and a panel saying one change isn’t in the description](media/city.jpg)
 
 ## Install
 
@@ -31,7 +28,7 @@ You need Node 18 or later and Git. There is no account, no key and no setup.
 - **`/bento`** Your project as a city, and a short walk through how it works. It uses no turn.
 - **`/bento:changes`** Claude goes through the changes with you, in plain words, checked against the code.
 
-The card is drawn in Claude Code 2.1.314 or later, in your terminal, and above the prompt in the desktop app and VS Code. Anywhere else, the same thing is said in a few lines of text.
+The card is drawn in your terminal, in Claude Code 2.1.314 or later. In the desktop app and VS Code it's made to sit above the prompt, though it's been tried far less there: [say so](https://github.com/lhz56/bento-plugin/issues) if it looks wrong. Anywhere else, the same thing is said in a few lines of text. It's checked on Mac, Windows and Linux.
 
 ## With the Bento app
 

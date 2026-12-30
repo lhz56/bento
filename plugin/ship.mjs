@@ -9,7 +9,7 @@ execFileSync(process.execPath, [path.join(here, 'build.mjs')], { stdio: 'inherit
 fs.mkdirSync(to, { recursive: true });
 for (const f of fs.readdirSync(to))
   if (f !== '.git') fs.rmSync(path.join(to, f), { recursive: true });
-for (const f of ['.claude-plugin', '.mcp.json', 'hooks', 'skills', 'dist', 'README.md'])
+for (const f of ['.claude-plugin', '.mcp.json', 'hooks', 'skills', 'dist', 'README.md', 'media'])
   fs.cpSync(path.join(here, f), path.join(to, f), { recursive: true });
 // (what's checked on every system before anyone gets it: the same tests, on the very files people install)
 fs.mkdirSync(path.join(to, 'test'), { recursive: true });
