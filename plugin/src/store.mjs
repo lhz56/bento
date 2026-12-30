@@ -64,12 +64,22 @@ export const folderOf = (id) => {
   return path.join(PROJECTS, id);
 };
 
+/** what to call it: a second copy of a project (a Git worktree) goes by the project's name, and says which copy it is */
+export function nameOf(root) {
+  const own = path.basename(root);
+  try {
+    const m = /^gitdir:\s*(.+?)[\\/]\.git[\\/]worktrees[\\/]/.exec(fs.readFileSync(path.join(root, '.git'), 'utf8'));
+    const main = m && path.basename(m[1]);
+    if (main && main !== own) return { name: main, copy: own };
+  } catch {}
+  return { name: own };
+}
 /** remembers a project, or says when it was last used */
 export function touch(root, more = {}) {
   const id = idOf(root);
   const file = path.join(folderOf(id), 'project.json');
-  const was = readJson(file, { id, root, name: path.basename(root), since: Date.now() });
-  const now = { ...was, ...more, at: Date.now() };
+  const was = readJson(file, { id, root, since: Date.now() });
+  const now = { ...was, ...nameOf(root), ...more, at: Date.now() };
   writeJson(file, now);
   return now;
 }
@@ -127,6 +137,21 @@ export const takeOpen = (id, session) => {
   fs.rmSync(f, { force: true });
   return d;
 };
+/** what you asked, when it's only known a moment after the work began */
+export function ask(id, session, prompt) {
+  const o = peekOpen(id, session);
+  if (o && !o.prompt) openTurn(id, session, { ...o, prompt: String(prompt).replace(/\s+/g, ' ').slice(0, 600) });
+}
+/** was anyone else at work here at the same time? Then what changed can't be put down to one of them */
+export function shared(id, session, since) {
+  const dir = path.join(folderOf(id), 'open');
+  const me = path.basename(openFile(id, session));
+  try {
+    if (fs.readdirSync(dir).some((f) => f !== me && !/^(mcp|cli)\.json$/.test(f) && ((d) => d?.tree && Date.now() - (d.seen || d.at) < 30 * 60_000)(readJson(path.join(dir, f))))) return true;
+  } catch {}
+  return turnIds(id).slice(-6).some((n) => ((t) => n > 0 && t && t.kind === 'turn' && t.session && t.session !== session && t.at > since)(turn(id, n)));
+}
+export const dropTurn = (id, n) => fs.rmSync(path.join(turnsDir(id), `${Number(n)}.json`), { force: true });
 /** the request being worked on right now in a project, whoever's session it is */
 export function newestOpen(id) {
   const dir = path.join(folderOf(id), 'open');

@@ -31,14 +31,19 @@ const passes = (key, k) => {
   return same(k, pass(key, at)) && Date.now() - at < 26 * 3600_000 && at < Date.now() + 60_000;
 };
 
-export function serve({ ui, port = PORT, idle = 6 * 3600_000 }) {
+/**
+ * @param {{ ui: string, port?: number, idle?: number, own?: boolean }} opt `own`: for the Bento app alone. It has a key
+ *   of its own for as long as the app is open, nobody else is told where it is, and it stays up.
+ */
+export function serve({ ui, port = PORT, idle = 6 * 3600_000, own = false }) {
   // (one key for good, so a link from yesterday still opens)
   const keyFile = path.join(store.HOME, 'key');
   let key = '';
   try {
     key = fs.readFileSync(keyFile, 'utf8').trim();
   } catch {}
-  if (!/^[\w-]{30,}$/.test(key)) {
+  if (own) key = crypto.randomBytes(24).toString('base64url');
+  else if (!/^[\w-]{30,}$/.test(key)) {
     key = crypto.randomBytes(24).toString('base64url');
     fs.mkdirSync(store.HOME, { recursive: true, mode: 0o700 });
     fs.writeFileSync(keyFile, key, { mode: 0o600 });
@@ -56,15 +61,18 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000 }) {
       if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')) return send(403, 'No.', 'text/plain');
       const url = new URL(req.url, `http://${req.headers.host}`);
       if (url.pathname === '/health') return send(200, { bento: VERSION });
-      const k = url.searchParams.get('k');
+      // (the app passes its page's requests on with the key itself: no website can add that)
+      const trusted = own && same(req.headers['x-bento-key'], key);
+      if (own && !trusted) return send(403, 'No.', 'text/plain');
+      const k = own ? null : url.searchParams.get('k');
       if (k != null) {
         if (!passes(key, k) && !same(cookieOf(req), key)) return send(403, OLD, 'text/html; charset=utf-8');
         url.searchParams.delete('k');
         return send(302, '', 'text/plain', { location: url.pathname + url.search, 'set-cookie': `bento=${key}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000` });
       }
-      if (!same(cookieOf(req), key)) return send(403, OLD, 'text/html; charset=utf-8');
+      if (!trusted && !same(cookieOf(req), key)) return send(403, OLD, 'text/html; charset=utf-8');
       const from = req.headers['sec-fetch-site'];
-      if (from && !['same-origin', 'none'].includes(from) && url.pathname.startsWith('/api/')) return send(403, { error: 'No.' });
+      if (!trusted && from && !['same-origin', 'none'].includes(from) && url.pathname.startsWith('/api/')) return send(403, { error: 'No.' });
       if (!url.pathname.startsWith('/api/')) {
         const p = path.normalize(url.pathname);
         const file = /\.[a-z0-9]+$/.test(p) ? path.join(ui, p) : path.join(ui, 'index.html');
@@ -104,7 +112,7 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000 }) {
         return;
       }
       if (parts[0] === 'projects')
-        return send(200, store.projects().map((p) => ({ id: p.id, name: p.name, root: p.root, at: p.at, turns: p.turns || 0, last: work.turnsOf(p.id).at(-1) || null, mark: store.readJson(path.join(store.folderOf(p.id), 'mark.json')), day: drawn(p.id, 'day'), night: drawn(p.id, 'night') })));
+        return send(200, store.projects().map((p) => ({ id: p.id, name: p.name, copy: p.copy, now: work.working(p.id), root: p.root, at: p.at, turns: p.turns || 0, last: work.turnsOf(p.id).at(-1) || null, mark: store.readJson(path.join(store.folderOf(p.id), 'mark.json')), day: drawn(p.id, 'day'), night: drawn(p.id, 'night') })));
       if (parts[0] === 'p') {
         const id = parts[1];
         if (!store.project(id)) return send(404, { error: 'No such project.' });
@@ -137,15 +145,30 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000 }) {
   const tick = setInterval(() => {
     if (live.size) {
       last = Date.now();
-      const now = store.projects().map((p) => `${p.id}:${store.turnIds(p.id).at(-1) ?? ''}:${mtime(p.id)}`).join('|');
+      const list = store.projects();
+      const now = list.map((p) => `${p.id}:${store.turnIds(p.id).at(-1) ?? ''}:${mtime(p.id)}:${mtime(p.id, 0)}:${work.working(p.id)?.at || ''}`).join('|');
       if (seen && now !== seen) for (const r of live) r.write(`data: ${JSON.stringify({ at: Date.now() })}\n\n`);
       seen = now;
+      build(list);
     } else seen = '';
-    if (Date.now() - last > idle) stop();
+    if (!own && Date.now() - last > idle) stop();
   }, 700);
+  // while an agent is still at it and somebody is looking: the city as it stands so far, never taking much of the computer
+  let rest = 0;
+  let building = false;
+  const build = async (list) => {
+    if (building || Date.now() < rest) return;
+    const p = list.find((x) => work.working(x.id));
+    if (!p) return;
+    building = true;
+    const t0 = Date.now();
+    await work.sofar({ root: p.root }).catch(() => {});
+    rest = Date.now() + Math.max(2500, (Date.now() - t0) * 12);
+    building = false;
+  };
   const stop = () => {
     clearInterval(tick);
-    if (store.readJson(INFO)?.pid === process.pid) fs.rmSync(INFO, { force: true });
+    if (!own && store.readJson(INFO)?.pid === process.pid) fs.rmSync(INFO, { force: true });
     server.close();
     for (const r of live) r.end();
     setTimeout(() => process.exit(0), 200).unref();
@@ -157,8 +180,8 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000 }) {
       else reject(e);
     });
     server.on('listening', () => {
-      store.writeJson(INFO, { port: p, pid: process.pid, v: VERSION, at: Date.now() });
-      resolve({ port: p, key, stop, server });
+      if (!own) store.writeJson(INFO, { port: p, pid: process.pid, v: VERSION, at: Date.now() });
+      resolve({ port: /** @type {any} */ (server.address()).port, key, stop, server });
     });
     server.listen(p, '127.0.0.1');
   });
@@ -170,8 +193,7 @@ const drawn = (id, k) => {
     return 0;
   }
 };
-const mtime = (id) => {
-  const n = store.turnIds(id).at(-1);
+const mtime = (id, n = store.turnIds(id).at(-1)) => {
   try {
     return fs.statSync(path.join(store.folderOf(id), 'turns', `${n}.json`)).mtimeMs;
   } catch {
@@ -208,8 +230,25 @@ export async function link(where = '/', self) {
   const key = fs.readFileSync(path.join(store.HOME, 'key'), 'utf8').trim();
   return `http://127.0.0.1:${i.port}${where}?k=${pass(key)}`;
 }
-export function openBrowser(url) {
-  if (process.env.BENTO_NO_OPEN) return;
+/** shows a place in Bento: in the Bento app when it's following your projects, else in your browser */
+export async function show(where, self) {
+  if (process.env.BENTO_NO_OPEN) return void (await link(where, self));
+  const inApp = store.readJson(path.join(store.HOME, 'app.json'));
+  const at = /^\/p\/([a-z0-9-]+)(?:\/(\d+))?$/.exec(where);
+  if (inApp?.on && process.platform !== 'linux') {
+    const url = `bento://project/${at ? `${at[1]}${at[2] ? `/${at[2]}` : ''}` : ''}`;
+    const [cmd, args] = process.platform === 'darwin' ? ['open', [url]] : ['rundll32', ['url.dll,FileProtocolHandler', url]];
+    // (the app may have been thrown away since: then nothing opens the link, and the browser does)
+    const ok = await new Promise((r) => {
+      const c = spawn(cmd, args, { stdio: 'ignore' });
+      c.on('error', () => r(false));
+      c.on('exit', (code) => r(code === 0));
+    });
+    if (ok) return;
+  }
+  openBrowser(await link(where, self));
+}
+function openBrowser(url) {
   const [cmd, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : ['xdg-open', [url]];
   const c = spawn(cmd, args, { detached: true, stdio: 'ignore' });
   c.on('error', () => {});

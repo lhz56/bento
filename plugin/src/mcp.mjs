@@ -3,7 +3,7 @@
 import readline from 'node:readline';
 import * as store from './store.mjs';
 import * as work from './work.mjs';
-import { VERSION, link, openBrowser } from './server.mjs';
+import { VERSION, link, show } from './server.mjs';
 
 const TOOLS = [
   {
@@ -73,7 +73,7 @@ export function mcp(self) {
       const p = store.touch(root);
       const v = await work.view(p.id);
       const url = await link(`/p/${p.id}`, self);
-      if (a.show !== false) openBrowser(url);
+      if (a.show !== false) await show(`/p/${p.id}`, self);
       return [`${v.project.name}: ${v.kind === 'cli' ? 'a command-line tool' : v.kind === 'lib' ? 'a library' : v.kind === 'monorepo' ? 'several projects in one' : 'an app'}, mostly ${v.language}. ${v.totals.code} code files, ${v.totals.lines} lines.${v.about ? ` ${v.about}` : ''}`, v.stack.length ? `Built with ${v.stack.map((x) => x.name).join(', ')}.` : '', v.tour.length ? `A walk through it:\n${v.tour.map((s, i) => `${i + 1}. ${s.p}:${s.line} — ${s.why}`).join('\n')}` : '', `${a.show === false ? 'See it' : 'Open in their browser'}: ${url}`].filter(Boolean).join('\n');
     }
     if (name === 'what_changed') {
@@ -82,7 +82,7 @@ export function mcp(self) {
       if (whole && !r) return 'This branch has nothing yet that the one it came from doesn’t.';
       const id = r.id || r.project.id;
       const url = await link(`/p/${id}${r.turn ? `/${r.turn.n}` : ''}`, self);
-      if (a.show) openBrowser(url);
+      if (a.show) await show(`/p/${id}${r.turn ? `/${r.turn.n}` : ''}`, self);
       return r.turn ? digest(r.turn, url) : `Nothing has changed.\n${url}`;
     }
     if (name === 'explain_changes') {

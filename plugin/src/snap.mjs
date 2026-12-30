@@ -133,6 +133,8 @@ const git = (id, root, args, { ms = 60_000, input } = {}) =>
 
 export const hasGit = () => {
   try {
+    // (a Mac without Apple's tools has a git that only asks to install them: never let that window open)
+    if (process.platform === 'darwin' && execFileSync('/usr/bin/which', ['git'], { encoding: 'utf8', timeout: 4000 }).trim() === '/usr/bin/git') execFileSync('/usr/bin/xcode-select', ['-p'], { stdio: 'ignore', timeout: 4000 });
     execFileSync('git', ['--version'], { stdio: 'ignore', timeout: 4000 });
     return true;
   } catch {

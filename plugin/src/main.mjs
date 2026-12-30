@@ -4,14 +4,17 @@
 //   bento pr          the whole branch, as a pull request shows it
 //   bento mcp         the tools, for an agent            bento hook …    what Claude Code runs as you work
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as store from './store.mjs';
 import * as work from './work.mjs';
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { hasGit, looking, started } from './snap.mjs';
-import { VERSION, link, openBrowser, serve } from './server.mjs';
+import { VERSION, link, serve, show } from './server.mjs';
 import { digest, look, mcp } from './mcp.mjs';
+import { pullRequest } from './pr.mjs';
+import { watch } from './watch.mjs';
 import { asNote, asText, card } from './card.mjs';
 
 const self = fileURLToPath(import.meta.url);
@@ -63,7 +66,7 @@ async function hook() {
     if (Object.keys(out).length) process.stdout.write(JSON.stringify(out));
   } else if (what === 'pr') {
     // your agent opened a pull request: the whole branch, held against what its description says
-    const pr = await pullRequest(j, cwd);
+    const pr = await pullRequest({ ...j, cwd });
     if (!pr) return;
     const r = await work.branch({ cwd, base: pr.base, words: [pr.title, pr.body].filter(Boolean).join('\n\n'), pr: { url: pr.url, number: pr.number, title: pr.title } });
     if (!r) return;
@@ -88,39 +91,46 @@ async function hook() {
 // where Claude Code shows people what a hook says; anywhere else (another app running it), the agent has to say it
 const DRAWN = !!process.env.BENTO_DRAWS || /^(cli|claude-desktop|claude-vscode)$/.test(process.env.CLAUDE_CODE_ENTRYPOINT || 'cli');
 
-/** the pull request a tool call has just opened, from what it printed @returns {Promise<null | { url: string, number: number, title: string, body: string, base: string }>} */
-async function pullRequest(j, cwd) {
-  const said = typeof j.tool_response === 'string' ? j.tool_response : JSON.stringify(j.tool_response || '');
-  const input = j.tool_input || {};
-  const m = /https:\/\/[^\s"'\\<>]+\/(?:pull|pulls|merge_requests)\/(\d+)/.exec(said);
-  if (!m) return null;
-  const pr = { url: m[0], number: Number(m[1]), title: String(input.title || ''), body: String(input.body || input.description || ''), base: String(input.base || input.baseBranch || input.target_branch || '') };
-  if (pr.title || !/\bgh\b/.test(String(input.command || ''))) return pr;
-  // (its words are often in a file or a script, so ask the same tool that opened it)
-  const out = await new Promise((r) => execFile('gh', ['pr', 'view', pr.url, '--json', 'title,body,baseRefName'], { cwd, timeout: 8000, windowsHide: true, env: { ...process.env, GH_PROMPT_DISABLED: '1' } }, (e, o) => r(e ? '' : o)));
-  try {
-    const v = JSON.parse(String(out));
-    return { ...pr, title: v.title || '', body: v.body || '', base: v.baseRefName || '' };
-  } catch {
-    return pr;
-  }
-}
-
 const run = {
   hook: () => hook().catch((e) => process.env.BENTO_DEBUG && console.error(e)).finally(() => process.exit(0)),
   begin: async () => void (await work.begin(await stdin())),
   mcp: () => mcp(self),
   serve: () => serve({ ui }),
+  // inside the Bento app: its page, and following what your agents do. It ends when the app does.
+  async app() {
+    const up = /** @type {any} */ (process).parentPort;
+    if (!up) throw new Error('This part belongs to the Bento app.');
+    // (your work comes first)
+    try {
+      os.setPriority(5);
+    } catch {}
+    const say = (m) => up.postMessage(m);
+    if (!hasGit()) return say({ type: 'no-git' });
+    const s = await serve({ ui, port: 0, own: true });
+    const w = watch({ on: (e) => say(e) });
+    say({ type: 'ready', port: s.port, key: s.key, agents: w.agents });
+    up.on('message', async ({ data }) => {
+      if (data?.type === 'file') {
+        const f = await work.fileNow(String(data.id), String(data.p)).catch(() => null);
+        say({ type: 'file', ask: data.ask, file: f == null ? null : path.join(store.project(data.id).root, data.p) });
+      }
+    });
+    // something to see the first time: the projects you've been working in lately
+    for (const root of w.lately().reverse()) {
+      const id = store.idOf(root);
+      if (!started(id)) await work.meet(root).then((p) => p && say({ type: 'met', project: p }), () => {});
+    }
+  },
   async open() {
     const root = store.rootOf(what || process.cwd());
     const p = root && store.touch(root);
-    const url = await link(p ? `/p/${p.id}` : '/', self);
-    openBrowser(url);
-    console.log(p ? `${p.name} is open in Bento:\n${url}` : `Your projects:\n${url}`);
+    const where = p ? `/p/${p.id}` : '/';
+    await show(where, self);
+    console.log(`${p ? `${p.name} is open in Bento` : 'Your projects'}:\n${await link(where, self)}`);
   },
   // (from the card in your session: straight to that change)
   async see() {
-    openBrowser(await link(`/p/${what}/${Number(process.argv[4]) || ''}`, self));
+    await show(`/p/${what}${Number(process.argv[4]) ? `/${Number(process.argv[4])}` : ''}`, self);
   },
   async changes() {
     const r = await look({ cwd: process.cwd(), session: 'cli' });

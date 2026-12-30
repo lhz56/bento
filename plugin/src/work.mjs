@@ -64,8 +64,16 @@ export async function read(id, root, at) {
   return out;
 }
 
+/** a project Bento hasn't seen: how it stands, and its last commit, so there's something to look at */
+export async function meet(root) {
+  const p = store.touch(root);
+  await list(p.id, root);
+  if (!store.turnIds(p.id).length) await sinceCommit({ cwd: root });
+  return p;
+}
+
 /** you asked for something: the files as they are now, and your words */
-export async function begin({ cwd, session, prompt = '' }) {
+export async function begin({ cwd, session, prompt = '', agent = 'claude' }) {
   const root = store.rootOf(cwd);
   if (!root) return null;
   const p = store.touch(root);
@@ -75,10 +83,12 @@ export async function begin({ cwd, session, prompt = '' }) {
   // A second message while the first is still being worked on, or after you stopped it halfway, is part of the same
   // work: it's still compared with how things were before the first, so nothing done in between is lost.
   if (was?.tree && was.tree !== tree && Date.now() - (was.seen || was.at) < 3 * 3600_000) {
-    store.openTurn(p.id, session, { ...was, seen: Date.now(), prompt: [was.prompt, said].filter(Boolean).join(' … ').slice(0, 600) });
+    // (the plugin and the app may both tell of the same request)
+    const asked = !said || was.prompt?.endsWith(said) ? was.prompt : [was.prompt, said].filter(Boolean).join(' … ').slice(0, 600);
+    store.openTurn(p.id, session, { ...was, seen: Date.now(), prompt: asked });
     return p;
   }
-  store.openTurn(p.id, session, { at: Date.now(), tree, prompt: said, root });
+  store.openTurn(p.id, session, { at: Date.now(), tree, prompt: said || (was?.tree === tree ? was.prompt : ''), root, agent });
   await snap.keep(p.id, openRef(session), tree);
   return p;
 }
@@ -102,8 +112,13 @@ export async function finish({ cwd, session, words = '' }) {
   const at = await list(id, root);
   if (at.tree === open.tree) return null;
   const n = store.nextTurn(id);
-  const t = await compare({ id, root, a: open.tree, at, words, prompt: open.prompt, n, started: open.at });
+  const both = store.shared(id, session, open.at);
+  // (when two agents were at work here at once, neither can be said to have left the other's changes out)
+  const t = await compare({ id, root, a: open.tree, at, words: both ? '' : words, prompt: open.prompt, n, started: open.at });
   if (!t) return null;
+  Object.assign(t, { session, agent: open.agent || 'claude', shared: both });
+  if (both) t.words = hide(String(words || '').slice(0, 4000));
+  if (store.turn(id, 0)?.kind === 'now') store.dropTurn(id, 0);
   store.saveTurn(id, t);
   await snap.keep(id, `a${n}`, open.tree);
   await snap.keep(id, `b${n}`, at.tree);
@@ -132,6 +147,8 @@ export async function sofar({ root, words = '' }) {
   const at = await list(id, root);
   const open = store.newestOpen(id);
   if (open && open.tree !== at.tree) {
+    const had = store.turn(id, 0);
+    if (!words && had?.kind === 'now' && had.a === open.tree && had.b === at.tree) return { project: store.project(id), turn: had, same: true };
     const t = await compare({ id, root, a: open.tree, at, words, prompt: open.prompt, n: 0, started: open.at, kind: 'now' });
     if (t) {
       store.saveTurn(id, t);
@@ -291,7 +308,8 @@ export async function view(id) {
   });
   const stack = detectStack(facts).filter((x) => !x.workshop).slice(0, 10).map((x) => ({ id: x.id, name: x.name, what: x.what, slug: x.slug }));
   return {
-    project: { id, name: p.name, root: p.root, at: p.at },
+    project: { id, name: p.name, copy: p.copy, root: p.root, at: p.at },
+    now: working(id),
     tree,
     kind: facts.kind,
     language: mainLanguage(facts) || '',
@@ -313,12 +331,17 @@ function about(facts) {
   }
   return '';
 }
+/** what's being worked on in a project at this moment */
+export const working = (id) => {
+  const o = store.newestOpen(id);
+  return o && Date.now() - (o.seen || o.at) < 45 * 60_000 ? { prompt: o.prompt || '', at: o.at, agent: o.agent || 'claude' } : null;
+};
 export const turnsOf = (id) =>
   store
     .turnIds(id)
     .map((n) => store.turn(id, n))
     .filter(Boolean)
-    .map((t) => ({ n: t.n, kind: t.kind, at: t.at, prompt: t.prompt, subject: t.subject, told: t.told, headline: t.headline, look: t.look, unsaid: t.unsaid?.length || 0, heard: t.heard, files: t.totals.files, lines: t.totals.lines, touched: t.touched.slice(0, 60).map((x) => x.p) }))
+    .map((t) => ({ n: t.n, kind: t.kind, at: t.at, prompt: t.prompt, subject: t.subject, told: t.told, agent: t.agent, shared: t.shared, headline: t.headline, look: t.look, unsaid: t.unsaid?.length || 0, heard: t.heard, files: t.totals.files, lines: t.totals.lines, touched: t.touched.slice(0, 60).map((x) => x.p) }))
     .sort((a, b) => a.at - b.at);
 
 /** the lines around one place, before or now */
