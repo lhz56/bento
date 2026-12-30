@@ -63,7 +63,7 @@ test('when the agent finishes, one line says what it left out', () => {
   hook('prompt', { prompt: 'raise the limit' });
   put('src/pay.js', 'export const MAX = 10;\nexport function charge(u, n) {\n  return n;\n}\n');
   const said = hook('stop', { last_assistant_message: 'Done. I raised MAX to 10 so payments are retried more often.' }).systemMessage;
-  assert.match(said, /2 changes\. 1 your agent didn’t mention: A check is gone from charge/);
+  assert.match(said, /2 things changed · 1 your agent didn’t mention\n  ● A check is gone from charge  src\/pay\.js:3/);
   url = urlIn(said);
   assert.equal(gitBefore(), first);
 });
@@ -133,6 +133,46 @@ test('the tools answer an agent: what changed, against what it said', async () =
   assert.match(note, /1 in plain words/);
   assert.match((await ask(5, 'tools/call', { name: 'who_uses', arguments: { path: 'src/pay.js' } })).content[0].text, /1 import it: src\/cart\.js/);
   c.stdin.end();
+});
+test('stopped halfway, then asked again: nothing done in between is lost', () => {
+  hook('prompt', { prompt: 'change the total' });
+  put('src/cart.js', "import { charge } from './pay.js';\nexport const go = (u) => charge(u, 50);\n");
+  // (no Stop: it was interrupted)
+  hook('prompt', { prompt: 'and the limit' });
+  put('src/pay.js', 'export const MAX = 20;\nexport function charge(u, n) {\n  return n;\n}\n');
+  const c = hook('card', { last_assistant_message: 'Both are changed now, the total and the limit, as you asked.' });
+  assert.equal(c.files, 2);
+  assert.ok(c.sky.some((x) => x[2] === 1));
+});
+test('a pull request: the whole branch, held against its description', async () => {
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@b.c', ...a], { cwd: app, encoding: 'utf8' });
+  git('checkout', '-qb', 'main');
+  git('add', '-A', ':!.env');
+  git('commit', '-qm', 'start');
+  git('checkout', '-qb', 'more-tries');
+  put('src/pay.js', 'export const MAX = 40;\nexport function charge(u, n) {\n  if (n < 0) throw new Error("no");\n  return n;\n}\n');
+  git('commit', '-qam', 'more');
+  put('src/pay.js', 'export const MAX = 40;\nexport function charge(u, n) {\n  return n * 2;\n}\n');
+  put('src/cart.js', "import { charge } from './pay.js';\nexport const LIMIT = 9;\nexport const go = (u) => charge(u, 5000);\n");
+  git('commit', '-qam', 'and this');
+  // (not committed: so not in the pull request)
+  put('src/later.js', 'export const LATER = 1;\n');
+  hook('prompt', { prompt: 'open a pull request' });
+  const pr = (more) => hook('pr', { tool_name: 'mcp__github__create_pull_request', tool_input: { title: 'Try payments more often', body: 'Payments are tried up to 40 times now, as MAX says.', base: 'main' }, ...more });
+  assert.equal(pr({ tool_response: 'error: not signed in' }), null);
+  const note = pr({ tool_response: { url: 'https://github.com/a/b/pull/7' } }).hookSpecificOutput.additionalContext;
+  assert.match(note, /compared this branch with main/);
+  assert.match(note, /Not in the PR’s description:\n- /);
+  assert.doesNotMatch(note, /later\.js/);
+  const c = hook('card', { last_assistant_message: 'It is open.' });
+  assert.equal(c.name, 'Pull request #7');
+  assert.match(c.miss, /not in its description/);
+  assert.ok(!c.rows.some((r) => /later/.test(r.at)));
+  // asked again, the same branch keeps its place
+  assert.match(run(['pr']), /Pull request #7: \d things changed · \d not in its description/);
+  const o = new URL(url).origin;
+  const p = JSON.parse((await get(`${o}/api/projects`, { cookie })).body)[0];
+  assert.equal(JSON.parse((await get(`${o}/api/p/${p.id}`, { cookie })).body).turns.filter((t) => t.kind === 'branch').length, 1);
 });
 test('your home folder, and places that aren’t projects, are left alone', () => {
   const out = execFileSync(process.execPath, [B, 'hook', 'prompt'], { env, cwd: os.homedir(), input: JSON.stringify({ cwd: os.homedir(), session_id: 'z', prompt: 'hi' }), encoding: 'utf8' });

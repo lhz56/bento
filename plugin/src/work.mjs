@@ -1,4 +1,5 @@
 // Putting it together: the project as it is, and what one request changed.
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -70,12 +71,18 @@ export async function begin({ cwd, session, prompt = '' }) {
   const p = store.touch(root);
   const tree = await snap.snapshot(p.id, root);
   const was = store.peekOpen(p.id, session);
-  // (a second message while the first is still being worked on is part of the same request)
-  if (was?.tree === tree) store.openTurn(p.id, session, { ...was, at: Date.now(), prompt: clean(prompt) });
-  else store.openTurn(p.id, session, { at: Date.now(), tree, prompt: clean(prompt), root });
-  await snap.keep(p.id, `open-${String(session || 'x').replace(/[^\w-]/g, '').slice(0, 40)}`, tree);
+  const said = clean(prompt);
+  // A second message while the first is still being worked on, or after you stopped it halfway, is part of the same
+  // work: it's still compared with how things were before the first, so nothing done in between is lost.
+  if (was?.tree && was.tree !== tree && Date.now() - (was.seen || was.at) < 3 * 3600_000) {
+    store.openTurn(p.id, session, { ...was, seen: Date.now(), prompt: [was.prompt, said].filter(Boolean).join(' … ').slice(0, 600) });
+    return p;
+  }
+  store.openTurn(p.id, session, { at: Date.now(), tree, prompt: said, root });
+  await snap.keep(p.id, openRef(session), tree);
   return p;
 }
+const openRef = (session) => `open-${String(session || 'x').replace(/[^\w-]/g, '').slice(0, 40)}`;
 const clean = (s) => {
   const t = String(s || '')
     .replace(/<(system-reminder|command-\w+|local-command-\w+|pasted_content)[^>]*>[\s\S]*?<\/\1[^>]*>/g, ' ')
@@ -105,18 +112,18 @@ export async function finish({ cwd, session, words = '' }) {
   return { project: p, turn: t };
 }
 
-export async function compare({ id, root, a, at, words, prompt, n, started, kind = 'turn' }) {
-  const files = (await snap.diff(id, a, at.tree)).filter((f) => !f.p.split('/').some(core.skipName) || /^\.(github|env\.example)/.test(f.p));
+export async function compare({ id, root, a, at, b = at.tree, words, prompt, n, started, kind = 'turn', told = kind === 'commit' ? 'commit' : 'turn' }) {
+  const files = (await snap.diff(id, a, b)).filter((f) => !f.p.split('/').some(core.skipName) || /^\.(github|env\.example)/.test(f.p));
   if (!files.length) return null;
   const { facts } = await read(id, root, at);
   const some = files.filter((f) => !f.binary && kindOf(f.p) !== 'made').slice(0, 400);
-  const texts = await snap.filesAt(id, some.flatMap((f) => [[a, f.from || f.p], [at.tree, f.p]]));
+  const texts = await snap.filesAt(id, some.flatMap((f) => [[a, f.from || f.p], [b, f.p]]));
   const was = new Map(some.map((f, i) => [f.from || f.p, texts[i * 2]]));
   const now = new Map(some.map((f, i) => [f.p, texts[i * 2 + 1]]));
   const get = readAt(root);
   const story = tell({ files, facts, read: (p) => now.get(p) ?? get(p), was: (p) => was.get(p) ?? null, now: (p) => now.get(p) ?? null, words });
   store.writeJson(path.join(store.folderOf(id), 'mark.json'), skyline(facts.files));
-  return { n, kind, at: Date.now(), took: started ? Date.now() - started : 0, prompt: prompt || '', words: hide(String(words || '').slice(0, 4000)), a, b: at.tree, headline: headline(story, kind === 'commit' ? 'the message' : undefined), ...story };
+  return { n, kind, at: Date.now(), took: started ? Date.now() - started : 0, prompt: prompt || '', words: hide(String(words || '').slice(0, 4000)), a, b, told, headline: headline(story, told), sky: row(facts.files, files), ...story };
 }
 
 /** the work in hand, while it's still going on: since you last asked, or the request that just finished */
@@ -133,7 +140,7 @@ export async function sofar({ root, words = '' }) {
       return { project: store.touch(root), turn: t };
     }
   }
-  const last = store.turn(id, store.turnIds(id).filter((n) => n > 0).at(-1));
+  const last = store.turnIds(id).filter((n) => n > 0).reverse().map((n) => store.turn(id, n)).find((t) => t && t.kind !== 'branch');
   if (last?.b !== at.tree) return null;
   if (!words) return { project: store.touch(root), turn: last };
   const t = await compare({ id, root, a: last.a, at, words, prompt: last.prompt, n: last.n, kind: last.kind });
@@ -141,23 +148,64 @@ export async function sofar({ root, words = '' }) {
   return t && { project: store.touch(root), turn: t };
 }
 
+/** a command in the project's own Git, read only @returns {(args: string[]) => Promise<string | null>} */
+const gitIn = (root) => (args) =>
+  new Promise((r) => execFile('git', ['-C', root, '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args], { maxBuffer: 256 << 20, timeout: 30_000, encoding: 'utf8', windowsHide: true }, (e, o) => r(e ? null : o)));
+
+/** the whole branch, as a pull request would show it: every commit since it left the branch it goes back to */
+export async function branch({ cwd, base = '', words = '', pr = null }) {
+  const root = store.rootOf(cwd);
+  if (!root) return null;
+  const g = gitIn(root);
+  const head = (await g(['rev-parse', 'HEAD']))?.trim();
+  if (!head) return null;
+  const name = (await g(['rev-parse', '--abbrev-ref', 'HEAD']))?.trim() || 'HEAD';
+  const trunk = (await g(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']))?.trim();
+  // (never something Git would read as an option)
+  const want = String(base || '').replace(/^refs\/heads\//, '');
+  const tries = (/^[\w][\w./@-]*$/.test(want) ? [`origin/${want}`, `upstream/${want}`, want] : [trunk, 'origin/main', 'origin/master', 'main', 'master']).filter((x) => x && x !== name);
+  let from = '';
+  let to = '';
+  for (const t of tries) {
+    from = (await g(['merge-base', `${t}^{commit}`, 'HEAD']))?.trim() || '';
+    to = t.replace(/^(origin|upstream)\//, '');
+    if (from) break;
+  }
+  if (!from || from === head) return null;
+  const p = store.touch(root);
+  const at = await list(p.id, root);
+  const [a, b] = [await importTree(p.id, root, from), await importTree(p.id, root, head)];
+  if (!a || !b) return null;
+  const log = ((await g(['log', '--format=%B%x00', `${from}..${head}`])) || '').split('\0').map((s) => s.trim()).filter(Boolean);
+  // one page for a branch, however often you ask about it
+  const old = store.turnIds(p.id).filter((n) => n > 0).map((n) => store.turn(p.id, n)).find((t) => t?.kind === 'branch' && t.branch === name);
+  const n = old?.n || store.nextTurn(p.id);
+  // (its description, once known, still counts when you ask again without it)
+  const about = String(words || '').trim() || (old?.told === 'branch' ? old.words : '');
+  const t = await compare({ id: p.id, root, a, at, b, words: about || log.join('\n\n'), n, kind: 'branch', told: about ? 'branch' : 'commits' });
+  if (!t) return null;
+  Object.assign(t, { branch: name, base: to, sha: head.slice(0, 8), commits: log.length, pr: pr || (old?.pr ?? null), subject: (pr?.title || old?.pr?.title || (log.length === 1 ? log[0].split('\n')[0] : name)).slice(0, 200) });
+  store.saveTurn(p.id, t);
+  await snap.keep(p.id, `a${n}`, a);
+  await snap.keep(p.id, `b${n}`, b);
+  return { project: store.touch(root, { turns: Math.max(p.turns || 0, n) }), turn: t };
+}
+
 /** what's different from the last commit, or since a moment: for a project Bento has only just met */
 export async function sinceCommit({ cwd, words = '' }) {
   const root = store.rootOf(cwd);
   if (!root) return null;
-  const { execFile } = await import('node:child_process');
-  const g = (args, buffer) => new Promise((r) => execFile('git', ['-C', root, '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args], { maxBuffer: 256 << 20, timeout: 30_000, encoding: buffer ? 'buffer' : 'utf8' }, (e, o) => r(e ? null : o)));
+  const g = gitIn(root);
   const p = store.touch(root);
   const head = (await g(['rev-parse', 'HEAD']))?.trim();
   if (!head) return null;
   const at = await list(p.id, root);
-  const treeOf = async (rev) => importTree(p.id, root, rev, g);
-  let a = await treeOf('HEAD');
+  let a = await importTree(p.id, root, 'HEAD');
   let subject = '';
   let t = a && (await compare({ id: p.id, root, a, at, words, n: 0, kind: 'edits' }));
   if (!t) {
     // (nothing since the last commit: then the last commit itself)
-    a = await treeOf('HEAD^');
+    a = await importTree(p.id, root, 'HEAD^');
     subject = ((await g(['log', '-1', '--format=%B'])) || '').trim();
     t = a && (await compare({ id: p.id, root, a, at, words: words || subject, prompt: '', n: 0, kind: 'commit' }));
     if (t) t.subject = subject.split('\n')[0].slice(0, 200);
@@ -170,16 +218,15 @@ export async function sinceCommit({ cwd, words = '' }) {
   return { project: p, turn: t };
 }
 /** a commit's files, brought into Bento's own store: read from the project's Git, which isn't changed */
-async function importTree(id, root, rev, g) {
-  const ls = await g(['ls-tree', '-r', '-z', rev]);
+async function importTree(id, root, rev) {
+  const ls = await gitIn(root)(['ls-tree', '-r', '-z', rev]);
   if (ls == null) return null;
-  const { execFile } = await import('node:child_process');
   const rows = ls
     .split('\0')
     .map((s) => /^(\d+) (\w+) (\w+)\t([\s\S]+)$/.exec(s))
     .filter((m) => m && m[2] === 'blob' && m[1] !== '120000');
   const dir = path.join(store.folderOf(id), 'git');
-  const index = path.join(store.folderOf(id), `import-${process.pid}`);
+  const index = path.join(store.folderOf(id), `import-${process.pid}-${rev.replace(/\W/g, '').slice(0, 12)}`);
   const run = (args, input, env = {}) =>
     new Promise((resolve, reject) => {
       const c = execFile('git', args, { env: { PATH: process.env.PATH, HOME: process.env.HOME, LC_ALL: 'C', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: os.devNull, ...env }, maxBuffer: 512 << 20, timeout: 60_000, encoding: 'buffer' }, (e, o) => (e ? reject(Object.assign(e, { out: o })) : resolve(o)));
@@ -211,6 +258,16 @@ async function importTree(id, root, rev, g) {
 
 /** its tallest files, for the list of projects */
 export const skyline = (files) => files.filter((f) => f.lang && f.layer !== 'support' && !f.vendored).sort((a, b) => b.lines - a.lines).slice(0, 14).map((f) => [f.layer, f.lines]);
+
+/** a street of it, for a line in your terminal: its biggest files in the order they stand, and the ones that changed */
+function row(files, changed) {
+  const lit = new Set(changed.map((f) => f.p));
+  const real = files.filter((f) => f.lang && f.layer !== 'support' && !f.vendored);
+  const mine = real.filter((f) => lit.has(f.p)).sort((a, b) => b.lines - a.lines).slice(0, 6);
+  const pick = new Set(mine);
+  for (const f of real.sort((a, b) => b.lines - a.lines)) if (pick.size < 18) pick.add(f);
+  return [...pick].sort((a, b) => (a.p < b.p ? -1 : 1)).map((f) => [f.layer, f.lines, lit.has(f.p) ? 1 : 0]);
+}
 
 const PLAIN = {
   door: ['The front door', 'Everything starts here.'],
@@ -261,7 +318,7 @@ export const turnsOf = (id) =>
     .turnIds(id)
     .map((n) => store.turn(id, n))
     .filter(Boolean)
-    .map((t) => ({ n: t.n, kind: t.kind, at: t.at, prompt: t.prompt, subject: t.subject, headline: t.headline, look: t.look, unsaid: t.unsaid?.length || 0, heard: t.heard, files: t.totals.files, lines: t.totals.lines, touched: t.touched.slice(0, 60).map((x) => x.p) }))
+    .map((t) => ({ n: t.n, kind: t.kind, at: t.at, prompt: t.prompt, subject: t.subject, told: t.told, headline: t.headline, look: t.look, unsaid: t.unsaid?.length || 0, heard: t.heard, files: t.totals.files, lines: t.totals.lines, touched: t.touched.slice(0, 60).map((x) => x.p) }))
     .sort((a, b) => a.at - b.at);
 
 /** the lines around one place, before or now */

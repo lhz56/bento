@@ -16,8 +16,8 @@ const TOOLS = [
   {
     name: 'what_changed',
     title: 'What changed, and what mattered',
-    description: 'Reads the real difference in the code and returns what changed, the parts that matter first: values that moved, checks that were removed, callers left behind, tests switched off, new addresses, settings and packages, each with file and line. Pass `summary` (what you told the user you did) to see which of these it leaves out. Reads only; no AI.',
-    inputSchema: { type: 'object', properties: { folder: { type: 'string', description: 'Absolute path of the project. The current folder if left out.' }, summary: { type: 'string', description: 'What the user was told about this work, to compare with the code.' }, show: { type: 'boolean', description: 'Open it in the browser (default false).' } } },
+    description: 'Reads the real difference in the code and returns what changed, the parts that matter first: values that moved, checks that were removed, callers left behind, tests switched off, new addresses, settings and packages, each with file and line. Pass `summary` (what you told the user you did, or the pull request’s description) to see which of these it leaves out. For a whole branch or a pull request, pass `since: "branch"`. Reads only; no AI.',
+    inputSchema: { type: 'object', properties: { folder: { type: 'string', description: 'Absolute path of the project. The current folder if left out.' }, since: { type: 'string', enum: ['last', 'branch'], description: 'last: since the last request (default). branch: everything on this branch, as a pull request would show it.' }, base: { type: 'string', description: 'With branch: the branch it goes back to. Found by itself if left out.' }, summary: { type: 'string', description: 'What the user was told about this work, to compare with the code.' }, show: { type: 'boolean', description: 'Open it in the browser (default false).' } } },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false, title: 'What changed, and what mattered' },
   },
   {
@@ -38,9 +38,9 @@ const TOOLS = [
 const plain = (s) => String(s || '').replace(/`/g, '');
 
 export function digest(t, url) {
-  const out = [`${t.kind === 'commit' ? `Last commit (${t.sha}${t.subject ? `: ${t.subject}` : ''})` : t.kind === 'edits' ? 'Edits since the last commit' : 'Since the last request'}: ${t.totals.files} files, +${t.totals.plus} −${t.totals.minus}. Turn ${t.n}.`];
+  const out = [`${t.kind === 'commit' ? `Last commit (${t.sha}${t.subject ? `: ${t.subject}` : ''})` : t.kind === 'edits' ? 'Edits since the last commit' : t.kind === 'branch' ? `The whole branch ${t.branch}, against ${t.base} (${t.commits} commit${t.commits === 1 ? '' : 's'})` : 'Since the last request'}: ${t.totals.files} files, +${t.totals.plus} −${t.totals.minus}. Turn ${t.n}.`];
   const show = t.cards.filter((c) => c.level !== 'small').slice(0, 14);
-  for (const c of show) out.push(`${c.id}. ${c.level === 'look' ? 'WORTH A LOOK: ' : ''}${plain(c.title)}${c.more ? ` — ${plain(c.more)}` : ''} (${c.p}:${c.line}${c.users?.length ? `; used by ${c.users.length} files` : ''})${c.said === false && t.unsaid.includes(c.id) ? ' [not in the summary]' : ''}`);
+  for (const c of show) out.push(`${c.id}. ${c.level === 'look' ? 'WORTH A LOOK: ' : ''}${plain(c.title)}${c.more ? ` — ${plain(c.more)}` : ''} (${c.p}:${c.line}${c.users?.length ? `; used by ${c.users.length} files` : ''})${c.said === false && t.unsaid.includes(c.id) ? ` [not in ${t.kind === 'branch' ? (t.told === 'commits' ? 'the commit messages' : 'the description') : 'the summary'}]` : ''}`);
   const rest = t.cards.length - show.length;
   if (rest > 0) out.push(`And ${rest} smaller.`);
   if (!show.length) out.push('Nothing that changes how it works.');
@@ -77,8 +77,11 @@ export function mcp(self) {
       return [`${v.project.name}: ${v.kind === 'cli' ? 'a command-line tool' : v.kind === 'lib' ? 'a library' : v.kind === 'monorepo' ? 'several projects in one' : 'an app'}, mostly ${v.language}. ${v.totals.code} code files, ${v.totals.lines} lines.${v.about ? ` ${v.about}` : ''}`, v.stack.length ? `Built with ${v.stack.map((x) => x.name).join(', ')}.` : '', v.tour.length ? `A walk through it:\n${v.tour.map((s, i) => `${i + 1}. ${s.p}:${s.line} — ${s.why}`).join('\n')}` : '', `${a.show === false ? 'See it' : 'Open in their browser'}: ${url}`].filter(Boolean).join('\n');
     }
     if (name === 'what_changed') {
-      const r = await look({ cwd, summary: String(a.summary || '') });
-      const url = await link(`/p/${r.id}${r.turn ? `/${r.turn.n}` : ''}`, self);
+      const whole = a.since === 'branch';
+      const r = whole ? await work.branch({ cwd, base: a.base, words: String(a.summary || '') }) : await look({ cwd, summary: String(a.summary || '') });
+      if (whole && !r) return 'This branch has nothing yet that the one it came from doesn’t.';
+      const id = r.id || r.project.id;
+      const url = await link(`/p/${id}${r.turn ? `/${r.turn.n}` : ''}`, self);
       if (a.show) openBrowser(url);
       return r.turn ? digest(r.turn, url) : `Nothing has changed.\n${url}`;
     }
@@ -127,7 +130,7 @@ export function mcp(self) {
           protocolVersion: m.params?.protocolVersion || '2025-06-18',
           capabilities: { tools: {} },
           serverInfo: { name: 'bento', title: 'Bento', version: VERSION },
-          instructions: 'Bento shows people their own project and what changed in it. Use open_project for "show me this project" or "how does this work". Use what_changed for "what did you change", "review this", or before a commit; quote its file and line, and say plainly anything it marks as not in the summary. It reads code on this computer and sends nothing anywhere.',
+          instructions: 'Bento shows people their own project and what changed in it. Use open_project for "show me this project" or "how does this work". Use what_changed for "what did you change", "review this", or before a commit; with since "branch" for a pull request; quote its file and line, and say plainly anything it marks as not in the summary. It reads code on this computer and sends nothing anywhere.',
         });
       else if (m.method === 'ping') reply({});
       else if (m.method === 'tools/list') reply({ tools: TOOLS });

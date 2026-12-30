@@ -405,14 +405,16 @@ export function argCount(text, name) {
   return null;
 }
 
+/** what it's checked against, by what kind of change it is */
+export const TOLD = { turn: 'your agent’s summary', commit: 'the commit message', branch: 'the PR’s description', commits: 'the commit messages' };
 /** the one line that shows when your agent finishes */
-export function headline(t, who = 'your agent') {
+export function headline(t, told = 'turn') {
   const real = t.cards.filter((c) => c.level !== 'small');
   if (!real.length) return '';
   const quiet = t.cards.find((c) => t.unsaid.includes(c.id));
   const plain = (s) => s.replace(/`/g, '');
   const n = plural(real.length, 'change');
-  if (quiet) return `${n}. ${t.unsaid.length} ${who === 'your agent' ? 'your agent didn’t mention' : 'not in the commit message'}: ${plain(quiet.title)}`;
+  if (quiet) return `${n}. ${t.unsaid.length} ${told === 'turn' ? 'your agent didn’t mention' : `not in ${TOLD[told]}`}: ${plain(quiet.title)}`;
   const top = t.cards[0];
   return top.level === 'look' ? `${n}. Worth a look: ${plain(top.title)}` : `${n}. The main one: ${plain(top.title)}`;
 }

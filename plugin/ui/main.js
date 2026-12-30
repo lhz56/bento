@@ -285,7 +285,7 @@ async function tell() {
     S.card = null;
     focus(c.id);
     const words = c.plain || c.more;
-    cap.replaceChildren(h('div', { style: { '--k': i } }, S.t.unsaid.includes(c.id) ? h('mark', {}, S.t.kind === 'commit' ? 'Not in the commit message' : 'Your agent didn’t mention this') : null, h('b', {}, say(c.title)), words ? h('p', {}, say(words)) : null), h('ol', {}, list.map((_, k) => h('li', { class: k === i ? 'on' : k < i ? 'past' : '' }))));
+    cap.replaceChildren(h('div', { style: { '--k': i } }, S.t.unsaid.includes(c.id) ? h('mark', {}, told().missing) : null, h('b', {}, say(c.title)), words ? h('p', {}, say(words)) : null), h('ol', {}, list.map((_, k) => h('li', { class: k === i ? 'on' : k < i ? 'past' : '' }))));
     // (long enough to read)
     const ms = 2600 + Math.min(4200, (c.title.length + (words || '').length) * 42);
     cap.style.setProperty('--ms', `${ms}ms`);
@@ -314,7 +314,14 @@ function timeline() {
   const on = line.querySelector('.on');
   on?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
-const title = (t) => t.prompt || (t.kind === 'commit' ? t.subject : t.kind === 'edits' ? 'Since the last commit' : t.kind === 'now' ? 'Being worked on' : '') || 'Since you last looked';
+/** what a change is held against, in the words that fit */
+const told = (t = S.t) =>
+  ({
+    commit: { by: 'the commit message', whole: 'The whole message', yes: 'In the message', no: 'Not in the message', missing: 'Not in the commit message' },
+    commits: { by: 'the commit messages', whole: 'The commit messages', yes: 'In a message', no: 'Not in the messages', missing: 'Not in the commit messages' },
+    branch: { by: 'the description', whole: 'The description', yes: 'In the description', no: 'Not in the description', missing: 'Not in the pull request’s description' },
+  })[t.told || (t.kind === 'commit' ? 'commit' : '')] || { by: 'your agent’s summary', whole: 'What your agent said', yes: 'It told you', no: 'Not in its summary', missing: 'Your agent didn’t mention this' };
+const title = (t) => t.prompt || (t.kind === 'commit' || t.kind === 'branch' ? t.subject : t.kind === 'edits' ? 'Since the last commit' : t.kind === 'now' ? 'Being worked on' : '') || 'Since you last looked';
 
 // ---------------------------------------------------------------- the panel
 function tab(k) {
@@ -349,14 +356,14 @@ function changes() {
     S.groups = new Map(rest.filter((c) => c.list).map((c) => [c.id, c]));
   } else S.groups = null;
   const asked = title(t);
-  const told = t.kind === 'commit' ? 'the commit message' : 'your agent’s summary';
+  const by = told(t).by;
   return [
-    h('div.asked', {}, h('small', {}, t.kind === 'commit' ? 'The last commit' : t.kind === 'edits' ? 'Not committed yet' : t.prompt ? 'You asked' : 'Your project'), h('p', {}, asked.length > 200 ? `${asked.slice(0, 200)}…` : asked)),
-    quiet ? h('h2.miss', {}, `${quiet === 1 ? 'One change isn’t' : `${quiet} changes aren’t`} in ${told}.`) : h('h2', {}, many ? `${plural(real.length, 'change')} in ${plural(new Set(real.map((c) => c.p)).size, 'file')}.` : real.length ? `${plural(real.length, 'thing')} changed.` : 'Nothing big changed.'),
+    h('div.asked', {}, h('small', {}, t.kind === 'branch' ? (t.pr?.number ? `Pull request #${t.pr.number}` : 'This branch') : t.kind === 'commit' ? 'The last commit' : t.kind === 'edits' ? 'Not committed yet' : t.prompt ? 'You asked' : 'Your project'), h('p', {}, asked.length > 200 ? `${asked.slice(0, 200)}…` : asked)),
+    quiet ? h('h2.miss', {}, `${quiet === 1 ? 'One change isn’t' : `${quiet} changes aren’t`} in ${by}.`) : h('h2', {}, many ? `${plural(real.length, 'change')} in ${plural(new Set(real.map((c) => c.p)).size, 'file')}.` : real.length ? `${plural(real.length, 'thing')} changed.` : 'Nothing big changed.'),
     t.heard && real.length
       ? quiet
         ? h('p.lead', {}, `${plural(real.length, 'thing')} changed in all.`)
-        : h('p.lead.told', {}, icon('check', 18), `${told[0].toUpperCase()}${told.slice(1)} mentions these.`)
+        : h('p.lead.told', {}, icon('check', 18), `${by[0].toUpperCase()}${by.slice(1)} ${t.told === 'commits' ? 'mention' : 'mentions'} these.`)
       : null,
     h('div.row', {},
       h('div.switch', { role: 'group', 'aria-label': 'How to show it' }, [['0', 'Plain words'], ['1', 'Code']].map(([k, name]) => h('button', { 'aria-pressed': String((S.deep ? '1' : '0') === k), onclick: () => { S.deep = k === '1'; store.set('deep', k); S.keep = true; panel(); S.keep = false; } }, name))),
@@ -367,7 +374,7 @@ function changes() {
     h('ol.cards', {}, rest.slice(0, S.all ? 99 : 8).map(card)),
     rest.length > 8 && !S.all ? h('button.more', { onclick: () => { S.all = true; S.keep = true; panel(); S.keep = false; } }, `${rest.length - 8} more`) : null,
     small.length ? h('details.small', { open: !real.length }, h('summary', {}, `${plural(small.length, 'small thing')}: tests, notes, tidying`), h('ul', {}, small.slice(0, 60).map((c) => h('li', {}, h('button', { onclick: () => file(c.p) }, say(c.title)), h('small', {}, c.p))))) : null,
-    t.words ? h('details.small', {}, h('summary', {}, t.kind === 'commit' ? 'The whole message' : 'What your agent said'), h('p.words', {}, t.words)) : null,
+    t.words ? h('details.small', {}, h('summary', {}, told(t).whole), h('p.words', {}, t.words)) : null,
   ];
 }
 
@@ -382,7 +389,7 @@ function card(c) {
       h('span', {},
         h('b', {}, say(c.title)),
         c.plain ? h('em', {}, c.plain, h('small', {}, ' your agent’s words')) : c.more ? h('em', {}, say(c.more)) : null,
-        h('span.meta', {}, miss ? h('mark', {}, S.t.kind === 'commit' ? 'Not in the message' : 'Not in its summary') : c.said ? h('span.ok', {}, icon('check', 13), S.t.kind === 'commit' ? 'In the message' : 'It told you') : null, S.deep || on ? h('span.path', {}, `${c.p}:${c.line}`) : c.title.includes(base(c.p)) ? null : h('span.where', {}, base(c.p))))),
+        h('span.meta', {}, miss ? h('mark', {}, told().no) : c.said ? h('span.ok', {}, icon('check', 13), told().yes) : null, S.deep || on ? h('span.path', {}, `${c.p}:${c.line}`) : c.title.includes(base(c.p)) ? null : h('span.where', {}, base(c.p))))),
     on || S.deep ? proof(c, f) : null,
     on ? [
       c.plain && c.more ? h('p.why', {}, say(c.more)) : null,

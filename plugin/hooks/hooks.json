@@ -1,11 +1,65 @@
 {
-  "description": "Remembers the project as it was when you asked, and says what changed when your agent finishes.",
+  "description": "Remembers the project as it was when you asked, and shows what changed when your agent finishes or opens a pull request.",
+  "modules": [
+    "./register.tsx"
+  ],
   "hooks": {
     "UserPromptSubmit": [
-      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/bento.mjs\" hook prompt", "timeout": 20 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/bento.mjs\" hook prompt",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(gh pr create *)",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/bento.mjs\" hook pr",
+            "timeout": 40
+          },
+          {
+            "type": "command",
+            "if": "PowerShell(gh pr create *)",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/bento.mjs\" hook pr",
+            "timeout": 40
+          },
+          {
+            "type": "command",
+            "if": "Bash(glab mr create *)",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/bento.mjs\" hook pr",
+            "timeout": 40
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*(create_pull_request|pull_request_create|create_merge_request).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/bento.mjs\" hook pr",
+            "timeout": 40
+          }
+        ]
+      }
     ],
     "Stop": [
-      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/bento.mjs\" hook stop", "timeout": 30 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/bento.mjs\" hook stop",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   }
 }
