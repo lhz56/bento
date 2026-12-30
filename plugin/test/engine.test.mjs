@@ -735,3 +735,15 @@ test('words that changed are shown from where they differ (openfuse)', () => {
     /“…Try again in a minute\.” is now “…Wait a minute and try again\.”/,
   );
 });
+
+test('an assert that asks one thing less isn’t a new check, and assert.equal is said whole', () => {
+  const v = (a) => ({
+    'a.js': `export function go(user) {\n  const p = user.paid;\n${a}  return p;\n}\n`,
+  });
+  const t = change(v('  assert(user.ok && user.paid, "no");\n'), v('  assert(user.ok, "no");\n'));
+  assert.deepEqual(titles(t), ['`go` asks one thing less']);
+  assert.equal(
+    change(v(''), v('  assert.equal(user.ok, 1);\n')).cards[0].more,
+    'It stops unless `assert.equal(user.ok, 1)`.',
+  );
+});

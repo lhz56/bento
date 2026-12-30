@@ -703,6 +703,7 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
         )
           continue;
         a.paired = b.paired = true;
+        b.checked = true; // (it asked before too: not a new check)
         const home = inB(b.b);
         add({
           kind: 'check-gone',
@@ -1170,6 +1171,9 @@ const firstOf = (s) => {
 };
 /** the question a check asks: "if (!user.isAdmin) return" → "!user.isAdmin" */
 const condition = (s) => {
+  // (assert.equal(a, b) says what it asks only as a whole)
+  const whole = /^\s*(assert\w*\.\w+\(.*\));?\s*$/.exec(s);
+  if (whole) return whole[1];
   const t = s
     .trim()
     .replace(
