@@ -99,6 +99,8 @@ let S = {}; // what's on the screen: project v, turn t, tab, card, step
 
 // ---------------------------------------------------------------- your projects
 async function home() {
+  // (looked at again because something happened: nothing jumps)
+  const again = S.page === 'home';
   S.city?.end();
   S = { page: 'home' };
   document.title = 'Bento';
@@ -116,11 +118,11 @@ async function home() {
       list.length
         ? h(
             'ul.shelf',
-            {},
+            { class: `shelf${again ? ' again' : ''}` },
             list.map((p, k) =>
               h(
                 'li',
-                { style: { '--k': k } },
+                { style: { '--k': k }, 'data-id': p.id },
                 h(
                   'a',
                   { href: `/p/${p.id}`, onclick: go },
@@ -172,6 +174,7 @@ async function home() {
           ),
     ),
   );
+  drawMissing(list);
 }
 const cityOf = (p) => {
   const night = matchMedia('(prefers-color-scheme: dark)').matches;
@@ -487,20 +490,57 @@ function focus(id) {
     ?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
 }
 
+const savePicture = (id, city, blob) =>
+  blob?.type === 'image/webp'
+    ? fetch(`/api/p/${id}/picture/${city.night ? 'night' : 'day'}`, {
+        method: 'POST',
+        headers: { 'x-bento': '1' },
+        body: blob,
+      }).catch(() => {})
+    : null;
 /** keeps a picture of the city for the list of your projects, once it's standing and nothing is going on */
 function keepPicture() {
   const { city, v } = S;
   if (!city) return;
   setTimeout(async () => {
     if (S.city !== city || S.tour2 || document.hidden || city.jobs.size) return;
-    const blob = await city.picture().catch(() => null);
-    if (blob?.type === 'image/webp')
-      fetch(`/api/p/${v.project.id}/picture/${city.night ? 'night' : 'day'}`, {
-        method: 'POST',
-        headers: { 'x-bento': '1' },
-        body: blob,
-      }).catch(() => {});
+    savePicture(v.project.id, city, await city.picture().catch(() => null));
   }, 5200);
+}
+/** draws the cities you haven't opened yet, one at a time and out of sight, so the list shows every project as it is */
+const tried = new Set();
+let drawing = false;
+async function drawMissing(list) {
+  const night = matchMedia('(prefers-color-scheme: dark)').matches;
+  if (drawing) return;
+  drawing = true;
+  const gone = () => S.page !== 'home' || document.hidden;
+  for (const p of list.filter((x) => !(night ? x.night : x.day)).slice(0, 8)) {
+    if (tried.has(p.id)) continue;
+    await wait(250);
+    if (gone()) break;
+    tried.add(p.id);
+    const stage = h('div.unseen', { 'aria-hidden': 'true' });
+    let city;
+    try {
+      const v = await api(`p/${p.id}`);
+      document.body.append(stage);
+      city = new City(stage, { onHover() {}, onPick() {}, onMove() {} });
+      city.build(v, { keep: new Set(), grow: false });
+      const blob = await city.picture();
+      await savePicture(p.id, city, blob);
+      const at = document.querySelector(`[data-id="${p.id}"] .sky`);
+      if (blob && !gone())
+        at?.replaceWith(
+          h('img.sky.in', { src: URL.createObjectURL(blob), alt: '', width: 720, height: 450 }),
+        );
+    } catch {
+      // (its street stays, which says the same in less)
+    }
+    city?.end();
+    stage.remove();
+  }
+  drawing = false;
 }
 
 // ---- "Show me": one change after another, the camera going to each, its words under it

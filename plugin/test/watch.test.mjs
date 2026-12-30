@@ -129,6 +129,34 @@ test('the work is followed to where it happens, not only where the session was o
   assert.equal(d.project.name, 'other');
   assert.equal(d.card.miss, '');
 });
+test('with the plugin there too, a request is kept once and told once', async () => {
+  got.length = 0;
+  const work = await import('../src/work.mjs');
+  const say = log('claude/-shop/p.jsonl');
+  await work.begin({ cwd: shop.root, session: 'p', prompt: 'one more thing' });
+  say(user('p', shop.root, 'one more thing'));
+  await wait('work');
+  shop.put('src/new.js', 'export const LATER = 12;\n');
+  const n = store.turnIds(store.idOf(shop.root)).length;
+  await work.finish({
+    cwd: shop.root,
+    session: 'p',
+    words: 'I added LATER for the thing you asked.',
+  });
+  say(
+    says(
+      'p',
+      shop.root,
+      [{ type: 'text', text: 'I added LATER for the thing you asked.' }],
+      'end_turn',
+    ),
+  );
+  await wait('done');
+  await nap(400);
+  assert.equal(got.filter((e) => e.type === 'done').length, 1);
+  assert.equal(store.turnIds(store.idOf(shop.root)).length, n + 1);
+  assert.equal(store.turn(store.idOf(shop.root), n + 1).prompt, 'one more thing');
+});
 test('Codex, with what you asked arriving a moment after it began', async () => {
   got.length = 0;
   const say = log('codex/2026/12/30/c.jsonl');

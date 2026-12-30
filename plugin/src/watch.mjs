@@ -250,6 +250,7 @@ export function watch({ on = () => {} } = {}) {
       again: false,
       used: Date.now(),
       prs: [],
+      told: new Map(),
     };
     // one thing at a time in a session, in the order it happened
     const next = (fn) => (f.line = f.line.then(() => (stopped ? null : fn())).catch(quiet));
@@ -293,7 +294,14 @@ export function watch({ on = () => {} } = {}) {
           const prs = f.prs.splice(0);
           for (const root of f.roots.keys())
             next(async () => {
-              const d = await work.finish({ cwd: root, session: r.s.id, words });
+              // (Bento's plugin, in the session itself, may have been first: it's the same news)
+              const id = store.idOf(root);
+              const had = f.told.get(root);
+              const t =
+                (await work.finish({ cwd: root, session: r.s.id, words }))?.turn ||
+                store.justDone(id, r.s.id);
+              const d = t && t.at !== had ? { project: store.project(id), turn: t } : null;
+              if (d) f.told.set(root, t.at);
               if (d) on({ type: 'done', project: d.project, card: card(d), agent });
             });
           for (const c of prs)

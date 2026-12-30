@@ -182,10 +182,24 @@ const openFile = (id, session) =>
 export const openTurn = (id, session, data) => writeJson(openFile(id, session), data);
 export const takeOpen = (id, session) => {
   const f = openFile(id, session);
-  const d = readJson(f);
-  fs.rmSync(f, { force: true });
+  // (moved aside first: when the plugin and the app both come for it, only one of them gets it)
+  const mine = `${f}.${process.pid}.taken`;
+  try {
+    fs.renameSync(f, mine);
+  } catch {
+    return null;
+  }
+  const d = readJson(mine);
+  fs.rmSync(mine, { force: true });
   return d;
 };
+/** what a session has just finished, whoever wrote it down */
+export const justDone = (id, session) =>
+  turnIds(id)
+    .slice(-4)
+    .reverse()
+    .map((n) => turn(id, n))
+    .find((t) => t?.kind === 'turn' && t.session === session && Date.now() - t.at < 20_000) || null;
 /** what you asked, when it's only known a moment after the work began */
 export function ask(id, session, prompt) {
   const o = peekOpen(id, session);
@@ -215,9 +229,13 @@ export function shared(id, session, since) {
     .slice(-6)
     .some((n) =>
       ((t) =>
-        n > 0 && t && t.kind === 'turn' && t.session && t.session !== session && t.at > since)(
-        turn(id, n),
-      ),
+        n > 0 &&
+        t &&
+        t.kind === 'turn' &&
+        t.session &&
+        t.session !== session &&
+        !/^(mcp|cli)$/.test(t.session) &&
+        t.at > since)(turn(id, n)),
     );
 }
 export const dropTurn = (id, n) =>

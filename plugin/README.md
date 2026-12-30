@@ -2,14 +2,16 @@
 
 **Your agent says what it did. Bento shows you what really changed.**
 
-When Claude finishes, one line appears by itself:
+When Claude finishes, a small card appears in your session, by itself:
 
 ```
-◧ Bento · 2 changes. 1 your agent didn't mention: A check is gone from charge
-  See it: http://127.0.0.1:4747/…
+        █      2 things changed  1 your agent didn't mention
+  ▆▇▄▃▇▆█▂█▅   ● A check is gone from charge  src/lib/payments.js:13
+  ██████████   ○ MAX_RETRIES went from 3 to 10  src/lib/payments.js:2
+               /bento to see it
 ```
 
-Open it, and your project is a city. Every building is a file. What changed is lit up, with lines running to everything that relies on it.
+Type `/bento`, and your project is a city. Every building is a file. What changed is lit up, with lines running to everything that relies on it.
 
 ## Install
 
@@ -24,11 +26,16 @@ You need Node 18 or later and Git. There is no account, no key and no setup.
 
 ## What you get
 
-- **By itself, after each request:** what changed, what matters most, and what your agent's summary left out.
-- **`/bento:open`** Your project as a city, and a short walk through how it works.
+- **After each request:** what changed, what matters most, and what your agent's summary left out. When it left something out, the question to ask is waiting in your prompt: press Tab.
+- **When it opens a pull request:** the whole branch, held against its description. Your agent is told what the description leaves out, says why it's there, and offers to add it. Bento never writes to the pull request itself.
+- **`/bento`** Your project as a city, and a short walk through how it works. It uses no turn.
 - **`/bento:changes`** Claude goes through the changes with you, in plain words, checked against the code.
-- **Plain words or code:** one switch, on every change.
-- **Ask my agent:** press it on anything odd, and your question goes with your next message.
+
+The card is drawn in Claude Code 2.1.314 or later, in your terminal, and above the prompt in the desktop app and VS Code. Anywhere else, the same thing is said in a few lines of text.
+
+## With the Bento app
+
+[Bento for Mac, Windows and Linux](https://takeitapart.app) has the same city built in from its next version, under **My projects**. It follows every Claude Code and Codex session on your computer by itself, even without this plugin. With both, `/bento` opens the app.
 
 ## What it notices
 
@@ -44,10 +51,11 @@ It follows who relies on what in JavaScript, TypeScript, Python and Go. In other
 - It never changes your project or its Git history. It keeps its own small memory of recent versions in `~/.bento`. Delete that folder and it's gone.
 - It leaves out what your `.gitignore` does, plus `.env` files, keys and certificates.
 - Its page is only on your computer, and only opens from the link it gives you.
-- When you use `/bento:open` or `/bento:changes`, what Bento found goes to Claude, as anything Claude reads does.
+- When you use `/bento:open` or `/bento:changes`, or when Claude opens a pull request, what Bento found goes to Claude, as anything Claude reads does.
+- To read a pull request's description, it asks `gh`, the GitHub command your agent has just used.
 
 ## With other agents
 
-Any agent that speaks MCP can use its four tools: `open_project`, `what_changed`, `explain_changes` and `who_uses`. Point it at `node <this folder>/dist/bento.mjs mcp`. The line that appears by itself needs Claude Code for now.
+Any agent that speaks MCP can use its four tools: `open_project`, `what_changed`, `explain_changes` and `who_uses`. Point it at `node <this folder>/dist/bento.mjs mcp`. For a whole branch, `what_changed` takes `since: "branch"`. The card that appears by itself needs Claude Code; the Bento app follows Codex too.
 
 MIT licensed. Made by [Lin Zaw](https://github.com/lhz56), part of [Bento](https://takeitapart.app).

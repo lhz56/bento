@@ -1171,3 +1171,23 @@ li:hover > .forget,
   color: var(--ink-3);
   overflow-wrap: anywhere;
 }
+.unseen {
+  position: fixed;
+  left: -2000px;
+  top: 0;
+  width: 720px;
+  height: 450px;
+  visibility: hidden;
+}
+.sky.in {
+  animation: seen 0.7s ease both;
+}
+@keyframes seen {
+  from {
+    opacity: 0;
+  }
+}
+
+.shelf.again li {
+  animation: none;
+}

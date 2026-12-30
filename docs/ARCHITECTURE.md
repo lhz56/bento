@@ -293,6 +293,22 @@ connector) and any MCP client. It reads public repos only, by name, with the sam
 - **What it sees**: a public repo's name, a path or line, and the question asked about it. See
   [the privacy page](https://takeitapart.app/privacy/).
 
+## My projects, and the plugin
+
+`plugin/` is one engine with two homes: Bento's plugin for Claude Code, and **My projects** in the app.
+
+```
+your agent ──hooks──▶ plugin/dist/bento.mjs ─┐
+                                             ├─▶ ~/.bento (a small Git store of its own, one per project) ─▶ the city page
+Claude Code and Codex logs ──▶ watch.mjs ────┘        127.0.0.1 with a key (plugin) · city://bento in a frame (app)
+```
+
+- `snap.mjs` keeps the files as they were when you asked, `change.mjs` and `story.mjs` say what differs and what the agent's own words left out, `work.mjs` puts them together, `card.mjs` writes the few lines shown in a session. There is no AI anywhere in it.
+- In a session, `hooks/register.tsx` draws the card where Claude Code can draw; the `Stop` hook says it in words elsewhere. After a pull request is opened, `work.branch()` compares the whole branch with its description.
+- In the app, `electron/ipc/city.cjs` runs the engine in a utility process. It's off until you turn it on. `watch.mjs` reads new lines of the session logs and never changes them. The page is served on `city://bento` in a frame with no bridge to the app; every request goes through the main process, which adds a key made for that run.
+- Two agents in one project at once: what changed is shown, and neither is said to have left it out.
+- `vite build` puts the engine and its page in `dist/city` (`plugin/build.mjs`). Tests: `npm run test:plugin`, `scripts/smoke-city.mjs`, and `claude plugin test plugin`.
+
 ## Your own agent uses Bento (MCP)
 
 Lessons usually go one way: Bento asks your AI and draws what comes back. `electron/agent.cjs` adds the other way: your
