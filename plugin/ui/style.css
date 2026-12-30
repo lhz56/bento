@@ -73,6 +73,19 @@ code { font: 0.9em/1.4 var(--mono); }
 .asked { margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .asked small, .people small, .stack small { display: block; font-size: 13px; color: var(--ink-3); }
 .asked p { font: 500 17px/1.4 var(--serif); overflow-wrap: anywhere; }
+.showme { min-height: 38px; padding: 0 16px 0 13px; border-radius: 12px; font-size: 15px; }
+.caption { position: absolute; z-index: 4; left: 22px; right: calc(min(428px, 40vw) + 44px); bottom: 104px; display: grid; justify-items: center; gap: 12px; pointer-events: none; }
+.caption > div { max-width: 560px; padding: 16px 24px 18px; border-radius: 20px; background: var(--paper); box-shadow: var(--shade); text-align: center; animation: rise 0.5s var(--spring); }
+@keyframes rise { from { opacity: 0; transform: translateY(26px) scale(0.96); } }
+.caption b { display: block; font: 600 25px/1.22 var(--serif); letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
+.caption b code { font-size: 0.82em; }
+.caption p { margin-top: 5px; font-size: 16.5px; color: var(--ink-2); text-wrap: balance; overflow-wrap: anywhere; }
+.caption mark { display: inline-block; margin-bottom: 9px; padding: 3px 12px; border-radius: 99px; background: var(--hot-bg); color: var(--hot); font-weight: 660; font-size: 14px; }
+.caption ol { display: flex; gap: 6px; }
+.caption li { width: 34px; height: 5px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 22%, transparent); overflow: hidden; }
+.caption .past, .caption .on::after { background: var(--ink); }
+.caption .on::after { content: ''; display: block; height: 100%; border-radius: 9px; transform-origin: left; animation: fill var(--ms) linear both; }
+@keyframes fill { from { transform: scaleX(0); } }
 .row { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
 .switch { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--soft); }
 .switch button { padding: 5px 12px; border-radius: 8px; font-size: 14px; font-weight: 620; color: var(--ink-2); }
@@ -190,6 +203,8 @@ li:hover > .forget, .forget:focus-visible { opacity: 1; }
   .bar { left: 14px; top: 12px; }
   .tabs { left: 12px; right: 12px; width: auto; top: auto; bottom: 44%; margin-bottom: -20px; }
   .panel { left: 0; right: 0; width: auto; top: 56%; bottom: 0; padding: 34px 20px 90px; border-radius: 22px 22px 0 0; }
+  .caption { left: 12px; right: 12px; bottom: calc(44% + 40px); }
+  .caption b { font-size: 19px; }
   .line { right: 0; left: 0; bottom: auto; top: 58px; }
   .line button { width: 108px; font-size: 12px; }
   .forget { opacity: 1; }

@@ -251,6 +251,40 @@ function focus(id) {
   S.panel.querySelector('.card.on')?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
 }
 
+// ---- "Show me": one change after another, the camera going to each, its words under it
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function tell() {
+  const real = S.t.cards.filter((c) => c.level !== 'small');
+  const first = real.filter((c) => S.t.unsaid.includes(c.id));
+  const list = [...first, ...real.filter((c) => !first.includes(c))].slice(0, 5);
+  const me = (S.tour2 = {});
+  const cap = (S.cap = h('div.caption', { role: 'status' }));
+  app.querySelector('.project').append(cap);
+  for (let i = 0; i < list.length && S.tour2 === me; i++) {
+    const c = list[i];
+    S.card = null;
+    focus(c.id);
+    const words = c.plain || c.more;
+    cap.replaceChildren(h('div', { style: { '--k': i } }, S.t.unsaid.includes(c.id) ? h('mark', {}, 'Your agent didn’t mention this') : null, h('b', {}, say(c.title)), words ? h('p', {}, say(words)) : null), h('ol', {}, list.map((_, k) => h('li', { class: k === i ? 'on' : k < i ? 'past' : '' }))));
+    // (long enough to read)
+    const ms = 2600 + Math.min(4200, (c.title.length + (words || '').length) * 42);
+    cap.style.setProperty('--ms', `${ms}ms`);
+    for (let t = 0; t < ms && S.tour2 === me; t += 100) await wait(100);
+  }
+  if (S.tour2 === me) stop(true);
+}
+function stop(done) {
+  if (!S.tour2) return;
+  S.tour2 = null;
+  S.cap?.remove();
+  if (done) S.card = null;
+  S.keep = true;
+  panel();
+  S.keep = false;
+  if (done) look();
+}
+addEventListener('pointerdown', (e) => S.tour2 && !e.target.closest?.('.showme') && stop());
+
 function timeline() {
   const { v, line } = S;
   const list = v.turns.slice(-40);
@@ -297,15 +331,15 @@ function changes() {
   const asked = title(t);
   return [
     h('div.asked', {}, h('small', {}, t.kind === 'commit' ? 'The last commit' : t.kind === 'edits' ? 'Not committed yet' : 'You asked'), h('p', {}, asked.length > 200 ? `${asked.slice(0, 200)}…` : asked)),
-    h('h2', {}, many ? `${plural(real.length, 'change')} in ${plural(new Set(real.map((c) => c.p)).size, 'file')}.` : real.length ? `${plural(real.length, 'thing')} changed.` : 'Nothing big changed.'),
+    quiet ? h('h2.miss', {}, `${quiet === 1 ? 'One change isn’t' : `${quiet} changes aren’t`} in your agent’s summary.`) : h('h2', {}, many ? `${plural(real.length, 'change')} in ${plural(new Set(real.map((c) => c.p)).size, 'file')}.` : real.length ? `${plural(real.length, 'thing')} changed.` : 'Nothing big changed.'),
     t.heard && real.length
       ? quiet
-        ? h('p.lead.miss', {}, h('b', {}, `${quiet} ${quiet === 1 ? 'isn’t' : 'aren’t'} in your agent’s summary.`))
+        ? h('p.lead', {}, `${plural(real.length, 'thing')} changed in all.`)
         : h('p.lead.told', {}, icon('check', 18), 'Your agent’s summary mentions these.')
       : null,
     h('div.row', {},
       h('div.switch', { role: 'group', 'aria-label': 'How to show it' }, [['0', 'Plain words'], ['1', 'Code']].map(([k, name]) => h('button', { 'aria-pressed': String((S.deep ? '1' : '0') === k), onclick: () => { S.deep = k === '1'; store.set('deep', k); S.keep = true; panel(); S.keep = false; } }, name))),
-      S.city && h('button.quiet', { onclick: () => show(S.n), title: 'Play it again' }, icon('play', 15), 'Replay')),
+      real.length ? h('button.btn.key.showme', { onclick: () => (S.tour2 ? stop() : tell()), title: 'Fly through each change' }, S.tour2 ? icon('x', 15) : icon('play', 15), S.tour2 ? 'Stop' : 'Show me') : null),
     n.length ? h('h3', {}, 'Worth a look') : null,
     h('ol.cards', {}, n.map(card)),
     rest.length ? h('h3', {}, n.length ? 'Also changed' : 'What changed') : null,
@@ -495,6 +529,7 @@ addEventListener('popstate', route);
 addEventListener('keydown', (e) => {
   if (S.page !== 'project' || e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
   const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+  if (S.tour2) stop();
   if (e.key === 'Escape') {
     if (S.file) back();
     else if (S.card) focus(S.card);
