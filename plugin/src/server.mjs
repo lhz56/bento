@@ -46,6 +46,7 @@ const passes = (key, k) => {
  *   of its own for as long as the app is open, nobody else is told where it is, and it stays up.
  */
 export function serve({ ui, port = PORT, idle = 6 * 3600_000, own = false }) {
+  store.settle();
   // (one key for good, so a link from yesterday still opens)
   const keyFile = path.join(store.HOME, 'key');
   let key = '';
@@ -307,6 +308,7 @@ export async function link(where = '/', self) {
   let i = await up();
   if (!i) {
     const child = spawn(process.execPath, [self, 'serve'], {
+      cwd: store.HOME,
       detached: true,
       stdio: 'ignore',
       env: process.env,
@@ -335,7 +337,7 @@ export async function show(where, self) {
         : ['rundll32', ['url.dll,FileProtocolHandler', url]];
     // (the app may have been thrown away since: then nothing opens the link, and the browser does)
     const ok = await new Promise((r) => {
-      const c = spawn(cmd, args, { stdio: 'ignore' });
+      const c = spawn(cmd, args, { stdio: 'ignore', cwd: store.HOME });
       c.on('error', () => r(false));
       c.on('exit', (code) => r(code === 0));
     });
@@ -350,7 +352,7 @@ function openBrowser(url) {
       : process.platform === 'win32'
         ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
         : ['xdg-open', [url]];
-  const c = spawn(cmd, args, { detached: true, stdio: 'ignore' });
+  const c = spawn(cmd, args, { detached: true, stdio: 'ignore', cwd: store.HOME });
   c.on('error', () => {});
   c.unref();
 }

@@ -92,7 +92,10 @@ export async function begin({ cwd, session, prompt = '', agent = 'claude' }) {
   const root = store.rootOf(cwd);
   if (!root) return null;
   const p = store.touch(root);
+  const since = Date.now();
   const tree = await snap.snapshot(p.id, root);
+  // (told late, by the plugin or the app, of something the other has already seen through)
+  if (store.justDone(p.id, session)?.at >= since) return p;
   const was = store.peekOpen(p.id, session);
   const said = clean(prompt);
   // A second message while the first is still being worked on, or after you stopped it halfway, is part of the same
@@ -411,6 +414,7 @@ async function importTree(id, root, rev) {
         'git',
         args,
         {
+          cwd: dir,
           env: {
             PATH: process.env.PATH,
             HOME: process.env.HOME,

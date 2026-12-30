@@ -135,7 +135,14 @@ const git = (id, root, args, { ms = 60_000, input } = {}) =>
     const child = execFile(
       'git',
       [...base(id, root), ...args],
-      { cwd: root || undefined, env: env(), timeout: ms, maxBuffer: 96 << 20, windowsHide: true },
+      {
+        // (never wherever Bento was started: that folder may be gone by now)
+        cwd: root || folderOf(id),
+        env: env(),
+        timeout: ms,
+        maxBuffer: 96 << 20,
+        windowsHide: true,
+      },
       (e, out, err) =>
         e
           ? reject(
@@ -245,7 +252,14 @@ export async function filesAt(id, list) {
     const child = execFile(
       'git',
       [...base(id), 'cat-file', '--batch'],
-      { env: env(), timeout: 30_000, maxBuffer: 96 << 20, encoding: 'buffer', windowsHide: true },
+      {
+        cwd: folderOf(id),
+        env: env(),
+        timeout: 30_000,
+        maxBuffer: 96 << 20,
+        encoding: 'buffer',
+        windowsHide: true,
+      },
       (e, o) => (e ? reject(e) : resolve(o)),
     );
     child.stdin.on('error', () => {});

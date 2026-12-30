@@ -259,23 +259,24 @@ export function watch({ on = () => {} } = {}) {
         const p = await work.begin({ cwd: root, session: r.s.id, prompt: r.s.prompt, agent });
         if (p) on({ type: 'work', project: p, agent });
       });
-    const use = (p) => {
+    const use = (p, tell = true) => {
       const root = projectAt(p);
       if (!root) return;
       const known = f.roots.has(root);
       f.roots.delete(root);
       f.roots.set(root, Date.now());
       if (f.roots.size > 6) f.roots.delete(f.roots.keys().next().value);
-      if (!known && f.live && r.s.open) begin(root);
+      if (!known && tell && f.live && r.s.open) begin(root);
     };
     const r = reader(agent, {
       start() {
         clearTimeout(f.timer);
         f.timer = null;
-        if (r.s.cwd) use(r.s.cwd);
+        // (one beginning each: the loop below is for all of them)
+        if (r.s.cwd) use(r.s.cwd, false);
         if (f.live) for (const root of f.roots.keys()) begin(root);
       },
-      place: use,
+      place: (p) => use(p),
       asked(prompt) {
         if (f.live)
           next(() =>

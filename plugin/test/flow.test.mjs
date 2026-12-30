@@ -272,6 +272,27 @@ test('a pull request: the whole branch, held against its description', async () 
     1,
   );
 });
+test('the folder Bento was first opened from is deleted: every other project still opens', async () => {
+  const home = path.join(base, 'home2');
+  const e = { ...env, BENTO_HOME: home, BENTO_PORT: '4851' };
+  const at = (n) => {
+    const d = path.join(base, n);
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'package.json'), `{"name":"${n}"}`);
+    fs.writeFileSync(path.join(d, 'a.js'), 'export const A = 1;\n');
+    return d;
+  };
+  const open = (cwd) =>
+    urlIn(execFileSync(process.execPath, [B, 'open'], { env: e, cwd, encoding: 'utf8' }));
+  const [one, two] = [at('one'), at('two')];
+  open(one);
+  fs.rmSync(one, { recursive: true });
+  const link = new URL(open(two));
+  const c = (await get(link)).headers['set-cookie'][0].split(';')[0];
+  const r = await get(`${link.origin}/api${link.pathname}`, { cookie: c });
+  process.kill(JSON.parse(fs.readFileSync(path.join(home, 'server.json'), 'utf8')).pid);
+  assert.equal(r.status, 200, r.body.slice(0, 200));
+});
 test('your home folder, and places that aren’t projects, are left alone', () => {
   const out = execFileSync(process.execPath, [B, 'hook', 'prompt'], {
     env,

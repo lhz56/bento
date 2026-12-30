@@ -9,6 +9,14 @@ import path from 'node:path';
 
 export const HOME = process.env.BENTO_HOME || path.join(os.homedir(), '.bento');
 const PROJECTS = path.join(HOME, 'projects');
+/** a place that stays: what runs on for hours never stands in a folder of yours, which may be deleted under it */
+export const settle = () => {
+  fs.mkdirSync(HOME, { recursive: true, mode: 0o700 });
+  try {
+    process.chdir(HOME);
+  } catch {}
+  return HOME;
+};
 
 export const readJson = (file, or = null) => {
   try {

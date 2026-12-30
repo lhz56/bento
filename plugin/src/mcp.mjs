@@ -153,6 +153,7 @@ export async function look({ cwd, summary = '', session = 'mcp' }) {
 export function mcp(self) {
   const out = (m) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
   const here = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  store.settle();
   const call = async (name, a) => {
     const cwd = typeof a.folder === 'string' && a.folder ? a.folder : here;
     if (name === 'open_project') {
