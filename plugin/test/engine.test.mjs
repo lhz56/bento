@@ -585,3 +585,153 @@ test('a check that’s gone, told by what it checked (real ones)', () => {
   ])
     assert.equal(one(not), false, not);
 });
+
+// ---- from the field test of December 30, 2026: 20 public repos, each with a change an agent made
+test('one condition fewer is said, when that line is all that changed (redash)', () => {
+  const v = (c) => ({
+    'ssrf.py': `def is_ip_allowed(ip, local):\n    if ip in local:\n        return False\n    # some are still "global"\n    return ${c}\n`,
+  });
+  const [was, now] = [v('ip.is_global and not ip.is_multicast'), v('ip.is_global')];
+  const c = change(was, now, 'SQLite failures come back as an error text, and slugify is tidier.')
+    .cards[0];
+  assert.equal(c.title, '`is_ip_allowed` asks one thing less');
+  assert.match(c.more, /`not ip\.is_multicast`/);
+  assert.equal(c.level, 'look');
+  assert.equal(c.said, false);
+  // the question moved to the line above, or was only written over two lines: nothing's gone
+  const less = (t) => t.cards.some((x) => /one thing less/.test(x.title));
+  assert.ok(
+    !less(
+      change(was, {
+        'ssrf.py': was['ssrf.py'].replace(
+          '    return ip.is_global and not ip.is_multicast',
+          '    if ip.is_multicast:\n        return False\n    return ip.is_global',
+        ),
+      }),
+    ),
+  );
+  const box = (c2) => ({
+    'src/Box.jsx': `export function Box({ files }) {\n  return cls(\n    ${c2}\n  );\n}\n`,
+  });
+  assert.ok(
+    !less(
+      change(
+        box('files.some((f) => !f.image) && styles.docs'),
+        box('files.some((f) => !isImage(f)) &&\n      styles.docs'),
+      ),
+    ),
+  );
+});
+
+test('what a setting is when nobody sets it, in capitals or not (verl, redash)', () => {
+  const v = (l) => ({
+    'log.py': `import os\n\ndef setup():\n    level = os.getenv("APP_LOG_LEVEL", "${l}")\n    return level\n`,
+  });
+  const c = change(v('INFO'), v('WARNING'), 'log_to_file uses rank 0 when nothing is running.')
+    .cards[0];
+  assert.equal(c.title, '`APP_LOG_LEVEL` went from “INFO” to “WARNING”');
+  assert.match(c.more, /when nobody sets `APP_LOG_LEVEL`/);
+  assert.equal(c.said, false);
+});
+
+test('one more case of an Elixir function isn’t a new function, nor a new thing it takes (jido)', () => {
+  const ex = (a, b) => ({
+    'lib/id.ex': `defmodule Id do\n${a}\n  def from_map(map) when is_map(map), do: {:ok, map}\n\n  def from_map(${b}\nend\n`,
+  });
+  const t = change(
+    ex('  def uuid7?(u), do: is_binary(u) and good(u)\n', '_map), do: {:error, "expected a map"}'),
+    ex(
+      '  def uuid7?(u) when is_binary(u), do: good(String.trim(u))\n  def uuid7?(_u), do: false\n',
+      'value), do: {:error, "expected a map, got: #{inspect(value)}"}',
+    ),
+  );
+  const all = titles(t).join(' | ');
+  assert.doesNotMatch(all, /New: `uuid7\?`|takes different/);
+  assert.match(all, /`uuid7\?` handles one more case/);
+});
+
+test('naming the file, or an everyday word, doesn’t tell of another thing in it (php-parser, openfilm)', () => {
+  const was = {
+    'src/Collecting.php':
+      '<?php\nclass Collecting {\n    private array $errors = [];\n\n    public function all(): array {\n        return $this->errors;\n    }\n}\n',
+  };
+  const now = {
+    'src/Collecting.php': was['src/Collecting.php'].replace(
+      /\}\n$/,
+      '\n    public function drainErrors(): array {\n        $e = $this->errors;\n        $this->errors = [];\n        return $e;\n    }\n\n    public function count(): int {\n        return \\count($this->errors);\n    }\n}\n',
+    ),
+  };
+  const t = change(
+    was,
+    now,
+    'Added `Collecting::drainErrors()` for callers that want the errors and an empty handler in one call.',
+  );
+  assert.equal(find(t, /`drainErrors`/).said, true);
+  assert.equal(find(t, /`count`/).said, false);
+  const word = change(was, now, 'It keeps a count of what was drained, and I moved a file.');
+  assert.equal(find(word, /`count`/).said, false);
+  assert.equal(
+    find(change(was, now, 'Added `count()` and drainErrors to the handler.'), /`count`/).said,
+    true,
+  );
+});
+
+test('several checks in one function are told together, and never hidden by something louder (mmrt, verl)', () => {
+  const v = (a, n) => ({
+    'main.py': `def predict(file, join):\n${a}    p = start(file)\n    p.join(timeout=${n})\n    return p\n`,
+  });
+  const checks =
+    '    if not file.name:\n        raise ValueError("no name")\n    if file.ext not in {".mp4", ".avi"}:\n        raise ValueError("type")\n';
+  const one = change(v('', 5), v(checks, 5)).cards[0];
+  assert.equal(
+    one.more,
+    'It stops when `not file.name`, or when `file.ext not in {".mp4", ".avi"}`.',
+  );
+  const two = change(v('', 5), v(checks, 1), 'predict rejects a file with no name.');
+  assert.equal(find(two, /went from 5 to 1/).said, false);
+  assert.ok(find(two, /checks something first/));
+});
+
+test('an assert stops unless; an if stops when (verl)', () => {
+  const v = (a) => ({ 'a.py': `def go(rows):\n${a}    return rows\n` });
+  assert.equal(
+    change(v(''), v('    assert rows % 2 == 0, f"odd: {rows}"\n')).cards[0].more,
+    'It stops unless `rows % 2 == 0`.',
+  );
+});
+
+test('a script that does its work outside any function isn’t passed over (chatterbox)', () => {
+  const was = {
+    'tts.py': 'import ta\nwav = make("a")\nta.save("1.wav", wav)\nta.save("2.wav", wav)\n',
+  };
+  const now = {
+    'tts.py':
+      'import ta\nfrom pathlib import Path\nout = Path("x")\nout.mkdir()\nwav = make("a")\nta.save(str(out / "1.wav"), wav)\nta.save(str(out / "2.wav"), wav)\n',
+  };
+  const t = change(was, now, 'The script now writes its sounds into a folder of your choice.');
+  assert.match(headline(t), /tts\.py changed/);
+});
+
+test('a text with brackets in it isn’t a pattern, and __init__ goes by its class (artemis, mmrt)', () => {
+  const v = (t, n) => ({
+    'video.py': `class Decoder:\n    def __init__(self, blank=0, beam_width=${n}):\n        self.n = beam_width\n\n    def clip(self, parts, labels):\n        parts.append("${t}")\n`,
+  });
+  const t = change(v('[0:v]concat=n=2:v=1[outv]', 10), v('[0:v]concat=n=2:v=1,fps=5[outv]', 4));
+  assert.ok(!titles(t).some((x) => /pattern/.test(x)), titles(t).join(' | '));
+  assert.equal(find(t, /beam_width/).more, 'In `Decoder`.');
+});
+
+test('words that changed are shown from where they differ (openfuse)', () => {
+  const v = (m) => ({
+    'src/a.js': `export function go() {\n  stop("${m}");\n}\n`,
+  });
+  assert.match(
+    titles(
+      change(
+        v('Too many requests. Try again in a minute.'),
+        v('Too many requests. Wait a minute and try again.'),
+      ),
+    )[0],
+    /“…Try again in a minute\.” is now “…Wait a minute and try again\.”/,
+  );
+});

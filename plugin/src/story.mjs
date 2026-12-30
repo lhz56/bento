@@ -13,6 +13,7 @@ import {
   say,
   short,
   sweeps,
+  wordsIn,
 } from './change.mjs';
 
 const RISK = 56; // from here a change is worth a look
@@ -66,6 +67,14 @@ const has = (S, name) => {
     .trim();
   return words.includes(' ') && S.plain.includes(` ${words} `);
 };
+/** named as code is: `count`, count(), Collecting::count, count.ts. An everyday word ("a count of") names nothing */
+const asCode = (S, name) => {
+  const n = String(name).toLowerCase();
+  if (!/^[a-z]+$/.test(String(name))) return has(S, name);
+  return new RegExp(
+    `(?:[.:#/]|->)${n}(?![\\w-])|(?<![\\w-])${n}(?:\\(|\\.[a-z]{1,5}(?![\\w]))|\`[^\`\\n]*(?<![\\w-])${n}(?![\\w-])[^\`\\n]*\``,
+  ).test(S.low);
+};
 const hits = (S, words) =>
   new Set(
     (words || [])
@@ -91,9 +100,12 @@ const ABOUT = {
   gone: /\b(?:remov|drop|delet|gone|no longer|replac|moved|renam|dead|unused|inlin|merg|extract|split)/,
 };
 /** @returns {boolean} did the summary say this? One sentence has to name the thing and say what happened to it. */
-function said(S, card) {
+function said(S, card, beside = []) {
   const fact = card.facts[0];
-  const file = has(S, baseName(card.p)) || has(S, baseName(card.p).replace(/\.[^.]+$/, ''));
+  const bareFile = baseName(card.p).replace(/\.[^.]+$/, '');
+  const inFile = (P) => has(P, baseName(card.p)) || asCode(P, bareFile);
+  // (a sentence about the file that names another thing in it is about that one)
+  const file = inFile(S) && !S.parts.some((P) => inFile(P) && beside.some((n) => asCode(P, n)));
   const names = [card.name, ...(fact?.need || [])].filter(
     (n) =>
       n && String(n).length > 2 && !/^(?:default|exports|constructor|__init__|main|index)$/.test(n),
@@ -126,9 +138,26 @@ function said(S, card) {
   }
   const kind = !fact || (card.weight < RISK && fact.weight < RISK) ? '' : fact.kind;
   const risky = card.weight >= RISK;
+  const near = [
+    ...(fact?.words || []),
+    ...wordsIn(
+      `${card.peek?.was || ''} ${card.peek?.now || ''} ${fact?.was || ''} ${fact?.now || ''}`,
+    ),
+  ];
   if (!risky)
     return (
-      names.some((n) => has(S, n)) ||
+      names.some(
+        (n) =>
+          asCode(S, n) ||
+          S.parts.some(
+            (P) =>
+              has(P, n) &&
+              hits(
+                P,
+                near.filter((w) => w !== n.toLowerCase()),
+              ) > 0,
+          ),
+      ) ||
       file ||
       S.parts.some(
         (P) => hits(P, fact?.words) >= 2 || hits(P, say(card.name || '').split(' ')) >= 2,
@@ -199,14 +228,17 @@ export function tell({ files, facts, read, was, now, words = '' }) {
       usedBy.get(t).push(f.p);
     }
   const touched = new Set(files.map((f) => f.p));
-  const cache = new Map();
-  const bare = (p) => {
-    if (!cache.has(p)) {
-      const t = read(p);
-      cache.set(p, t == null || t.length > 600_000 ? [] : mask(t, family(p) || 'js').split('\n'));
-    }
-    return cache.get(p);
+  // (each file is read once, and its comments taken out once: a big project is asked about for every change)
+  const once = (make) => {
+    const kept = new Map();
+    return (p) => {
+      if (!kept.has(p)) kept.set(p, make(p));
+      return kept.get(p);
+    };
   };
+  const text = once((p) => read(p) || '');
+  const flat = once((p) => (text(p).length > 600_000 ? '' : mask(text(p), family(p) || 'js')));
+  const bare = once((p) => (flat(p) ? flat(p).split('\n') : []));
   const follows = /\.(?:[cm]?[jt]sx?|vue|svelte|astro|py|go)$/;
   /** where a name of one file is used elsewhere: only in files that bring that file in, when Bento can follow imports */
   const places = (name, p, { call = false, max = 40, gone = false } = {}) => {
@@ -230,29 +262,29 @@ export function tell({ files, facts, read, was, now, words = '' }) {
     const esc = name.replace(/\$/g, '\\$');
     const loose = follows.test(p) && !go;
     for (const q of pool) {
-      if (kindOf(q) === 'made') continue;
+      if (!text(q).includes(name) || kindOf(q) === 'made') continue;
       const L = bare(q);
       if (loose) {
         // a common word means nothing by itself: another file has to bring this name in, or reach it through the file
-        const text = L.join('\n');
+        const whole = flat(q);
         if (q !== p) {
-          const raw = read(q) || '';
+          const raw = text(q);
           const named = new RegExp(
             `(?:import|export)\\s[^;]*?\\{[^}]*(?<![\\w$])${esc}(?![\\w$])[^}]*\\}|(?:const|let|var)\\s*\\{[^}]*(?<![\\w$])${esc}(?![\\w$])[^}]*\\}\\s*=\\s*(?:await\\s+)?(?:require|import)\\b|import\\s+${esc}(?![\\w$])|from\\s+[\\w.]+\\s+import\\s+(?:\\([^)]*|[^\\n]*)(?<![\\w$])${esc}(?![\\w$])`,
           ).test(raw);
           const through =
             /import\s*\*\s*as|=\s*(?:await\s+)?(?:require|import)\(|^\s*import\s+\w|^\s*from\s+[\w.]+\s+import\b/m.test(
               raw,
-            ) && new RegExp(`\\w\\.${esc}(?![\\w$])`).test(text);
+            ) && new RegExp(`\\w\\.${esc}(?![\\w$])`).test(whole);
           if (!named && !through) continue;
           if (named && !fromHere(raw, name, p)) continue;
         } else if (
           gone &&
-          (def.test(text) ||
-            new RegExp(`(?<![\\w$.])${esc}\\s*=(?![=>])`).test(text) ||
+          (def.test(whole) ||
+            new RegExp(`(?<![\\w$.])${esc}\\s*=(?![=>])`).test(whole) ||
             new RegExp(
               `\\([^()]*(?<![\\w$.])${esc}(?![\\w$])[^()]*\\)\\s*(?:=>|\\{)|(?<![\\w$])${esc}\\s*=>|[{,]\\s*${esc}\\s*[,}][^;]*=|import[^;]*(?<![\\w$])${esc}(?![\\w$])`,
-            ).test(text))
+            ).test(whole))
         )
           continue;
       }
@@ -281,7 +313,11 @@ export function tell({ files, facts, read, was, now, words = '' }) {
     );
     return (facts?.files || []).some(
       (x) =>
-        x.p !== p && kindOf(x.p) !== 'made' && kindOf(x.p) !== 'docs' && rx.test(read(x.p) || ''),
+        x.p !== p &&
+        text(x.p).includes(stemName) &&
+        kindOf(x.p) !== 'made' &&
+        kindOf(x.p) !== 'docs' &&
+        rx.test(text(x.p)),
     );
   };
 
@@ -312,6 +348,20 @@ export function tell({ files, facts, read, was, now, words = '' }) {
     }
     return false;
   };
+  /** is something of this name defined in another file too? */
+  const elsewhere = (name, p) => {
+    const def = new RegExp(
+      `(?:function\\*?|def|func|class|const|let|var|type|interface)\\s+(?:\\([^)]*\\)\\s*)?${name.replace(/\$/g, '\\$')}(?![\\w$])`,
+    );
+    return (facts?.files || []).some(
+      (f) =>
+        f.lang &&
+        f.p !== p &&
+        text(f.p).includes(name) &&
+        kindOf(f.p) !== 'made' &&
+        def.test(flat(f.p)),
+    );
+  };
   /** can "still used" be said of it at all? Not for a method, or a name that something else here has too */
   const sure = (s, p) => {
     if (
@@ -321,12 +371,7 @@ export function tell({ files, facts, read, was, now, words = '' }) {
       !/\.(?:[cm]?[jt]sx?|vue|svelte|astro|py|go)$/.test(p)
     )
       return false;
-    const def = new RegExp(
-      `(?:function\\*?|def|func|class|const|let|var|type|interface)\\s+(?:\\([^)]*\\)\\s*)?${s.name.replace(/\$/g, '\\$')}(?![\\w$])`,
-    );
-    return !(facts?.files || []).some(
-      (f) => f.lang && f.p !== p && kindOf(f.p) !== 'made' && def.test(bare(f.p).join('\n')),
-    );
+    return !elsewhere(s.name, p);
   };
 
   const cards = [];
@@ -499,6 +544,7 @@ export function tell({ files, facts, read, was, now, words = '' }) {
       );
       own.forEach((y) => left.delete(y));
       const { s, what } = x;
+      const called = /^(?:__init__|constructor|initialize)$/.test(s.name) && s.in ? s.in : s.name;
       const callers =
         kind === 'test' || s.kind === 'value'
           ? []
@@ -540,7 +586,9 @@ export function tell({ files, facts, read, was, now, words = '' }) {
           )?.[1];
         title = set
           ? `New: ${code(s.name)}, set to ${set.replace(/_/g, '')}`
-          : `New: ${code(s.name)}`;
+          : x.form
+            ? `${code(s.name)} handles one more case`
+            : `New: ${code(s.name)}`;
         weight =
           set && kind === 'code'
             ? 22
@@ -563,7 +611,7 @@ export function tell({ files, facts, read, was, now, words = '' }) {
         )
           more = 'Nothing calls it yet.';
       } else {
-        title = `${code(s.name)} changed`;
+        title = `${code(called)} changed`;
         weight = s.kind === 'value' ? 20 : s.kind === 'type' ? 18 : 24 + Math.min(12, x.lines / 10);
       }
       if (x.takes?.needs && callers.length && sure(s, f.p)) {
@@ -607,6 +655,36 @@ export function tell({ files, facts, read, was, now, words = '' }) {
               minus: 0,
             });
           }
+      }
+      // a function where several things changed: each loud one is a card of its own, so that one the summary tells
+      // never hides another it doesn't, and the checks are told together
+      if (s.kind === 'function' && kind === 'code' && own.length > 1) {
+        const lines = new Set([own[0].line]);
+        for (const o of own.slice(1)) {
+          const loud = o.weight >= RISK && !lines.has(o.line) && o.title !== own[0].title;
+          const check = o.kind === 'check-new' && own[0].kind !== 'check-new';
+          if (!loud && !check) continue;
+          if (check && cards.some((c) => c.of === s && c.facts[0].kind === 'check-new')) continue;
+          lines.add(o.line);
+          own.splice(own.indexOf(o), 1);
+          cards.push({
+            ...base,
+            what: 'changed',
+            of: s,
+            name: o.name || s.name,
+            title: o.title,
+            more: check ? stops([o, ...own.filter((y) => y.kind === 'check-new')]) : o.more || '',
+            line: o.line,
+            side: o.side,
+            weight: o.weight,
+            facts: [o],
+            users: outside,
+            plus: 0,
+            minus: 0,
+          });
+        }
+        if (own[0].kind === 'check-new')
+          own[0].more = stops(own.filter((y) => y.kind === 'check-new'));
       }
       const lead = own[0];
       if (lead && lead.weight > weight) {
@@ -688,6 +766,41 @@ export function tell({ files, facts, read, was, now, words = '' }) {
         plus: 0,
         minus: 0,
       });
+    // a script does its work outside any function: when nothing there was big enough to say, the file itself is said
+    const loose =
+      kind === 'code' && f.status === 'edited' && !cards.some((c) => c.p === f.p && c.weight >= 20)
+        ? [...real].filter(
+            (r) =>
+              /\w/.test(r.s) &&
+              !/^\s*(?:import|from|#|\/\/|\*|\/\*|export\s*[{*]|use\b|using\b|require|package\b|["'])/.test(
+                r.s,
+              ) &&
+              !pieces.some((x) =>
+                r.t === '+'
+                  ? x.what !== 'gone' && r.b >= x.s.start && r.b <= x.s.end
+                  : x.o && r.a >= x.o.start && r.a <= x.o.end,
+              ),
+          )
+        : [];
+    if (loose.length >= 4 && family(f.p) && !comment(f, now(f.p) || '', was(f.from || f.p) || ''))
+      cards.push({
+        ...base,
+        what: 'changed',
+        name: baseName(f.p),
+        title: `${code(baseName(f.p))} changed`,
+        more: `${plural(f.plus, 'line')} new, ${f.minus} taken out.`,
+        peek: {
+          was: some(loose.filter((r) => r.t === '-')),
+          now: some(loose.filter((r) => r.t === '+')),
+        },
+        line: loose.find((r) => r.t === '+')?.b || f.hunks[0]?.newAt || 1,
+        side: 'now',
+        weight: 22,
+        facts: [],
+        users,
+        plus: f.plus,
+        minus: f.minus,
+      });
     // a file that changed with nothing to say about it
     if (!cards.some((c) => c.p === f.p || (c.sweep && c.users.includes(f.p))) && f.plus + f.minus) {
       const only = kind === 'code' && comment(f, now(f.p) || '', was(f.from || f.p) || '');
@@ -757,9 +870,20 @@ export function tell({ files, facts, read, was, now, words = '' }) {
     }
   }
   merged.forEach((c, i) => {
+    delete c.of;
     c.id = `c${i + 1}`;
     c.level = c.weight >= RISK ? 'look' : c.weight >= 20 ? 'main' : 'small';
-    c.said = !S ? null : c.weight < 20 ? null : said(S, c);
+    c.said = !S
+      ? null
+      : c.weight < 20
+        ? null
+        : said(
+            S,
+            c,
+            merged
+              .filter((x) => x.p === c.p && x.name && x.name !== c.name && x.name.length > 2)
+              .map((x) => x.name),
+          );
     if (c.also) c.title += ` (${c.also.length + 1} places)`;
     c.weight = Math.round(c.weight);
   });
@@ -792,6 +916,14 @@ export function tell({ files, facts, read, was, now, words = '' }) {
   };
 }
 
+/** "It stops when `a`, or when `b`." */
+const stops = (list) => {
+  const all = [...new Map(list.map((o) => [o.when, o.at])).entries()];
+  return `It stops ${all
+    .slice(0, 3)
+    .map(([w, at]) => `${at} ${code(w, all.length > 1 ? 50 : 70)}`)
+    .join(', or ')}${all.length > 3 ? `, or ${all.length - 3} more` : ''}.`;
+};
 /** a few lines, as they stand, starting at the margin */
 const some = (rows) => {
   const l = rows.slice(0, 5).map((r) => hide(r.s.slice(0, 160)));
