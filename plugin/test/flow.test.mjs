@@ -55,10 +55,7 @@ put('src/cart.js', "import { charge } from './pay.js';\nexport const go = (u) =>
 put('.env', 'KEY=very-private-value-123456\n');
 execFileSync('git', ['init', '-q'], { cwd: app });
 const gitBefore = () =>
-  execFileSync('find', ['.git', '-type', 'f'], { cwd: app, encoding: 'utf8' })
-    .split('\n')
-    .sort()
-    .join();
+  fs.readdirSync(path.join(app, '.git'), { recursive: true }).map(String).sort().join();
 let first = '';
 let url = '';
 let cookie = '';

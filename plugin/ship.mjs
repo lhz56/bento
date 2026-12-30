@@ -11,6 +11,11 @@ for (const f of fs.readdirSync(to))
   if (f !== '.git') fs.rmSync(path.join(to, f), { recursive: true });
 for (const f of ['.claude-plugin', '.mcp.json', 'hooks', 'skills', 'dist', 'README.md'])
   fs.cpSync(path.join(here, f), path.join(to, f), { recursive: true });
+// (what's checked on every system before anyone gets it: the same tests, on the very files people install)
+fs.mkdirSync(path.join(to, 'test'), { recursive: true });
+fs.copyFileSync(path.join(here, 'test/flow.test.mjs'), path.join(to, 'test/flow.test.mjs'));
+fs.mkdirSync(path.join(to, '.github/workflows'), { recursive: true });
+fs.copyFileSync(path.join(here, 'check.yml'), path.join(to, '.github/workflows/check.yml'));
 fs.copyFileSync(path.join(here, '../LICENSE'), path.join(to, 'LICENSE'));
 const { version, description } = JSON.parse(
   fs.readFileSync(path.join(here, '.claude-plugin/plugin.json'), 'utf8'),
