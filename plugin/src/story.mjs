@@ -412,7 +412,7 @@ export function headline(t, who = 'your agent') {
   const quiet = t.cards.find((c) => t.unsaid.includes(c.id));
   const plain = (s) => s.replace(/`/g, '');
   const n = plural(real.length, 'change');
-  if (quiet) return `${n}. ${t.unsaid.length === 1 ? `1 ${who} didn’t mention` : `${t.unsaid.length} ${who} didn’t mention`}: ${plain(quiet.title)}`;
+  if (quiet) return `${n}. ${t.unsaid.length} ${who === 'your agent' ? 'your agent didn’t mention' : 'not in the commit message'}: ${plain(quiet.title)}`;
   const top = t.cards[0];
   return top.level === 'look' ? `${n}. Worth a look: ${plain(top.title)}` : `${n}. The main one: ${plain(top.title)}`;
 }
