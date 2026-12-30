@@ -62,14 +62,19 @@ async function home() {
   const list = await api('projects');
   app.replaceChildren(
     h('main.home', {},
-      h('header', {}, LOGO(), h('h1', {}, 'Your projects')),
+      h('header', {}, LOGO(), h('h1', {}, list.length === 1 ? 'Your project' : 'Your projects')),
       list.length
         ? h('ul.shelf', {}, list.map((p, k) =>
             h('li', { style: { '--k': k } },
-              h('a', { href: `/p/${p.id}`, onclick: go }, skyline(p.mark), h('b', {}, p.name), h('span', {}, p.last?.headline ? p.last.headline.replace(/^.*?\. /, '') : 'Nothing has changed since Bento met it'), h('small', {}, ago(p.at))),
+              h('a', { href: `/p/${p.id}`, onclick: go }, cityOf(p), h('b', {}, p.name), h('span', { class: p.last?.unsaid ? 'miss' : '' }, p.last?.headline ? p.last.headline.replace(/^\d+ changes?\. /, '') : 'Nothing has changed since Bento met it.'), h('small', {}, [p.turns ? plural(p.turns, 'request') : '', ago(p.at)].filter(Boolean).join(' · '))),
               h('button.forget', { title: 'Forget this project (your files stay)', 'aria-label': `Forget ${p.name}`, onclick: async () => { await post(`p/${p.id}/forget`); home(); } }, icon('x', 14)))))
         : h('p.none', {}, 'Ask your agent for something in a project, and it will be here.')));
 }
+const cityOf = (p) => {
+  const night = matchMedia('(prefers-color-scheme: dark)').matches;
+  const k = night && p.night ? 'night' : p.day && !night ? 'day' : p.night ? 'night' : p.day ? 'day' : '';
+  return k ? h('img.sky', { src: `/api/p/${p.id}/picture/${k}?${p[k]}`, alt: '', width: 720, height: 450 }) : skyline(p.mark);
+};
 const skyline = (mark) => {
   const m = mark?.length ? mark : [['logic', 200], ['ui', 120], ['data', 60]];
   const top = Math.max(...m.map((x) => x[1]));
@@ -123,7 +128,9 @@ function frame() {
     inset();
     S.city.build(v, { keep: new Set(v.turns.flatMap((t) => t.touched)) });
     window.__city = S.city;
-  } catch {
+    keepPicture();
+  } catch (e) {
+    console.error(e);
     stage.append(h('p.nogl', {}, 'This browser can’t draw the city, so here is everything else.'));
     S.city = null;
   }
@@ -190,7 +197,8 @@ const back = () => {
 async function show(n, { first, quiet } = {}) {
   const { v } = S;
   S.t = await api(`p/${v.project.id}/t/${n}`);
-  Object.assign(S, { n, card: null, file: null, tab: 'changes', quiet: quiet || false });
+  const only = S.t.cards.filter((c) => c.level !== 'small');
+  Object.assign(S, { n, card: only.length === 1 ? only[0].id : null, file: null, tab: 'changes', quiet: quiet || false });
   if (!first) history.replaceState(null, '', `/p/${v.project.id}/${n}`);
   timeline();
   panel();
@@ -251,6 +259,17 @@ function focus(id) {
   S.panel.querySelector('.card.on')?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
 }
 
+/** keeps a picture of the city for the list of your projects, once it's standing and nothing is going on */
+function keepPicture() {
+  const { city, v } = S;
+  if (!city) return;
+  setTimeout(async () => {
+    if (S.city !== city || S.tour2 || document.hidden || city.jobs.size) return;
+    const blob = await city.picture().catch(() => null);
+    if (blob?.type === 'image/webp') fetch(`/api/p/${v.project.id}/picture/${city.night ? 'night' : 'day'}`, { method: 'POST', headers: { 'x-bento': '1' }, body: blob }).catch(() => {});
+  }, 5200);
+}
+
 // ---- "Show me": one change after another, the camera going to each, its words under it
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function tell() {
@@ -265,7 +284,7 @@ async function tell() {
     S.card = null;
     focus(c.id);
     const words = c.plain || c.more;
-    cap.replaceChildren(h('div', { style: { '--k': i } }, S.t.unsaid.includes(c.id) ? h('mark', {}, 'Your agent didn’t mention this') : null, h('b', {}, say(c.title)), words ? h('p', {}, say(words)) : null), h('ol', {}, list.map((_, k) => h('li', { class: k === i ? 'on' : k < i ? 'past' : '' }))));
+    cap.replaceChildren(h('div', { style: { '--k': i } }, S.t.unsaid.includes(c.id) ? h('mark', {}, S.t.kind === 'commit' ? 'Not in the commit message' : 'Your agent didn’t mention this') : null, h('b', {}, say(c.title)), words ? h('p', {}, say(words)) : null), h('ol', {}, list.map((_, k) => h('li', { class: k === i ? 'on' : k < i ? 'past' : '' }))));
     // (long enough to read)
     const ms = 2600 + Math.min(4200, (c.title.length + (words || '').length) * 42);
     cap.style.setProperty('--ms', `${ms}ms`);
@@ -294,7 +313,7 @@ function timeline() {
   const on = line.querySelector('.on');
   on?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
-const title = (t) => t.prompt || (t.kind === 'commit' ? t.subject : t.kind === 'edits' ? 'Since the last commit' : t.kind === 'now' ? 'Being worked on' : '') || 'A request';
+const title = (t) => t.prompt || (t.kind === 'commit' ? t.subject : t.kind === 'edits' ? 'Since the last commit' : t.kind === 'now' ? 'Being worked on' : '') || 'Since you last looked';
 
 // ---------------------------------------------------------------- the panel
 function tab(k) {
@@ -329,13 +348,14 @@ function changes() {
     S.groups = new Map(rest.filter((c) => c.list).map((c) => [c.id, c]));
   } else S.groups = null;
   const asked = title(t);
+  const told = t.kind === 'commit' ? 'the commit message' : 'your agent’s summary';
   return [
-    h('div.asked', {}, h('small', {}, t.kind === 'commit' ? 'The last commit' : t.kind === 'edits' ? 'Not committed yet' : 'You asked'), h('p', {}, asked.length > 200 ? `${asked.slice(0, 200)}…` : asked)),
-    quiet ? h('h2.miss', {}, `${quiet === 1 ? 'One change isn’t' : `${quiet} changes aren’t`} in your agent’s summary.`) : h('h2', {}, many ? `${plural(real.length, 'change')} in ${plural(new Set(real.map((c) => c.p)).size, 'file')}.` : real.length ? `${plural(real.length, 'thing')} changed.` : 'Nothing big changed.'),
+    h('div.asked', {}, h('small', {}, t.kind === 'commit' ? 'The last commit' : t.kind === 'edits' ? 'Not committed yet' : t.prompt ? 'You asked' : 'Your project'), h('p', {}, asked.length > 200 ? `${asked.slice(0, 200)}…` : asked)),
+    quiet ? h('h2.miss', {}, `${quiet === 1 ? 'One change isn’t' : `${quiet} changes aren’t`} in ${told}.`) : h('h2', {}, many ? `${plural(real.length, 'change')} in ${plural(new Set(real.map((c) => c.p)).size, 'file')}.` : real.length ? `${plural(real.length, 'thing')} changed.` : 'Nothing big changed.'),
     t.heard && real.length
       ? quiet
         ? h('p.lead', {}, `${plural(real.length, 'thing')} changed in all.`)
-        : h('p.lead.told', {}, icon('check', 18), 'Your agent’s summary mentions these.')
+        : h('p.lead.told', {}, icon('check', 18), `${told[0].toUpperCase()}${told.slice(1)} mentions these.`)
       : null,
     h('div.row', {},
       h('div.switch', { role: 'group', 'aria-label': 'How to show it' }, [['0', 'Plain words'], ['1', 'Code']].map(([k, name]) => h('button', { 'aria-pressed': String((S.deep ? '1' : '0') === k), onclick: () => { S.deep = k === '1'; store.set('deep', k); S.keep = true; panel(); S.keep = false; } }, name))),
@@ -346,7 +366,7 @@ function changes() {
     h('ol.cards', {}, rest.slice(0, S.all ? 99 : 8).map(card)),
     rest.length > 8 && !S.all ? h('button.more', { onclick: () => { S.all = true; S.keep = true; panel(); S.keep = false; } }, `${rest.length - 8} more`) : null,
     small.length ? h('details.small', { open: !real.length }, h('summary', {}, `${plural(small.length, 'small thing')}: tests, notes, tidying`), h('ul', {}, small.slice(0, 60).map((c) => h('li', {}, h('button', { onclick: () => file(c.p) }, say(c.title)), h('small', {}, c.p))))) : null,
-    t.words ? h('details.small', {}, h('summary', {}, 'What your agent said'), h('p.words', {}, t.words)) : null,
+    t.words ? h('details.small', {}, h('summary', {}, t.kind === 'commit' ? 'The whole message' : 'What your agent said'), h('p.words', {}, t.words)) : null,
   ];
 }
 
@@ -361,7 +381,7 @@ function card(c) {
       h('span', {},
         h('b', {}, say(c.title)),
         c.plain ? h('em', {}, c.plain, h('small', {}, ' your agent’s words')) : c.more ? h('em', {}, say(c.more)) : null,
-        h('span.meta', {}, miss ? h('mark', {}, 'Not in its summary') : c.said ? h('span.ok', {}, icon('check', 13), 'It told you') : null, S.deep || on ? h('span.path', {}, `${c.p}:${c.line}`) : c.title.includes(base(c.p)) ? null : h('span.where', {}, base(c.p))))),
+        h('span.meta', {}, miss ? h('mark', {}, S.t.kind === 'commit' ? 'Not in the message' : 'Not in its summary') : c.said ? h('span.ok', {}, icon('check', 13), S.t.kind === 'commit' ? 'In the message' : 'It told you') : null, S.deep || on ? h('span.path', {}, `${c.p}:${c.line}`) : c.title.includes(base(c.p)) ? null : h('span.where', {}, base(c.p))))),
     on || S.deep ? proof(c, f) : null,
     on ? [
       c.plain && c.more ? h('p.why', {}, say(c.more)) : null,
@@ -378,10 +398,10 @@ function card(c) {
 const people = (name, list, hot) => h('div.people', { class: `people${hot ? ' hot' : ''}` }, h('small', {}, name), h('div', {}, list.slice(0, 8).map(([p, line]) => h('button.chip', { title: p, onclick: () => file(p, line) }, base(p) + (line ? `:${line}` : ''))), list.length > 8 ? h('span', {}, `and ${list.length - 8} more`) : null));
 /** the lines that show it's true */
 function proof(c, f) {
-  const was = f?.was ?? null, now = f?.now ?? null;
+  const was = f?.was ?? (c.peek?.was || null), now = f?.now ?? (c.peek?.now || null);
   if (was == null && now == null) return null;
   const mark = (s, o, cls) => {
-    if (o == null) return s;
+    if (o == null || /\n/.test(s + o)) return s;
     // what differs, picked out
     let a = 0;
     while (a < s.length && s[a] === o[a]) a++;
@@ -390,7 +410,7 @@ function proof(c, f) {
     const mid = s.slice(a, s.length - z);
     return mid && mid.length < s.length * 0.8 ? [s.slice(0, a), h(`mark.${cls}`, {}, mid), s.slice(s.length - z)] : s;
   };
-  const [A, B] = [was?.trim(), now?.trim()];
+  const [A, B] = [was, now].map((x) => (x == null ? null : /\n/.test(x) ? x : x.trim()));
   return h('div.proof', {},
     A != null ? h('pre.was', {}, h('span', {}, 'Before'), h('code', {}, mark(A, B, 'x'))) : null,
     B != null ? h('pre.now', {}, h('span', {}, 'Now'), h('code', {}, mark(B, A, 'y'))) : null);

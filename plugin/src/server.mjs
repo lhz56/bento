@@ -74,9 +74,19 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000 }) {
       const parts = url.pathname.slice(5).split('/').map(decodeURIComponent);
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         if (req.headers['x-bento'] !== '1') return send(403, { error: 'No.' });
-        let body = '';
-        for await (const c of req) if ((body += c).length > 20_000) return send(413, { error: 'Too long.' });
-        const data = body ? JSON.parse(body) : {};
+        const pic = parts[0] === 'p' && parts[2] === 'picture';
+        const bits = [];
+        let size = 0;
+        for await (const c of req) if ((size += c.length) > (pic ? 600_000 : 20_000)) return send(413, { error: 'Too long.' });
+          else bits.push(c);
+        const body = Buffer.concat(bits);
+        if (pic) {
+          // (its city, as it looked last time: for the list of your projects)
+          if (!store.project(parts[1]) || body.toString('latin1', 0, 4) !== 'RIFF' || !/^(day|night)$/.test(parts[3])) return send(400, { error: 'No.' });
+          fs.writeFileSync(path.join(store.folderOf(parts[1]), `${parts[3]}.webp`), body, { mode: 0o600 });
+          return send(200, { ok: true });
+        }
+        const data = body.length ? JSON.parse(body.toString('utf8')) : {};
         if (parts[0] === 'p' && parts[2] === 'forget') return store.forget(parts[1]), send(200, { ok: true });
         if (parts[0] === 'p' && parts[2] === 'tell') {
           const p = store.project(parts[1]);
@@ -94,7 +104,7 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000 }) {
         return;
       }
       if (parts[0] === 'projects')
-        return send(200, store.projects().map((p) => ({ id: p.id, name: p.name, root: p.root, at: p.at, turns: p.turns || 0, last: work.turnsOf(p.id).at(-1) || null, mark: store.readJson(path.join(store.folderOf(p.id), 'mark.json')) })));
+        return send(200, store.projects().map((p) => ({ id: p.id, name: p.name, root: p.root, at: p.at, turns: p.turns || 0, last: work.turnsOf(p.id).at(-1) || null, mark: store.readJson(path.join(store.folderOf(p.id), 'mark.json')), day: drawn(p.id, 'day'), night: drawn(p.id, 'night') })));
       if (parts[0] === 'p') {
         const id = parts[1];
         if (!store.project(id)) return send(404, { error: 'No such project.' });
@@ -109,6 +119,10 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000 }) {
           if (parts[4] === 'patch') return send(200, (await work.patch(id, n, url.searchParams.get('p') || '')) || {});
           const t = store.turn(id, n);
           return t ? send(200, t) : send(404, { error: 'That one isn’t kept any more.' });
+        }
+        if (parts[2] === 'picture' && /^(day|night)$/.test(parts[3])) {
+          const f = path.join(store.folderOf(id), `${parts[3]}.webp`);
+          return fs.existsSync(f) ? send(200, fs.readFileSync(f), 'image/webp') : send(404, 'None yet.', 'text/plain');
         }
         if (parts[2] === 'file') return send(200, { text: await work.fileNow(id, url.searchParams.get('p') || '') });
       }
@@ -149,6 +163,13 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000 }) {
     server.listen(p, '127.0.0.1');
   });
 }
+const drawn = (id, k) => {
+  try {
+    return Math.round(fs.statSync(path.join(store.folderOf(id), `${k}.webp`)).mtimeMs);
+  } catch {
+    return 0;
+  }
+};
 const mtime = (id) => {
   const n = store.turnIds(id).at(-1);
   try {

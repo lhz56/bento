@@ -184,15 +184,18 @@ button.chip:hover { background: var(--ink); color: var(--bg); }
 .home header { display: flex; align-items: center; gap: 16px; }
 .home .logo { width: 44px; height: 44px; padding: 9px; gap: 3.5px; border-radius: 13px; }
 .home h1 { font: 600 clamp(32px, 5vw, 50px)/1 var(--serif); letter-spacing: -0.02em; }
-.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); gap: 20px; margin-top: 36px; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px; margin-top: 36px; }
 .shelf li { position: relative; animation: up 0.55s calc(var(--k) * 50ms) var(--spring) both; }
 @keyframes up { from { opacity: 0; transform: translateY(24px); } }
-.shelf a { display: grid; gap: 3px; padding: 18px; border-radius: 20px; background: var(--paper); box-shadow: var(--shade); transition: transform 0.3s var(--spring); }
+.shelf a { display: grid; gap: 3px; padding: 12px 12px 18px; border-radius: 24px; overflow: hidden; background: var(--paper); box-shadow: var(--shade); transition: transform 0.3s var(--spring); }
 .shelf a:hover { transform: translateY(-5px); }
-.shelf b { font: 600 21px/1.2 var(--serif); overflow-wrap: anywhere; }
-.shelf span:not(.sky) { color: var(--ink-2); font-size: 14.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shelf b, .shelf a > span:not(.sky), .shelf small { margin-inline: 8px; }
+.shelf b { margin-top: 6px; font: 600 23px/1.2 var(--serif); overflow-wrap: anywhere; }
+.shelf span:not(.sky, .miss) { color: var(--ink-2); }
+.shelf span:not(.sky) { font-size: 14.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .shelf small { color: var(--ink-3); font-size: 13px; }
-.sky { display: flex; align-items: flex-end; gap: 4px; height: 118px; margin-bottom: 13px; padding: 10px 10px 0; border-radius: 12px; background: var(--bg); overflow: hidden; }
+img.sky { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; padding: 0; }
+.sky { display: flex; align-items: flex-end; gap: 4px; aspect-ratio: 16 / 10; width: 100%; margin-bottom: 6px; padding: 10px 10px 0; border-radius: 15px; background: var(--bg); overflow: hidden; }
 .sky i { flex: 1; border-radius: 4px 4px 0 0; background: linear-gradient(var(--c) 6px, color-mix(in srgb, var(--c) 34%, var(--paper)) 6px); transition: height 0.4s var(--spring); }
 .forget { position: absolute; right: 10px; top: 10px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: var(--ink-3); opacity: 0; }
 li:hover > .forget, .forget:focus-visible { opacity: 1; }

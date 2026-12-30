@@ -1,7 +1,7 @@
 // One request to your agent, told: the changes as cards, the ones that matter first, who relies on each, what was left
 // behind, and which of them your agent's own summary never mentions.
 import { family, mask } from './symbols.mjs';
-import { STOP, baseName, code, kindOf, plural, rareNames, readFile, say, short, sweeps } from './change.mjs';
+import { STOP, baseName, code, hide, kindOf, plural, rareNames, readFile, say, short, sweeps } from './change.mjs';
 
 const RISK = 56; // from here a change is worth a look
 const TELL = 50; // from here a summary should have said it
@@ -286,9 +286,18 @@ export function tell({ files, facts, read, was, now, words = '' }) {
         more = [lead.more, x.behind ? more : ''].filter(Boolean).join(' ');
       } else if (lead?.kind === 'takes' && x.behind) title = lead.title;
       weight = Math.max(weight, lead?.weight || 0) + Math.min(9, Math.log2(outside.length + 1) * 3);
+      // how much of it, and the first lines that show it
+      const mine2 = f.hunks.flatMap((h) => h.rows).filter((r) => r.s.trim() && !swept.has(r) && (r.t === '+' ? what !== 'gone' && r.b >= s.start && r.b <= s.end : r.t === '-' && x.o && r.a >= x.o.start && r.a <= x.o.end));
+      const [p1, m1] = [mine2.filter((r) => r.t === '+'), mine2.filter((r) => r.t === '-')];
+      if (!more && what === 'changed' && (p1.length || m1.length)) more = p1.length && m1.length ? `${plural(p1.length, 'line')} new, ${m1.length} taken out.` : p1.length ? `${plural(p1.length, 'new line')}.` : `${plural(m1.length, 'line')} taken out.`;
+      // (starting at the first line that wasn't there before in any form, not a bracket that moved)
+      const old = was(f.from || f.p) || '';
+      const k0 = Math.max(0, p1.findIndex((r) => r.s.trim().length > 3 && !old.includes(r.s.trim())));
+      const peek = lead?.was != null || lead?.now != null ? undefined : { was: what === 'new' ? '' : some(m1), now: some(p1.slice(k0)) };
       cards.push({
         ...base,
         what,
+        peek,
         name: s.name,
         title,
         more,
@@ -309,7 +318,7 @@ export function tell({ files, facts, read, was, now, words = '' }) {
     // a file that changed with nothing to say about it
     if (!cards.some((c) => c.p === f.p || (c.sweep && c.users.includes(f.p))) && f.plus + f.minus) {
       const only = kind === 'code' && comment(f, now(f.p) || '', was(f.from || f.p) || '');
-      cards.push({ ...base, what: f.status === 'moved' && !f.plus ? 'moved' : 'changed', name: baseName(f.p), title: f.status === 'moved' ? `${code(baseName(f.from))} moved to ${code(short(f.p, 50))}` : f.status === 'gone' ? `${code(baseName(f.p))} was deleted` : f.status === 'added' ? `New file: ${code(baseName(f.p))}` : only ? `Only comments or style changed in ${code(baseName(f.p))}` : `${code(baseName(f.p))} changed`, more: '', line: f.hunks[0]?.newAt || 1, side: f.status === 'gone' ? 'was' : 'now', weight: only ? 3 : { code: 22, config: 18, style: 9, test: 8, docs: 4, made: 1, other: 2 }[kind] ?? 2, facts: [], users: kind === 'code' ? users : [], plus: f.plus, minus: f.minus });
+      cards.push({ ...base, what: f.status === 'moved' && !f.plus ? 'moved' : 'changed', name: baseName(f.p), title: f.status === 'moved' ? `${code(baseName(f.from))} moved to ${code(short(f.p, 50))}` : f.status === 'gone' ? `${code(baseName(f.p))} was deleted` : f.status === 'added' ? `New file: ${code(baseName(f.p))}` : only ? `Only comments or style changed in ${code(baseName(f.p))}` : `${code(baseName(f.p))} changed`, more: only || kind !== 'code' || f.status !== 'edited' ? '' : f.plus && f.minus ? `${plural(f.plus, 'line')} new, ${f.minus} taken out.` : f.plus ? `${plural(f.plus, 'new line')}.` : `${plural(f.minus, 'line')} taken out.`, peek: only || kind !== 'code' ? undefined : { was: some(f.hunks.flatMap((k) => k.rows).filter((r) => r.t === '-' && r.s.trim())), now: some(f.hunks.flatMap((k) => k.rows).filter((r) => r.t === '+' && r.s.trim())) }, line: f.hunks[0]?.newAt || 1, side: f.status === 'gone' ? 'was' : 'now', weight: only ? 3 : { code: 22, config: 18, style: 9, test: 8, docs: 4, made: 1, other: 2 }[kind] ?? 2, facts: [], users: kind === 'code' ? users : [], plus: f.plus, minus: f.minus });
     }
   }
   // the same thing found in many places is one card
@@ -346,6 +355,12 @@ export function tell({ files, facts, read, was, now, words = '' }) {
   };
 }
 
+/** a few lines, as they stand, starting at the margin */
+const some = (rows) => {
+  const l = rows.slice(0, 5).map((r) => hide(r.s.slice(0, 160)));
+  const pad = Math.min(...l.map((s) => /^\s*/.exec(s)[0].length));
+  return l.length ? l.map((s) => s.slice(pad)).join('\n') + (rows.length > 5 ? `\n… ${rows.length - 5} more` : '') : '';
+};
 const firstTouched = (f, s) => {
   for (const h of f.hunks) for (const r of h.rows) if (r.t === '+' && r.b >= s.start && r.b <= s.end && r.s.trim()) return r.b;
   return 0;
@@ -391,13 +406,13 @@ export function argCount(text, name) {
 }
 
 /** the one line that shows when your agent finishes */
-export function headline(t) {
+export function headline(t, who = 'your agent') {
   const real = t.cards.filter((c) => c.level !== 'small');
   if (!real.length) return '';
   const quiet = t.cards.find((c) => t.unsaid.includes(c.id));
   const plain = (s) => s.replace(/`/g, '');
   const n = plural(real.length, 'change');
-  if (quiet) return `${n}. ${t.unsaid.length === 1 ? '1 your agent didn’t mention' : `${t.unsaid.length} your agent didn’t mention`}: ${plain(quiet.title)}`;
+  if (quiet) return `${n}. ${t.unsaid.length === 1 ? `1 ${who} didn’t mention` : `${t.unsaid.length} ${who} didn’t mention`}: ${plain(quiet.title)}`;
   const top = t.cards[0];
   return top.level === 'look' ? `${n}. Worth a look: ${plain(top.title)}` : `${n}. The main one: ${plain(top.title)}`;
 }

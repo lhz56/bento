@@ -116,7 +116,7 @@ export async function compare({ id, root, a, at, words, prompt, n, started, kind
   const get = readAt(root);
   const story = tell({ files, facts, read: (p) => now.get(p) ?? get(p), was: (p) => was.get(p) ?? null, now: (p) => now.get(p) ?? null, words });
   store.writeJson(path.join(store.folderOf(id), 'mark.json'), skyline(facts.files));
-  return { n, kind, at: Date.now(), took: started ? Date.now() - started : 0, prompt: prompt || '', words: hide(String(words || '').slice(0, 4000)), a, b: at.tree, headline: headline(story), ...story };
+  return { n, kind, at: Date.now(), took: started ? Date.now() - started : 0, prompt: prompt || '', words: hide(String(words || '').slice(0, 4000)), a, b: at.tree, headline: headline(story, kind === 'commit' ? 'the message' : undefined), ...story };
 }
 
 /** the work in hand, while it's still going on: since you last asked, or the request that just finished */

@@ -56,8 +56,8 @@ function lay(D) {
     const area = x.blocks.reduce((n, b) => n + (b.w + 0.62) * (b.d + 0.62), 0);
     const seen = new Set();
     x.ways = [];
-    for (let k = 0; k < 26; k++) {
-      const r = rows(x.blocks, 0.62, Math.max(min, Math.sqrt(area) * (0.45 + k * 0.1)));
+    for (let k = 0; k < 40; k++) {
+      const r = rows(x.blocks, 0.62, Math.max(min, Math.sqrt(area) * (0.35 + k * 0.08)));
       const key = `${r.w.toFixed(2)}|${r.d.toFixed(2)}`;
       if (!seen.has(key)) x.ways.push({ ...r, w: Math.max(r.w + 1.3, 4.6), d: r.d + 2.2 });
       seen.add(key);
@@ -74,29 +74,50 @@ function lay(D) {
     }
     return out;
   };
-  const need = (n) => n.need ?? need(n.x) + need(n.y);
+  const ask = new Map();
+  const need = (n) => ask.get(n) ?? need(n.x) + need(n.y);
+  let short = null;
   const place = (n, x, z, w, d, out) => {
     if (n.blocks) {
       const way = n.ways.filter((k) => k.w <= w + 1e-6 && k.d <= d + 1e-6).sort((a, b) => b.w - a.w)[0];
-      if (!way) return false;
+      if (!way) {
+        short = n;
+        return false;
+      }
       out.push([n, x, z, w, d, way]);
       return true;
     }
     const k = need(n.x) / (need(n.x) + need(n.y));
     return n.across ? place(n.x, x, z, (w - STREET) * k, d, out) && place(n.y, x + (w - STREET) * k + STREET, z, (w - STREET) * (1 - k), d, out) : place(n.x, x, z, w, (d - STREET) * k, out) && place(n.y, x, z + (d - STREET) * k + STREET, w, (d - STREET) * (1 - k), out);
   };
-  const total = D.reduce((n, x) => n + x.need, 0);
   let best = null;
   const trees = cuts(D);
-  for (const shape of [1.15, 1, 1.35, 0.88]) for (const tree of trees) for (let f = 1.08; f < 2.6; f += 0.07) {
-    const area = total * f;
-    if (best && area >= best.area * 0.985) break;
-    const w = Math.sqrt(area * shape), d = area / w, out = [];
-    if (!place(tree, -w / 2, -d / 2, w, d, out)) continue;
-    best = { area, w, d, out };
-    break;
+  for (const shape of [1.2, 0.95]) for (const tree of trees) {
+    for (const x of D) ask.set(x, x.need);
+    // whoever hasn't enough room gets a little more, until everyone fits
+    for (let go = 0; go < 70; go++) {
+      const area = D.reduce((n, x) => n + ask.get(x), 0) * 1.1;
+      if (best && area >= best.area * 0.985) break;
+      const w = Math.sqrt(area * shape), d = area / w, out = [];
+      if (place(tree, -w / 2, -d / 2, w, d, out)) {
+        best = { area, w, d, out };
+        break;
+      }
+      ask.set(short, ask.get(short) * 1.09);
+    }
   }
-  if (!best) return null;
+  if (!best) {
+    // (nothing fits neatly: one row after another, always possible)
+    let z = 0;
+    const out = [];
+    for (const n of D) {
+      const way = n.ways[Math.floor(n.ways.length / 2)];
+      out.push([n, 0, z, way.w, way.d, way]);
+      z += way.d + STREET;
+    }
+    const w = Math.max(...out.map((o) => o[3]));
+    best = { w, d: z - STREET, out: out.map(([n, , y, , d, way]) => [n, -w / 2, y - (z - STREET) / 2, w, d, way]) };
+  }
   for (const [n, x, z, w, d, way] of best.out) {
     Object.assign(n, { x, z, w, d });
     // (in the middle of its ground, with the name in front)
@@ -129,8 +150,14 @@ export function plan(files, keep = new Set()) {
       if (!by.has(k)) by.set(k, []);
       by.get(k).push(f);
     }
-    const blocks = [...by].map(([name, list]) => {
+    // (a folder with a great many files is several blocks, as a big quarter is)
+    const split = [...by].flatMap(([name, list]) => {
       list.sort((a, b) => b.lines - a.lines);
+      if (list.length <= 40) return [[name, list]];
+      const n = Math.ceil(list.length / 30);
+      return Array.from({ length: n }, (_, i) => [name, list.slice(Math.floor((i * list.length) / n), Math.floor(((i + 1) * list.length) / n))]);
+    });
+    const blocks = split.map(([name, list]) => {
       const cols = Math.max(1, Math.ceil(Math.sqrt(list.length * 1.15)));
       const rows = Math.ceil(list.length / cols);
       return { name, list, cols, rows, w: cols + 0.36, d: rows + 0.36 };
@@ -637,7 +664,7 @@ totalEmissiveRadiance += hot * vG.x * beat * mix(top * .34 + seen * .7 + .05, to
 
   // ---- the camera
   home(now, turn = 0, ms) {
-    const c = [];
+    const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => new T.Vector3(x * (this.P.w / 2 + 0.9), 0, z * (this.P.d / 2 + 0.9)));
     for (const D of this.P.districts) for (const [x, z] of [[0, 0], [1, 0], [0, 1], [1, 1]]) c.push(new T.Vector3(D.x + D.w * x, 0.2, D.z + D.d * z));
     for (const b of this.list) if (this.full[b.i] > 2) c.push(new T.Vector3(b.x, 0.4 + this.full[b.i], b.z));
     this.frameAll(c, { az: 0.66 + turn, el: 0.6 - turn * 0.25, now, room: 0.95, ms });
@@ -950,6 +977,47 @@ totalEmissiveRadiance += hot * vG.x * beat * mix(top * .34 + seen * .7 + .05, to
     }
     this.E.render();
     this.onMove?.();
+  }
+  /** the city from its best side, small @returns {Promise<Blob | null>} */
+  picture() {
+    if (!this.P) return Promise.resolve(null);
+    const [w, h] = [720, 450];
+    const cam = this.cam.clone(), t = this.C.target.clone(), side = this.side, fly = this.fly;
+    const keep = [this.fx.visible, this.sites.visible, this.uni.uDim.value];
+    this.fly = null;
+    this.fx.visible = this.sites.visible = false;
+    this.uni.uDim.value = 0;
+    const G = this.G.slice();
+    this.G.fill(0);
+    for (const a of this.a) a.needsUpdate = true;
+    this.side = { x: 0, y: 0 };
+    const pr = this.R.getPixelRatio();
+    this.R.setPixelRatio(1);
+    this.E.setPixelRatio(1);
+    this.R.setSize(w, h, false);
+    this.E.setSize(w, h);
+    this.cam.aspect = w / h;
+    this.cam.clearViewOffset();
+    this.cam.updateProjectionMatrix();
+    const real = this.el;
+    this.el = { clientWidth: w, clientHeight: h };
+    this.home(true);
+    this.E.render();
+    const out = new Promise((r) => this.R.domElement.toBlob(r, 'image/webp', 0.86));
+    this.el = real;
+    this.side = side;
+    this.G.set(G);
+    for (const a of this.a) a.needsUpdate = true;
+    [this.fx.visible, this.sites.visible, this.uni.uDim.value] = keep;
+    this.R.setPixelRatio(pr);
+    this.E.setPixelRatio(pr);
+    this.cam.position.copy(cam.position);
+    this.cam.quaternion.copy(cam.quaternion);
+    this.C.target.copy(t);
+    this.fly = fly;
+    this.size();
+    this.E.render();
+    return out;
   }
   end() {
     cancelAnimationFrame(this.raf);
