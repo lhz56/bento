@@ -128,7 +128,8 @@ export function mask(text, fam, keepStrings = false) {
         j++;
       }
       if (text[j] === '/') {
-        blank(i + 1, j);
+        // (what a pattern matches is as much part of the code as what a string says)
+        if (!keepStrings) blank(i + 1, j);
         i = j + 1;
       } else i++;
       last = '/';

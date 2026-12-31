@@ -727,18 +727,7 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
           const d = signs(a.s, b.s);
           if (!d) continue;
           // (handed on, or handed back: whoever gets it waits for it)
-          if (
-            d[0] === 'await' &&
-            !d[1] &&
-            (/^\s*(?:return\b|=>)/.test(b.s) ||
-              /(?:=>|[(,[?:]|\breturn)\s*$/.test(
-                mB
-                  .slice(Math.max(0, b.b - 5), b.b - 1)
-                  .filter((l) => l.trim())
-                  .at(-1) || '',
-              ))
-          )
-            continue;
+          if (d[0] === 'await' && !d[1] && handedOn(a.s, b.s, cB, b.b, fam, inB(b.b))) continue;
           a.paired = b.paired = true;
           const home = inB(b.b);
           const [from, to] = d;
@@ -1101,19 +1090,20 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
         words: ['error', 'errors', 'throw', 'raise', 'swallow', 'ignore', 'silently', 'fail'],
       });
     }
-    /** `if (!date) return null`, where it said `date ? … : null`: the same question, written another way */
-    const askedBefore = (ask, id) => {
-      const n = /^!?\s*(?:not\s+)?([\w$]+(?:\.[\w$]+)*)$/.exec(ask)?.[1];
-      return (
-        !!n &&
-        lost.some(
-          (x) =>
-            inA(x.a)?.id === id &&
-            new RegExp(
-              `(?:^|return\\b|=>|[=(,:])\\s*!?${n.replace(/[.$]/g, '\\$&')}\\s*\\?(?![.?])|\\bif\\s+(?:not\\s+)?${n.replace(/[.$]/g, '\\$&')}\\s+else\\b`,
-            ).test(x.s),
-        )
+    /** `if (!date) return null`, where it said `return date ? … : null`: the same question, written another way */
+    const askedBefore = (r, id) => {
+      const [, not, n] = /^(!|not\s)?\s*([\w$]+(?:\.[\w$]+)*)$/.exec(condition(r.s)) || [];
+      // (only leaving with a plain value is what a `? :` could do: an error, or a page turned away, is new)
+      const under = come.filter(
+        (x) => x.b >= r.b && x.b - r.b <= (/[{:)]$/.test(mB[r.b - 1].trimEnd()) ? 2 : 0),
       );
+      const leaves = /\b(?:return|throw|raise|abort|reject|redirect|exit|panic)\b.*/.exec(
+        under.map((x) => mB[x.b - 1]).join('\n'),
+      )?.[0];
+      if (!n || !new RegExp(`^return\\s*(?:${PLAIN})?\\s*;?\\s*\\}?\\s*$`).test(leaves || ''))
+        return false;
+      const stopsIf = !not === (stopsAt(r.s) === 'when');
+      return lost.some((x) => inA(x.a)?.id === id && plainWhen(mA[x.a - 1], n, stopsIf));
     };
     /** inside a function handed to another (`lines.filter((l) => {`): stopping there stops only that */
     const inCallback = (line, home) => {
@@ -1170,7 +1160,7 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
             inA(x.a)?.id === home.id &&
             alike(x.s, s) > 0.5,
         )) &&
-        !askedBefore(condition(s), home.id)
+        !askedBefore(r, home.id)
       ) {
         const inside = inCallback(r.b, home);
         add({
@@ -1470,6 +1460,21 @@ const paramsRaw = (sig) => {
   }
   return out;
 };
+/** a name that can only be about bytes: `maxBytes`, `bodyLimit`, never `maxItems`, `FLAG_LIMIT` or `memberLimit` */
+const inBytes = (name) => {
+  const w = name
+    .replace(/([a-z\d])([A-Z])|([A-Z])(?=[A-Z][a-z])/g, '$1$3 $2')
+    .toLowerCase()
+    .split(/[^a-z]+/);
+  return (
+    (w.some((x) => /^(?:bytes?|buf|buffer|mem|memory|upload|body|payload)$/.test(x)) ||
+      /\bfile ?size\b/.test(w.join(' '))) &&
+    // (how many of them there are, or a size that's already in thousands)
+    !w.some((x) =>
+      /^(?:counts?|num|items?|entries|slots?|pages?|flags?|masks?|bits?|[kmg]i?b)$/.test(x),
+    )
+  );
+};
 const strip = (v) => String(v).replace(/^["'`]|["'`]$/g, '');
 const lit = (v, name = '', part = false) => {
   if (/^["'`]/.test(v)) return `“${short(strip(v), 36)}”`;
@@ -1477,8 +1482,7 @@ const lit = (v, name = '', part = false) => {
   const long = !part && lasts(t);
   if (long) return long;
   const [, n, by] = (!part && /^(\d+)\s*<<\s*([123]0)$/.exec(t)) || [];
-  if (n && /byte|size|limit|max|buf|mem|quota/i.test(name))
-    return `${n} ${{ 10: 'KB', 20: 'MB', 30: 'GB' }[by]}`;
+  if (n && inBytes(name)) return `${n} ${{ 10: 'KB', 20: 'MB', 30: 'GB' }[by]}`;
   return /^-?\d+(?:\.\d+)?e\+?\d+$/.test(t) && Math.abs(+t) < 1e15 ? String(+t) : t;
 };
 const SPANS = [
@@ -1695,6 +1699,110 @@ const level = (s) => {
   }
   return !d && (s.match(/["'`]/g) || []).length % 2 === 0;
 };
+/** a value that says "nothing here": what a check may give back instead of an answer */
+const PLAIN = String.raw`(?:null|undefined|None|nil|true|false|True|False|-?\d+(?:\.\d+)?|''|""|\[\s*\]|\{\s*\})`;
+/** did `return n ? … : null` already give back a plain value when `n` is so (or, with `yes` false, when it isn't)? */
+const plainWhen = (line, n, yes) => {
+  // (one question only: with a second inside it, which answer belongs to which can't be read off the line)
+  const s = String(line || '').replace(
+    /(["'`])((?:\\.|(?!\1).)*)\1/g,
+    (_, q, x) => q + (x && 'x') + q,
+  );
+  const from = /(?:^\s*\}?\s*return\b|=>)\s*(.*)$/.exec(s)?.[1];
+  if (!from) return false;
+  const name = String.raw`(!|not\s)?\s*${n.replace(/[.$]/g, '\\$&')}`;
+  const end = String.raw`\s*[;,)}\]]*\s*$`;
+  const js = new RegExp(String.raw`^\(?\s*${name}\s*\?(?![.?])([^?]*)$`).exec(
+    from.replace(/\?\?|\?\./g, '  '),
+  );
+  const py = !js && new RegExp(String.raw`^(.*?)\s+if\s+${name}\s+else\s+(.*)$`).exec(from);
+  if (!js && (!py || /\sif\s/.test(py[1] + py[3]))) return false;
+  const first = yes === !(js ? js[1] : py[2]);
+  if (js) return new RegExp(first ? `^\\s*${PLAIN}\\s*:` : `:\\s*${PLAIN}${end}`).test(js[2]);
+  return new RegExp(`^\\(?\\s*${PLAIN}${end}`).test(first ? py[1] : py[3]);
+};
+/** Is line `line`, column `col` in a `try` of its own function (or its `catch`, when a `finally` follows)? Then what
+ *  goes wrong is caught there only if it's waited for there. @param {string[]} L the file, strings and notes blanked */
+function inTry(L, line, col, fam) {
+  if (fam === 'py') {
+    const into = (l) => /^\s*/.exec(l)[0].length;
+    let deep = into(L[line - 1]);
+    for (let i = line - 2; i >= 0 && deep; i--) {
+      if (!L[i].trim() || into(L[i]) >= deep) continue;
+      deep = into(L[i]);
+      if (/^\s*(?:async\s+)?def\b|^\s*class\b/.test(L[i])) return false;
+      if (/^\s*(?:try\s*:|with\b)/.test(L[i])) return true;
+      if (/^\s*(?:except|else)\b/.test(L[i]))
+        for (let j = i + 1; j < L.length; j++) {
+          if (!L[j].trim() || into(L[j]) > deep) continue;
+          if (into(L[j]) === deep && /^\s*finally\s*:/.test(L[j])) return true;
+          if (into(L[j]) < deep || !/^\s*(?:except|else)\b/.test(L[j])) break;
+        }
+    }
+    return false;
+  }
+  const text = L.join('\n');
+  let at = L.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0) + col;
+  let d = 0;
+  while (--at >= 0) {
+    if (text[at] === '}') d++;
+    if (text[at] !== '{' || d-- > 0) continue;
+    d = 0;
+    const head = text.slice(Math.max(0, at - 600), at).trimEnd();
+    if (/\btry$/.test(head)) return true;
+    if (/\bcatch\s*(?:\([^()]*\))?$/.test(head)) {
+      let [e, deep] = [at + 1, 1];
+      for (; e < text.length && deep; e++) deep += text[e] === '{' ? 1 : text[e] === '}' ? -1 : 0;
+      if (/^\s*finally\b/.test(text.slice(e, e + 200))) return true;
+      continue;
+    }
+    if (/=>$|\bfunction\b[^{};]*$/.test(head)) return false;
+    // `name(…) {`, or `name(…): Promise<void> {`: a function. `if (…) {` isn't
+    const typed = /\)\s*:[^(){};=?]*$/.exec(head);
+    let k = typed ? head.length - typed[0].length : head.length - 1;
+    if (head[k] !== ')') continue;
+    for (let p = 0; k >= 0; k--) {
+      if (head[k] === ')') p++;
+      if (head[k] === '(' && !--p) break;
+    }
+    const before = head.slice(0, Math.max(0, k));
+    if (/\busing\s*$/.test(before)) return true;
+    if (typed && /\bcase\b[^\n]*$/.test(before)) continue;
+    if (!/(?:^|[^\w$.])(?:if|for|while|switch|with|await|lock|synchronized)\s*$/.test(before))
+      return false;
+  }
+  return false;
+}
+/** An `await` that went from a line whose value goes to someone else: whoever gets it waits for it.
+ *  @param {string} a the line before @param {string} b the line now @param {string[]} L the file now, strings and notes
+ *  blanked @param {number} line @param {string} fam @param {{start: number} | undefined} home */
+function handedOn(a, b, L, line, fam, home) {
+  const times = (s, rx) => (s.match(rx) || []).length;
+  const above =
+    L.slice(Math.max(0, line - 5), line - 1)
+      .filter((l) => l.trim())
+      .at(-1)
+      ?.trimEnd() || '';
+  // handed back: `return await x()`. (`return f(await x())` hands back something else)
+  const back = /\breturn\s+await\b/g;
+  const opened = /\breturn\s*\($/.test(above);
+  if (times(a, back) > times(b, back) || opened) {
+    // (Python: what an `async def` gives back isn't waited for a second time)
+    if (fam === 'py' && /^\s*async\b/.test(L[(home?.start || 0) - 1] || '')) return false;
+    return !inTry(L, line, opened ? 0 : Math.max(0, L[line - 1].search(/\breturn\b/)), fam);
+  }
+  const arrow = /=>\s*await\b/g;
+  if (times(a, arrow) > times(b, arrow) || /=>\s*\(?$/.test(above)) return true;
+  // (these two only when the line opens with it: `x = await y()` in a list of arguments is still its own)
+  if (!/^\s*await\b/.test(a)) return false;
+  if (/[(,[]$/.test(above)) return !/\b(?:if|elif|while|switch|for|await)\s*\($/.test(above);
+  // the second half of a `? :`, or an object's value. (A `:` also opens a block in Python, and ends `case 1:`)
+  if (fam === 'py' || !/:$/.test(above) || /^\s*(?:case|default)\b/.test(above)) return false;
+  return (
+    /\?(?![.?:]).*:$/.test(above.replace(/\?\?/g, '  ')) ||
+    (/^\s*(?:[\w$]+|(["'`]).*\1|\[.*\])\s*:$/.test(above) && !/;\s*$/.test(b))
+  );
+}
 /** two lines the same but for one sign: which it was, and which it is */
 function signs(a, b) {
   const words = (s) =>

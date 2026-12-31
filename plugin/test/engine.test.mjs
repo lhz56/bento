@@ -1219,3 +1219,120 @@ test('only a real opposite is called one, and a number after `true` isn’t its 
   const go = (n) => ({ 'a.go': `package a\n\nfunc row() {\n\tdraw(x, true, ${n})\n}\n` });
   assert.ok(!titles(change(go(7), go(6))).some((x) => /`true`/.test(x)));
 });
+
+const oneFile = (p) => (was, now) =>
+  change({ [p]: was }, { [p]: now }, 'Tidied up the code a little today.');
+const gone = (t) => !!find(t, /no longer waits/);
+
+test('an await that’s gone is told right under `if n:`, `def` and `case 1:` too', () => {
+  const py = (aw, open = '') => `async def go(n):\n${open}        ${aw}save(n)\n        return n\n`;
+  for (const open of ['', '    if n:\n', '    with lock(n):\n', '    for x in n:\n'])
+    assert.ok(gone(oneFile('a.py')(py('await ', open), py('', open))), open);
+  const js = (aw, open) =>
+    `async function go(n) {\n  switch (n) {\n    ${open}\n      ${aw}save(n);\n  }\n}\n`;
+  for (const open of ['case 1:', "case 'a':", 'default:', 'case n ? 1 : 2:'])
+    assert.ok(gone(oneFile('a.js')(js('await ', open), js('', open))), open);
+  const cond = (aw) =>
+    `async function go(n) {\n  if (\n    ${aw}save(n)\n  ) {\n    log(n);\n  }\n}\n`;
+  assert.ok(gone(oneFile('a.js')(cond('await '), cond(''))));
+  // (these really are handed on)
+  const on = (aw, open, shut) =>
+    `async function go(n) {\n  const all = ${open}\n    ${aw}save(n)${shut}\n  return all;\n}\n`;
+  for (const [open, shut] of [
+    ['Promise.all([', ',\n  ]);'],
+    ['{\n    saved:', ',\n  };'],
+    ['n ? null :', ';'],
+  ])
+    assert.ok(!gone(oneFile('a.js')(on('await ', open, shut), on('', open, shut))), open);
+});
+
+test('`return await x()` to `return x()`: told only where a `try` there would have caught it', () => {
+  const js = (before, after) => (aw) =>
+    `async function go(n) {\n${before}    return ${aw}save(n);\n${after}}\n`;
+  const told = (p, f) => gone(oneFile(p)(f('await '), f('')));
+  const end = '  } catch (e) {\n    return null;\n  }\n';
+  assert.ok(told('a.js', js('  try {\n', end)));
+  assert.ok(told('a.js', js('  try {\n    if (n) {\n      log("}");\n    }\n    if (n)\n', end)));
+  assert.ok(
+    told(
+      'a.js',
+      js('  try {\n    log(n);\n  } catch (e) {\n', '  } finally {\n    close();\n  }\n'),
+    ),
+  );
+  assert.ok(!told('a.js', js('  log(n);\n', '')));
+  assert.ok(!told('a.js', js('  try {\n    log(n);\n  } catch (e) {\n', '  }\n')));
+  assert.ok(!told('a.js', js('  try {\n    log(n);\n  } catch (e) {}\n', '')));
+  // (a function of its own inside the try: what it gives back isn't caught there)
+  assert.ok(!told('a.js', js('  try {\n    run(async () => {\n', `    });\n${end}`)));
+  // (handed to something else, not handed back)
+  const inner = (aw) => `async function go(n) {\n  return String(${aw}save(n));\n}\n`;
+  assert.ok(told('a.js', inner));
+  // Python: an `async def` hands back something nobody has waited for; a plain `def` hands it on
+  const py =
+    (def, before = '', after = '') =>
+    (aw) =>
+      `${aw ? 'async def' : def} go(n):\n${before}        return ${aw}save(n)\n${after}`;
+  assert.ok(told('a.py', py('async def')));
+  assert.ok(told('a.py', py('def', '    try:\n', '    except E:\n        return None\n')));
+  assert.ok(!told('a.py', py('def', '    if n:\n')));
+});
+
+test('a new guard is told, unless it leaves with the plain value the line gave back before', () => {
+  const js = (body) => `function go(user, q) {\n${body}  return q;\n}\n`;
+  const checks = (was, now) =>
+    !!find(oneFile('a.js')(js(was), js(now)), /now checks something first/);
+  const a = '  const a = user.id;\n  log(a);\n';
+  const kept = '  const a = user ? user.id : 0;\n  log(a);\n';
+  assert.ok(checks(kept, `  if (!user) throw new Error("sign in");\n${a}`));
+  assert.ok(checks(kept, `  if (!user) {\n    throw new Error("sign in");\n  }\n${a}`));
+  assert.ok(checks(kept, `  if (!user) return null;\n${a}`)); // (it carried on with 0 before)
+  const back = '  return user ? user.id : null;\n';
+  assert.ok(checks(back, '  if (!user) throw new Error("sign in");\n  return user.id;\n'));
+  assert.ok(checks(back, '  if (user) return null;\n  return 1;\n')); // (the opposite)
+  assert.ok(!checks(back, '  if (!user) return null; // nobody\n  return user.id;\n'));
+  assert.ok(!checks(back, '  if (!user) {\n    return null;\n  }\n  return user.id;\n'));
+  assert.ok(
+    !checks('  return !user ? null : user.id;\n', '  if (!user) return null;\n  return user.id;\n'),
+  );
+  const py = (l) => `def go(d):\n${l}`;
+  const pyChecks = (now) =>
+    !!find(
+      oneFile('a.py')(py('    return d.x if d else None\n'), py(now)),
+      /now checks something first/,
+    );
+  assert.ok(!pyChecks('    if not d:\n        return None\n    return d.x\n'));
+  assert.ok(pyChecks('    if not d:\n        raise ValueError(d)\n    return d.x\n'));
+  assert.ok(pyChecks('    if d:\n        return None\n    return 1\n'));
+});
+
+test('`4 << 20` is said in MB only when the name can only mean bytes', () => {
+  const t = (n) =>
+    titles(oneFile('a.js')(`const ${n} = 4 << 20;\n`, `const ${n} = 1 << 20;\n`)).join();
+  for (const n of [
+    'maxBytes',
+    'READ_BUFFER_SIZE',
+    'maxUploadSize',
+    'bodyLimit',
+    'maxFileSize',
+    'memLimit',
+  ])
+    assert.match(t(n), /from 4 MB to 1 MB/, n);
+  for (const n of [
+    'maxItems',
+    'FLAG_LIMIT',
+    'memberLimit',
+    'maxSize',
+    'quota',
+    'bufferCount',
+    'maxUploadKB',
+  ])
+    assert.match(t(n), /from 4 << 20 to 1 << 20/, n);
+});
+
+test('another pattern is another behaviour, not a comment or style', () => {
+  const js = (rx) => `function clean(s) {\n  return s.replace(${rx}, "");\n}\n`;
+  const t = (a, b) => titles(oneFile('a.js')(js(a), js(b))).join();
+  assert.equal(t('/[a-z]/g', '/[a-z0-9]/g'), '`clean` changed');
+  assert.equal(t('/https?:\\/\\//', '/[/*]+["\']/'), '`clean` changed');
+  assert.match(t('/[a-z]/g', '/[a-z]/g /* letters */'), /Only comments or style/);
+});
