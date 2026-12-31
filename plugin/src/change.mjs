@@ -360,7 +360,15 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
       twin.what = 'renamed';
       twin.o = o;
       twin.renamed = true;
-    } else pieces.push({ what: 'gone', s: o, o, p, lines: o.end - o.start + 1 });
+    } else
+      pieces.push({
+        what: 'gone',
+        s: o,
+        o,
+        p,
+        home: !o.in || B.some((x) => x.name === o.in),
+        lines: o.end - o.start + 1,
+      });
   }
   // a class counts through its methods
   const inner = new Set(
@@ -397,7 +405,7 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
             !B.some((o) => o !== x.s && o.kind === 'function' && o.name === x.s.name),
           owed: owed(x.s.sig),
         };
-        const called = code(x.s.name === 'constructor' && x.s.in ? x.s.in : x.s.name);
+        const called = code(goesBy(x.s));
         const t =
           more.length && less.length
             ? `${called} takes different things now`
@@ -849,10 +857,28 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
       const at = nowAt(ask + 1) - 1;
       if (asked.some((l, i) => bm[at + i] !== l)) continue;
       const body = [];
+      let after = '';
       for (let i = at + asked.length; i < here.end; i++) {
-        if (bm[i].trim() && into(bm[i]) <= deep) break;
+        if (bm[i].trim() && into(bm[i]) <= deep) {
+          after = bm[i];
+          break;
+        }
         if (cB[i]?.trim()) body.push(cB[i].trim());
       }
+      // (what came next is in an `else` now, or waits for what this sets: it doesn't simply carry on)
+      if (/^\s*\}?\s*(?:else|elif)\b/.test(after)) continue;
+      const sets = body.map((l) => /^([\w$.]+)\s*:?=(?!=)/.exec(l)?.[1]).filter(Boolean);
+      if (
+        fresh.some(
+          (x) =>
+            CHECK.test(x.s) &&
+            inB(x.b)?.id === here.id &&
+            sets.some((n) =>
+              new RegExp(`(?<![\\w$.])${n.replace(/[$.]/g, '\\$&')}(?![\\w$])`).test(x.s),
+            ),
+        )
+      )
+        continue;
       // only when it's plain that it carries on: it sets something, or writes a line in a log, and nothing more
       const carries = body.every(
         (l) =>
@@ -877,7 +903,7 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
       add({
         kind: 'check-soft',
         weight: 74,
-        title: `A check no longer stops anything in ${code(home.name === 'constructor' && home.in ? home.in : home.name)}`,
+        title: `A check no longer stops anything in ${code(goesBy(home))}`,
         more: `It still asks about ${code(condition(asked.map((l) => l.trim()).join(' ')), 70)}, but then carries on.`,
         line: at + 1,
         name: home.name,
@@ -1236,6 +1262,9 @@ const owed = (sig) => {
     );
   }).length;
 };
+/** what sets a class up goes by the class: `__init__` says nothing by itself */
+export const goesBy = (s) =>
+  /^(?:__init__|constructor|initialize)$/.test(s.name) && s.in ? s.in : s.name;
 const paramsRaw = (sig) => {
   const out = [];
   let d = 0;

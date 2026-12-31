@@ -927,3 +927,39 @@ test('an assert that asks one thing less isn’t a new check, and assert.equal i
     'It stops unless `assert.equal(user.ok, 1)`.',
   );
 });
+
+test('what comes next is in an else, or waits for a flag: it doesn’t simply carry on', () => {
+  const js = (b) => ({ 'src/a.js': `export function start(o) {\n${b}}\n` });
+  const py = (b) => ({ 'a.py': `def start(o):\n${b}` });
+  const soft = (a, b) => !!find(change(a, b), /no longer stops/);
+  const was = js("  if (!o.ok) {\n    throw new Error('x');\n  }\n  work(o);\n");
+  const wasPy = py("    if not o.ok:\n        raise ValueError('x')\n    work(o)\n");
+  assert.ok(soft(was, js("  if (!o.ok) {\n    console.warn('x');\n  }\n  work(o);\n")));
+  assert.ok(
+    !soft(was, js("  if (!o.ok) {\n    console.warn('x');\n  } else {\n    work(o);\n  }\n")),
+  );
+  assert.ok(
+    !soft(
+      was,
+      js(
+        '  let skip = false;\n  if (!o.ok) {\n    skip = true;\n  }\n  if (!skip) {\n    work(o);\n  }\n',
+      ),
+    ),
+  );
+  assert.ok(soft(wasPy, py("    if not o.ok:\n        logger.warning('x')\n    work(o)\n")));
+  assert.ok(
+    !soft(wasPy, py("    if not o.ok:\n        logger.warning('x')\n    else:\n        work(o)\n")),
+  );
+});
+
+test('what sets a class up goes by the class, and a class that went is gone (uvicorn)', () => {
+  const v = (more, cls) => ({
+    'c.py': `class Config:\n    def __init__(self, app${more}):\n        self.app = app\n${cls}`,
+  });
+  const p =
+    '\n\nclass Old(Base):\n    def __init__(self, scope):\n        self.scope = scope\n        self.ready = True\n';
+  assert.ok(find(change(v('', ''), v(', wait=None', '')), /`Config` now takes `wait`/));
+  const all = titles(change(v('', p), v('', '')));
+  assert.ok(all.includes('`Old` is gone'), all.join());
+  assert.equal(all.filter((t) => /Old/.test(t)).length, 1, all.join());
+});

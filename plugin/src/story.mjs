@@ -11,6 +11,7 @@ import {
   rareNames,
   readFile,
   say,
+  goesBy,
   short,
   sweeps,
   wordsIn,
@@ -553,7 +554,15 @@ export function tell({ files, facts, read, was, now, words = '' }) {
       );
       own.forEach((y) => left.delete(y));
       const { s, what } = x;
-      const called = /^(?:__init__|constructor|initialize)$/.test(s.name) && s.in ? s.in : s.name;
+      const called = goesBy(s);
+      // (the class went, and that's said already)
+      if (
+        what === 'gone' &&
+        called !== s.name &&
+        !x.home &&
+        pieces.some((y) => y.what === 'gone' && y.s.name === s.in)
+      )
+        continue;
       const callers =
         kind === 'test' || s.kind === 'value'
           ? []
@@ -567,8 +576,8 @@ export function tell({ files, facts, read, was, now, words = '' }) {
       if (what === 'gone') {
         const still = kind === 'test' || !sure(s, f.p) ? [] : callers;
         title =
-          called === s.name
-            ? `${code(s.name)} is gone`
+          called === s.name || !x.home
+            ? `${code(called)} is gone`
             : `${code(called)} has no ${code(s.name)} of its own now`;
         weight = s.kind === 'value' || s.kind === 'type' ? 14 : 26;
         if (still.length) {
