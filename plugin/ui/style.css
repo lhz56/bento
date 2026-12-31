@@ -571,6 +571,177 @@ code {
   overflow-wrap: anywhere;
 }
 
+/* a rule of yours: one press on a change */
+.keep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  font-size: 14.5px;
+  font-weight: 620;
+  color: var(--ink-2);
+}
+.hero .keep {
+  margin-top: 16px;
+}
+.keep > span:empty {
+  display: none;
+}
+.keep button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px 0 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  font-size: 14.5px;
+  font-weight: 660;
+  color: var(--ink);
+}
+.keep button:hover {
+  border-color: var(--ink-3);
+}
+.keep button[aria-pressed='true'] {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.keep small {
+  flex-basis: 100%;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.rules {
+  display: grid;
+  gap: 6px;
+}
+.rules li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 8px 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.rules .i {
+  flex: none;
+  margin-top: 3px;
+  color: var(--ok);
+}
+.rules .broken .i-x {
+  color: var(--hot);
+}
+.rules .changed .i,
+.rules .drop .i {
+  color: var(--ink-3);
+}
+.rules .what {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.rules b {
+  font-weight: 640;
+  overflow-wrap: anywhere;
+}
+.rules .what > code {
+  font: 12.5px/1.5 var(--mono);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.rules small {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.rules .broken small {
+  color: var(--hot);
+  font-weight: 620;
+}
+.rules .drop {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.rules .drop .i {
+  margin: 0;
+}
+.rules .drop:hover {
+  background: var(--soft);
+}
+.story {
+  display: grid;
+}
+.story li {
+  position: relative;
+  padding: 0 0 14px 22px;
+}
+.story li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+.story li.commit::before {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 2px var(--ink-3);
+}
+.story li.miss::before {
+  background: var(--hot);
+}
+.story li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 20px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--line);
+}
+.story li > * {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  width: 100%;
+  text-align: left;
+}
+.story button:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.story b {
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+.story small {
+  font-size: 13px;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.story mark {
+  margin-top: 3px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: var(--hot-bg);
+  color: var(--hot);
+  font-size: 13px;
+  font-weight: 650;
+}
+.link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 620;
+}
+
 /* the one thing to look at first, said big */
 .hero {
   margin-top: 18px;

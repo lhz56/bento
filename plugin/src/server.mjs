@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import * as store from './store.mjs';
 import * as work from './work.mjs';
+import { drop, keep, offers } from './memory.mjs';
 
 export const VERSION = process.env.BENTO_V || '0.1.0';
 const INFO = path.join(store.HOME, 'server.json');
@@ -149,10 +150,22 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000, own = false }) {
           });
           return send(200, {
             ok: true,
-            carried:
-              Date.now() - (store.readJson(path.join(store.HOME, 'plugin.json'))?.at || 0) <
-              3 * 86400_000,
+            carried: carries(),
           });
+        }
+        // a rule of yours: one press on a change, and one to take it back
+        if (parts[0] === 'p' && (parts[2] === 'keep' || parts[2] === 'drop')) {
+          const p = store.project(parts[1]);
+          if (!p) return send(404, { error: 'No such project.' });
+          const rule =
+            parts[2] === 'keep'
+              ? await keep(p.id, {
+                  n: Number(data.n),
+                  card: String(data.card),
+                  side: data.side === 'was' ? 'was' : 'now',
+                })
+              : drop(p.id, String(data.rule));
+          return send(200, { rule: rule?.id, rules: work.rulesOf(p.id), carried: carries() });
         }
         return send(404, { error: 'Not here.' });
       }
@@ -193,13 +206,23 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000, own = false }) {
           const v = await work.view(id);
           // (its skyline, for the list of projects)
           store.writeJson(path.join(store.folderOf(id), 'mark.json'), work.skyline(v.files));
-          return send(200, v);
+          return send(200, { ...v, carried: carries() });
         }
         if (parts[2] === 't') {
           const n = Number(parts[3]);
           if (parts[4] === 'patch')
             return send(200, (await work.patch(id, n, url.searchParams.get('p') || '')) || {});
           const t = store.turn(id, n);
+          if (t)
+            for (const c of t.cards)
+              c.keep = offers(c).map(({ side, kind, name, asks, text, line }) => ({
+                side,
+                kind,
+                name,
+                asks,
+                text,
+                line,
+              }));
           return t ? send(200, t) : send(404, { error: 'That one isn’t kept any more.' });
         }
         if (parts[2] === 'picture' && /^(day|night)$/.test(parts[3])) {
@@ -208,6 +231,8 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000, own = false }) {
             ? send(200, fs.readFileSync(f), 'image/webp')
             : send(404, 'None yet.', 'text/plain');
         }
+        if (parts[2] === 'story')
+          return send(200, await work.storyOf(id, url.searchParams.get('p') || ''));
         if (parts[2] === 'file')
           return send(200, { text: await work.fileNow(id, url.searchParams.get('p') || '') });
       }
@@ -278,6 +303,9 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000, own = false }) {
     server.listen(p, '127.0.0.1');
   });
 }
+/** is the plugin at work in Claude Code, so what's chosen here travels with your next message? */
+const carries = () =>
+  Date.now() - (store.readJson(path.join(store.HOME, 'plugin.json'))?.at || 0) < 3 * 86400_000;
 const drawn = (id, k) => {
   try {
     return Math.round(fs.statSync(path.join(store.folderOf(id), `city-${k}.webp`)).mtimeMs);

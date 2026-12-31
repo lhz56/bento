@@ -6,6 +6,7 @@ Write for learners, not for developers.
 ## Unreleased
 
 - **My projects**: see the code you work on with Claude Code or Codex as a small city, every file a block. Turn it on with one press, and it keeps up by itself: each time your agent finishes, what it changed stands out, what its summary left out is orange, and a line runs to what that touches. It works by reading the logs those agents keep on your computer. No AI is used, and nothing is sent anywhere.
+- **It remembers what matters to you**: press *Always keep it at 8* on a change, and if one ever breaks that, it’s the first thing you see. Open any file for its story: what you asked, what really changed, and what you weren’t told.
 - **Each walkthrough has its own link** (in your browser), like takeitapart.app/try/map/, and sending it shows a picture of what it takes apart.
 - **“The fastest way” really finds one** (in your browser): drag two pins across the middle of Paris and watch it find the nearest roads, use its shortcuts and open them back up into streets. Turn the shortcuts off to see how much more it would have to check.
 - **“Name that song” really names one** (in your browser): see the picture it makes of a tune, the dots it keeps and the pairs it ties, then turn up a real café until it can’t tell any more. **Hear it** plays what it’s listening to.

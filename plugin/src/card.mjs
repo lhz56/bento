@@ -15,13 +15,15 @@ export function card(r) {
   const real = t.cards.filter((c) => c.level !== 'small');
   if (!real.length && !isPr) return null;
   const miss = real.filter((c) => t.unsaid.includes(c.id));
-  // what nobody told you comes first, then what's worth a look, then the rest
-  const order = [...miss, ...real.filter((c) => !miss.includes(c))];
+  // what breaks a rule of yours comes first, then what nobody told you, then what's worth a look, then the rest
+  const broke = real.filter((c) => c.rule);
+  const order = [...new Set([...broke, ...miss, ...real])];
   const rows = order.slice(0, isPr ? 5 : 3).map((c) => ({
     text: cut(plain(c.title)),
     at: `${c.p}:${c.line}`,
     unsaid: miss.includes(c),
     look: c.level === 'look',
+    rule: c.rule ? plain(c.rule.say) : '',
   }));
   return {
     project: project.name,
@@ -29,14 +31,18 @@ export function card(r) {
     n: t.n,
     name: isPr ? (t.pr?.number ? `Pull request #${t.pr.number}` : `Branch ${t.branch}`) : 'Bento',
     title: real.length ? things(real.length) : 'Nothing that changes how it works',
-    miss: !miss.length
-      ? ''
-      : isPr
-        ? `${miss.length} not in ${t.told === 'commits' ? 'its commit messages' : 'its description'}`
-        : `${miss.length} your agent didn’t mention`,
+    miss: broke.length
+      ? broke.length === 1
+        ? 'breaks your rule'
+        : `${broke.length} break your rules`
+      : !miss.length
+        ? ''
+        : isPr
+          ? `${miss.length} not in ${t.told === 'commits' ? 'its commit messages' : 'its description'}`
+          : `${miss.length} your agent didn’t mention`,
     // (worth saying too: somebody who reads only the description has the whole story)
     all:
-      isPr && t.told === 'branch' && t.heard && real.length && !miss.length
+      isPr && t.told === 'branch' && t.heard && real.length && !miss.length && !broke.length
         ? 'all in its description'
         : '',
     rows,
@@ -47,9 +53,12 @@ export function card(r) {
     sky: t.sky || [],
     pr: t.pr || null,
     // (offered only for what nobody mentioned: a question about everything would be noise)
-    ask: miss[0]
-      ? `${isPr ? 'The pull request' : 'You'} didn’t mention this: ${cut(plain(miss[0].title))} (${miss[0].p}:${miss[0].line}). Why, and did you mean to?`
-      : '',
+    ask: broke[0]
+      ? `That breaks a rule of mine. ${plain(broke[0].rule.say)} (${broke[0].p}:${broke[0].line}). Put it back, unless I asked for this.`
+      : miss[0]
+        ? `${isPr ? 'The pull request' : 'You'} didn’t mention this: ${cut(plain(miss[0].title))} (${miss[0].p}:${miss[0].line}). Why, and did you mean to?`
+        : '',
+    act: broke[0] ? 'Put it back' : 'Ask why',
   };
 }
 
@@ -65,7 +74,7 @@ export function asText(c, url) {
     `◧ ${c.name === 'Bento' ? 'Bento · ' : ''}${head}`,
     ...c.rows.map(
       (r) =>
-        `  ${r.unsaid || r.look ? '●' : '·'} ${r.text}  ${r.at}${r.unsaid && c.rows.some((x) => !x.unsaid) ? '  ← not mentioned' : ''}`,
+        `  ${r.unsaid || r.look ? '●' : '·'} ${r.text}  ${r.at}${r.rule ? '  ← breaks your rule' : r.unsaid && c.rows.some((x) => !x.unsaid) ? '  ← not mentioned' : ''}`,
     ),
     ...(c.rest > 0 ? [`    and ${c.rest} more`] : []),
     `  See it: ${url}`,
@@ -80,12 +89,18 @@ export function asNote(c, t, url, drawn) {
   const out = [
     `Bento compared this branch with ${t.base || 'its base'} by reading the code: ${c.files} files, +${c.plus} −${c.minus}.`,
   ];
+  const broke = c.rows.filter((r) => r.rule);
+  if (broke.length)
+    out.push(
+      `Against the user’s own rules:\n${broke.map((r) => `- ${r.text} (${r.at}). Their rule: ${r.rule}.`).join('\n')}\nSay so first, and offer to put it back.`,
+    );
   if (missing.length) out.push(`Not in ${told}:\n${list(missing)}`);
   if (drawn) {
-    if (!missing.length) return '';
-    out.push(
-      'The user can see this list. In your reply, say in one plain sentence why each of these is there and whether you meant it, and offer to add it to the description. Don’t change the description unless they say so.',
-    );
+    if (!missing.length && !broke.length) return '';
+    if (missing.length)
+      out.push(
+        'The user can see this list. In your reply, say in one plain sentence why each of these is there and whether you meant it, and offer to add it to the description. Don’t change the description unless they say so.',
+      );
   } else {
     const others = c.rows.filter((r) => !r.unsaid);
     if (others.length)

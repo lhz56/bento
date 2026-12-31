@@ -45,6 +45,8 @@ It follows who relies on what in JavaScript, TypeScript, Python and Go. In other
 ## Your code stays with you
 
 - Everything runs on your computer. Bento sends nothing anywhere, and counts nothing.
+- It remembers. Press **Always keep it at 8** on a change, and Claude is told before it starts work. If a later change breaks that rule, it's the first thing you see. Only things that can be read off the code can be kept: a value with a name, or a check.
+- Every file has its story: what you asked, what really changed, and what you weren't told.
 - It never changes your project or its Git history. It keeps its own small memory of recent versions in `~/.bento`. Delete that folder and it's gone.
 - It leaves out what your `.gitignore` does, plus `.env` files, keys and certificates.
 - Its page is only on your computer, and only opens from the link it gives you.
@@ -53,6 +55,6 @@ It follows who relies on what in JavaScript, TypeScript, Python and Go. In other
 
 ## With other agents
 
-Any agent that speaks MCP can use its four tools: `open_project`, `what_changed`, `explain_changes` and `who_uses`. Point it at `node <this folder>/dist/bento.mjs mcp`. For a whole branch, `what_changed` takes `since: "branch"`. The card that appears by itself needs Claude Code; the Bento app follows Codex too.
+Any agent that speaks MCP can use its five tools: `open_project`, `what_changed`, `explain_changes`, `who_uses` and `project_memory`. Point it at `node <this folder>/dist/bento.mjs mcp`. For a whole branch, `what_changed` takes `since: "branch"`. The card that appears by itself needs Claude Code; the Bento app follows Codex too.
 
 MIT licensed. Made by [Lin Zaw](https://github.com/lhz56), part of [Bento](https://takeitapart.app).

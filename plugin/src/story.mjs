@@ -1047,9 +1047,12 @@ export function headline(t, told = 'turn') {
   const quiet = t.cards.find((c) => t.unsaid.includes(c.id));
   const plain = (s) => s.replace(/`/g, '');
   const n = plural(real.length, 'change');
+  const broke = real.find((c) => c.rule);
+  if (broke) return `${n}. This breaks your rule: ${plain(broke.title)}`;
   if (quiet)
     return `${n}. ${t.unsaid.length} ${told === 'turn' ? 'your agent didn’t mention' : `not in ${TOLD[told]}`}: ${plain(quiet.title)}`;
   const top = t.cards[0];
+  if (top.mended) return `${n}. Back to your rule: ${plain(top.title)}`;
   return top.level === 'look'
     ? `${n}. Worth a look: ${plain(top.title)}`
     : `${n}. The main one: ${plain(top.title)}`;

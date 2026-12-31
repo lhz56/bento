@@ -20,6 +20,7 @@ type Card = {
   sky: [string, number, number][];
   pr: { url: string; number: number } | null;
   ask: string;
+  act?: string;
 };
 
 const WARM = '#ff8a5b';
@@ -149,7 +150,11 @@ function draw($: EngineInterface, e: any, card: Card, close?: () => void) {
               }}
             />
             {card.ask && (
-              <Button key="ask" label="Ask why" onPress={() => $.prompt.fill({ text: card.ask })} />
+              <Button
+                key="ask"
+                label={card.act ?? 'Ask why'}
+                onPress={() => $.prompt.fill({ text: card.ask })}
+              />
             )}
             {close && <Button key="hide" label="Hide" onPress={close} />}
           </Box>

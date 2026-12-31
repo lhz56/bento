@@ -166,6 +166,42 @@ test('a note from the page goes with your next message, once', async () => {
   );
   assert.equal(hook('prompt', { prompt: 'next' }), null);
 });
+test('one press keeps a rule: your agent knows it, and hears when it’s broken', async () => {
+  const o = new URL(url).origin;
+  const h = { cookie, 'x-bento': '1' };
+  const id = JSON.parse((await get(`${o}/api/projects`, { cookie })).body)[0].id;
+  const t = JSON.parse((await get(`${o}/api/p/${id}/t/1`, { cookie })).body);
+  const c = t.cards.find((x) => /check is gone/.test(x.title));
+  assert.deepEqual(
+    c.keep.map((x) => [x.side, x.kind]),
+    [['was', 'check']],
+  );
+  const body = JSON.stringify({ n: 1, card: c.id, side: 'was' });
+  assert.equal((await get(`${o}/api/p/${id}/keep`, { cookie }, 'POST', body)).status, 403);
+  const got = JSON.parse((await get(`${o}/api/p/${id}/keep`, h, 'POST', body)).body);
+  assert.equal(got.rules[0].how, 'broken');
+  assert.match(
+    hook('prompt', { prompt: 'go on' }).hookSpecificOutput.additionalContext,
+    /Keep this check in `charge`.*It’s gone now: put it back/,
+  );
+  assert.equal(hook('prompt', { prompt: 'go on' }), null);
+  // (its history was cut short: it's told once more)
+  hook('start', { source: 'compact' });
+  assert.match(
+    hook('prompt', { prompt: 'go on' }).hookSpecificOutput.additionalContext,
+    /Keep this check/,
+  );
+  const story = JSON.parse((await get(`${o}/api/p/${id}/story?p=src/pay.js`, { cookie })).body);
+  assert.ok(story.some((x) => /A check is gone/.test(x.what) && x.miss));
+  const none = JSON.parse(
+    (await get(`${o}/api/p/${id}/drop`, h, 'POST', JSON.stringify({ rule: got.rule }))).body,
+  );
+  assert.deepEqual(none.rules, []);
+  assert.match(
+    hook('prompt', { prompt: 'go on' }).hookSpecificOutput.additionalContext,
+    /none now/,
+  );
+});
 test('the tools answer an agent: what changed, against what it said', async () => {
   const c = spawn(process.execPath, [B, 'mcp'], { env, cwd: app });
   const got = new Map();
@@ -183,7 +219,7 @@ test('the tools answer an agent: what changed, against what it said', async () =
     return got.get(id);
   };
   assert.equal((await ask(1, 'initialize', {})).serverInfo.name, 'bento');
-  assert.equal((await ask(2, 'tools/list', {})).tools.length, 4);
+  assert.equal((await ask(2, 'tools/list', {})).tools.length, 5);
   const t = (
     await ask(3, 'tools/call', {
       name: 'what_changed',
@@ -204,6 +240,11 @@ test('the tools answer an agent: what changed, against what it said', async () =
       .text,
     /1 import it: src\/cart\.js/,
   );
+  const past = (
+    await ask(6, 'tools/call', { name: 'project_memory', arguments: { question: 'the cart' } })
+  ).content[0].text;
+  assert.match(past, /no rules here/);
+  assert.match(past, /src\/cart\.js/);
   c.stdin.end();
 });
 test('stopped halfway, then asked again: nothing done in between is lost', () => {

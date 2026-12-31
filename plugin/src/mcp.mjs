@@ -1,4 +1,4 @@
-// Bento's tools for your agent (the Model Context Protocol, over stdin and stdout). Four of them, and each answers in
+// Bento's tools for your agent (the Model Context Protocol, over stdin and stdout). Five of them, and each answers in
 // a few plain lines with file and line numbers, so what the agent tells you can be checked.
 import readline from 'node:readline';
 import * as store from './store.mjs';
@@ -117,6 +117,32 @@ const TOOLS = [
       title: 'Who relies on this file',
     },
   },
+  {
+    name: 'project_memory',
+    title: 'What this project remembers',
+    description:
+      'The user’s own rules for this code (values and checks they chose to keep, and whether each still holds), and the story of a part: what was asked, what really changed there and what wasn’t mentioned to them. Call it before changing a part you haven’t worked on in this session, and for “why is this like this” or “what happened to this file”. Reads only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        folder: {
+          type: 'string',
+          description: 'Absolute path of the project. The current folder if left out.',
+        },
+        path: { type: 'string', description: 'A file, from the project’s top folder.' },
+        question: {
+          type: 'string',
+          description: 'Or what the work is about, in a few words: Bento finds the files.',
+        },
+      },
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+      title: 'What this project remembers',
+    },
+  },
 ];
 const plain = (s) => String(s || '').replace(/`/g, '');
 
@@ -127,7 +153,7 @@ export function digest(t, url) {
   const show = t.cards.filter((c) => c.level !== 'small').slice(0, 14);
   for (const c of show)
     out.push(
-      `${c.id}. ${c.level === 'look' ? 'WORTH A LOOK: ' : ''}${plain(c.title)}${c.more ? ` — ${plain(c.more)}` : ''} (${c.p}:${c.line}${c.users?.length ? `; used by ${c.users.length} files` : ''})${c.said === false && t.unsaid.includes(c.id) ? ` [not in ${t.kind === 'branch' ? (t.told === 'commits' ? 'the commit messages' : 'the description') : 'the summary'}]` : ''}`,
+      `${c.id}. ${c.rule ? `BREAKS THE USER’S RULE (${plain(c.rule.say)}): ` : c.level === 'look' ? 'WORTH A LOOK: ' : ''}${plain(c.title)}${c.more ? ` — ${plain(c.more)}` : ''} (${c.p}:${c.line}${c.users?.length ? `; used by ${c.users.length} files` : ''})${c.said === false && t.unsaid.includes(c.id) ? ` [not in ${t.kind === 'branch' ? (t.told === 'commits' ? 'the commit messages' : 'the description') : 'the summary'}]` : ''}`,
     );
   const rest = t.cards.length - show.length;
   if (rest > 0) out.push(`And ${rest} smaller.`);
@@ -219,6 +245,16 @@ export function mcp(self) {
         ? `${one.length} import it: ${one.slice(0, 40).join(', ')}${one.length > 40 ? '…' : ''}\n${two.length} more, one step further${two.length ? `: ${two.slice(0, 20).join(', ')}${two.length > 20 ? '…' : ''}` : ''}`
         : 'No file imports it, as far as Bento can follow (it follows imports in JavaScript, TypeScript, Python and Go).';
     }
+    if (name === 'project_memory') {
+      const root = store.rootOf(cwd);
+      if (!root) throw new Error('That isn’t a project folder.');
+      store.touch(root);
+      return work.recall({
+        root,
+        p: String(a.path || '').replace(/^\.?\//, ''),
+        question: String(a.question || '').slice(0, 600),
+      });
+    }
     throw Object.assign(new Error(`No tool called ${name}.`), { code: -32602 });
   };
   const rl = readline.createInterface({ input: process.stdin });
@@ -238,7 +274,7 @@ export function mcp(self) {
           capabilities: { tools: {} },
           serverInfo: { name: 'bento', title: 'Bento', version: VERSION },
           instructions:
-            'Bento shows people their own project and what changed in it. Use open_project for "show me this project" or "how does this work". Use what_changed for "what did you change", "review this", or before a commit; with since "branch" for a pull request; quote its file and line, and say plainly anything it marks as not in the summary. It reads code on this computer and sends nothing anywhere.',
+            'Bento shows people their own project and what changed in it. Use open_project for "show me this project" or "how does this work". Use what_changed for "what did you change", "review this", or before a commit; with since "branch" for a pull request; quote its file and line, and say plainly anything it marks as not in the summary, and first anything that breaks a rule of the user’s. Use project_memory before changing a part you don’t know yet. It reads code on this computer and sends nothing anywhere.',
         });
       else if (m.method === 'ping') reply({});
       else if (m.method === 'tools/list') reply({ tools: TOOLS });

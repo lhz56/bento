@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as store from './store.mjs';
 import * as snap from './snap.mjs';
+import * as mem from './memory.mjs';
 import { headline, tell } from './story.mjs';
 import { hide, holdsSecret, kindOf } from './change.mjs';
 import * as coreNs from '../../electron/atlas-core.cjs';
@@ -164,6 +165,7 @@ export async function finish({ cwd, session, words = '' }) {
   if (both) t.words = hide(String(words || '').slice(0, 4000));
   if (store.turn(id, 0)?.kind === 'now') store.dropTurn(id, 0);
   store.saveTurn(id, t);
+  mem.remember(id, t);
   await snap.keep(id, `a${n}`, open.tree);
   await snap.keep(id, `b${n}`, at.tree);
   const p = store.touch(root, { turns: n });
@@ -211,6 +213,15 @@ export async function compare({
     was: (p) => was.get(p) ?? null,
     now: (p) => now.get(p) ?? null,
     words,
+  });
+  // (held against your own rules: what breaks one comes before everything else)
+  mem.judge(id, story, {
+    files,
+    was: (p) => was.get(p) ?? null,
+    now: (p) => now.get(p) ?? null,
+    read: (p) => now.get(p) ?? get(p),
+    all: facts.files.filter((f) => f.lang).map((f) => f.p),
+    settle: kind === 'turn' && n > 0,
   });
   store.writeJson(path.join(store.folderOf(id), 'mark.json'), skyline(facts.files));
   return {
@@ -557,7 +568,56 @@ export async function view(id) {
     tour,
     stack,
     turns: turnsOf(id),
+    rules: mem.rules(id, get),
   };
+}
+/** your rules, as they stand in the files now */
+export const rulesOf = (id) => mem.rules(id, readAt(store.project(id).root));
+/** the story of one part */
+export const storyOf = async (id, p) => {
+  const root = store.project(id)?.root;
+  return root && (await read(id, root)).all.includes(p) ? mem.story(id, root, p) : [];
+};
+/** what your agent should know before it starts: your rules, and the story of what you're asking about */
+export async function brief({ cwd, session, prompt }) {
+  const root = store.rootOf(cwd);
+  if (!root) return '';
+  const id = store.idOf(root);
+  // (only what was read already: nobody waits for a first look at their project here)
+  const facts = store.readJson(path.join(store.folderOf(id), 'read.json'))?.facts;
+  const paths = (facts?.files || []).filter((f) => f.lang && !f.vendored).map((f) => f.p);
+  return mem.brief(id, root, { session, prompt: clean(prompt), read: readAt(root), paths });
+}
+/** the memory of one part, or of the whole project, for an agent that asks */
+export async function recall({ root, p = '', question = '' }) {
+  const id = store.idOf(root);
+  const { facts } = await read(id, root);
+  const paths = facts.files.filter((f) => f.lang && !f.vendored).map((f) => f.p);
+  const list = rulesOf(id);
+  const out = [
+    list.length
+      ? `The user’s own rules for this code:\n${list.map(mem.ruleLine).join('\n')}`
+      : 'The user has set no rules here.',
+  ];
+  const which = p ? [p] : question ? mem.about(question, paths).slice(0, 4) : [];
+  if (p && !facts.files.some((f) => f.p === p)) out.push(`${p} isn’t a file Bento read here.`);
+  for (const q of which) {
+    const l = await mem.story(id, root, q);
+    if (l.length) out.push(`The story of ${q}:\n${l.slice(0, 12).map(mem.storyLine).join('\n')}`);
+    else out.push(`Nothing is known of what happened in ${q} before.`);
+  }
+  if (!which.length) {
+    const last = turnsOf(id)
+      .filter((t) => t.kind === 'turn' && t.headline)
+      .slice(-8)
+      .reverse();
+    if (last.length)
+      out.push(
+        `The last requests:\n${last.map((t) => mem.storyLine({ at: t.at, ask: t.prompt, what: t.headline })).join('\n')}`,
+      );
+    if (question) out.push('No file’s name matches those words: pass a path to read its story.');
+  }
+  return out.join('\n\n');
 }
 /** the project in its own words: the first real sentence of its readme, or what its manifest says */
 function about(facts) {
@@ -599,6 +659,7 @@ export const turnsOf = (id) =>
       headline: t.headline,
       look: t.look,
       unsaid: t.unsaid?.length || 0,
+      broke: t.broke?.length || 0,
       heard: t.heard,
       files: t.totals.files,
       lines: t.totals.lines,

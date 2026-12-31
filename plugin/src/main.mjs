@@ -14,6 +14,7 @@ import { hasGit, looking, started } from './snap.mjs';
 import { VERSION, link, serve, show } from './server.mjs';
 import { digest, look, mcp } from './mcp.mjs';
 import { pullRequest } from './pr.mjs';
+import { untold } from './memory.mjs';
 import { watch } from './watch.mjs';
 import { asNote, asText, card } from './card.mjs';
 
@@ -65,19 +66,30 @@ async function hook() {
     }
     if (!p) return;
     const out = {};
+    // your rules, and what happened before in the parts you're asking about: known before it starts
+    const know = await work.brief({ cwd, session, prompt: j.prompt }).catch(() => '');
     // something you sent from Bento's page goes along with your next message
     const file = path.join(store.folderOf(id), 'note.json');
     const note = store.readJson(file);
-    if (note?.text && Date.now() - note.at < 24 * 3600_000) {
+    const own = note?.text && Date.now() - note.at < 24 * 3600_000;
+    if (own) fs.rmSync(file, { force: true });
+    if (own || know)
       out.hookSpecificOutput = {
         hookEventName: 'UserPromptSubmit',
-        additionalContext: `From Bento, chosen by the user on its page:\n${note.text}`,
+        additionalContext: [
+          own && `From Bento, chosen by the user on its page:\n${note.text}`,
+          know,
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
       };
-      fs.rmSync(file, { force: true });
-    }
     if (isNew && !process.env.BENTO_DRAWS)
       out.systemMessage = `◧ Bento can see ${p.name} now. Your city: ${await link(`/p/${p.id}`, self)}`;
     if (Object.keys(out).length) process.stdout.write(JSON.stringify(out));
+  } else if (what === 'start') {
+    // (a session that begins, is opened again, or had its history cut short is told what it needs once more)
+    const root = store.rootOf(cwd);
+    if (root && store.project(store.idOf(root))) untold(store.idOf(root), session);
   } else if (what === 'pr') {
     // your agent opened a pull request: the whole branch, held against what its description says
     const pr = await pullRequest({ ...j, cwd });
