@@ -25,6 +25,8 @@ You need Node 18 or later and Git. There is no account, no key and no setup.
 
 - **After each request:** what changed, what matters most, and what your agent's summary left out. When it left something out, the question to ask is waiting in your prompt: press Tab.
 - **When it opens a pull request:** the whole branch, held against its description. Your agent is told what the description leaves out, says why it's there, and offers to add it. Bento never writes to the pull request itself.
+- **It remembers.** Press *Always keep it at 8* on a change, and Claude is told before it starts work. If a later change breaks that, it's the first thing you see. You can keep a value that has a name, or a check.
+- **Every file has its story:** what you asked, what really changed, and what you weren't told.
 - **`/bento`** Your project as a city, and a short walk through how it works. It uses no turn.
 - **`/bento:changes`** Claude goes through the changes with you, in plain words, checked against the code.
 
@@ -45,12 +47,11 @@ It follows who relies on what in JavaScript, TypeScript, Python and Go. In other
 ## Your code stays with you
 
 - Everything runs on your computer. Bento sends nothing anywhere, and counts nothing.
-- It remembers. Press **Always keep it at 8** on a change, and Claude is told before it starts work. If a later change breaks that rule, it's the first thing you see. Only things that can be read off the code can be kept: a value with a name, or a check.
-- Every file has its story: what you asked, what really changed, and what you weren't told.
 - It never changes your project or its Git history. It keeps its own small memory of recent versions in `~/.bento`. Delete that folder and it's gone.
 - It leaves out what your `.gitignore` does, plus `.env` files, keys and certificates.
 - Its page is only on your computer, and only opens from the link it gives you.
 - When you use `/bento:open` or `/bento:changes`, or when Claude opens a pull request, what Bento found goes to Claude, as anything Claude reads does.
+- Your rules, and a few lines on what happened before in the files you're asking about, go to Claude along with your message. That's how it knows them.
 - To read a pull request's description, it asks `gh`, the GitHub command your agent has just used.
 
 ## With other agents
