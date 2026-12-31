@@ -12,9 +12,12 @@ import {
   detectStack,
   displayName,
   guessRole,
+  langColor,
   mainLanguage,
   setDupes,
 } from '../../src/atlas/analyze.js';
+
+import { ICONS } from '../../src/atlas/icons.js';
 
 const core = /** @type {any} */ (coreNs).default?.analyzeFiles
   ? /** @type {any} */ (coreNs).default
@@ -518,6 +521,7 @@ export async function view(id) {
     vendored: !!f.vendored,
     name: displayName(f.p),
     role: guessRole(f) || '',
+    color: f.lang ? langColor(f.lang) : '',
   }));
   const entries = facts.entries || [];
   const tour = guidedTour({ ...facts, entries }).map((s) => {
@@ -534,7 +538,13 @@ export async function view(id) {
   const stack = detectStack(facts)
     .filter((x) => !x.workshop)
     .slice(0, 10)
-    .map((x) => ({ id: x.id, name: x.name, what: x.what, slug: x.slug }));
+    .map((x) => ({
+      id: x.id,
+      name: x.name,
+      what: x.what,
+      icon: ICONS[x.slug] || null,
+      used: x.used || [],
+    }));
   return {
     project: { id, name: p.name, copy: p.copy, root: p.root, at: p.at },
     now: working(id),

@@ -138,13 +138,15 @@ try {
   await page.locator('.side-dot').waitFor({ state: 'detached' });
   await city.getByText('A check is gone').first().waitFor({ timeout: 15_000 });
   await city.locator('.shelf a').first().click();
-  await city.getByText('One change isn’t in your agent’s summary.').waitFor({ timeout: 20_000 });
+  await city
+    .getByRole('heading', { name: 'Claude left one thing out.' })
+    .waitFor({ timeout: 20_000 });
   await page.waitForTimeout(shots ? 6000 : 1200);
   await shot('city');
   step('the project: what changed, and what the agent didn’t say');
 
-  await city.locator('.card .head').first().click();
-  await city.getByRole('button', { name: 'Ask my agent' }).click();
+  assert.ok(await city.locator('.bld.hot').count(), 'what needs a look is orange in the city');
+  await city.getByRole('button', { name: 'Ask why' }).click();
   await city.getByText('Copied. Paste it to your agent').waitFor();
   step('a question for the agent, ready to paste');
 

@@ -6,9 +6,9 @@ When Claude finishes, or opens a pull request, a small card appears in your sess
 
 ![A card in the terminal: Pull request #12, 2 things changed, 1 not in its description. A check is gone from charge.](media/session.png)
 
-Type `/bento`, and your project is a city. Every building is a file. What changed is lit up, with lines running to everything that relies on it.
+Type `/bento`, and your project is a city. Every block is a file, taller for more code. What needs a look is orange, with lines running to what relies on it, and everything else steps back.
 
-![The project as a city at night, the changed building lit, and a panel saying one change isn’t in the description](media/city.jpg)
+![The project as a small, pale city with one orange block labelled 8 to 4, and a panel saying Claude left one thing out: the minimum password length went from 8 to 4](media/city.jpg)
 
 ## Install
 

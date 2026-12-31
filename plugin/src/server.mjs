@@ -132,7 +132,7 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000, own = false }) {
             !/^(day|night)$/.test(parts[3])
           )
             return send(400, { error: 'No.' });
-          fs.writeFileSync(path.join(store.folderOf(parts[1]), `${parts[3]}.webp`), body, {
+          fs.writeFileSync(path.join(store.folderOf(parts[1]), `city-${parts[3]}.webp`), body, {
             mode: 0o600,
           });
           return send(200, { ok: true });
@@ -203,7 +203,7 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000, own = false }) {
           return t ? send(200, t) : send(404, { error: 'That one isn’t kept any more.' });
         }
         if (parts[2] === 'picture' && /^(day|night)$/.test(parts[3])) {
-          const f = path.join(store.folderOf(id), `${parts[3]}.webp`);
+          const f = path.join(store.folderOf(id), `city-${parts[3]}.webp`);
           return fs.existsSync(f)
             ? send(200, fs.readFileSync(f), 'image/webp')
             : send(404, 'None yet.', 'text/plain');
@@ -280,7 +280,7 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000, own = false }) {
 }
 const drawn = (id, k) => {
   try {
-    return Math.round(fs.statSync(path.join(store.folderOf(id), `${k}.webp`)).mtimeMs);
+    return Math.round(fs.statSync(path.join(store.folderOf(id), `city-${k}.webp`)).mtimeMs);
   } catch {
     return 0;
   }

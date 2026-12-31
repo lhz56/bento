@@ -72,6 +72,7 @@ const ICON = {
   home: 'M4 5h7v14H4zM13 5h7v6h-7zM13 13h7v6h-7z',
   eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   x: 'M6 6l12 12M18 6L6 18',
+  to: 'M3 12h17M14 6l6 6-6 6',
 };
 const icon = (n, s = 18) => {
   const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -216,7 +217,7 @@ const skyline = (mark) => {
 async function open(id, n) {
   if (S.v?.project.id !== id) {
     S.city?.end();
-    S = { page: 'project', tab: 'changes', deep: store.get('deep', '0') === '1' };
+    S = { page: 'project', tab: 'changes' };
     app.replaceChildren(h('div.wait', {}, LOGO(), h('p', {}, 'Reading your project…')));
     S.v = await api(`p/${id}`);
     frame();
@@ -234,13 +235,8 @@ async function open(id, n) {
 function frame() {
   const { v } = S;
   document.title = `${v.project.name} · Bento`;
-  const stage = h('div.stage', {
-    role: 'img',
-    'aria-label': `${v.project.name} as a city: ${v.totals.code} files`,
-  });
-  const over = h('div.over');
+  const stage = h('div.stage');
   const tip = h('div.tip', { hidden: true });
-  S.over = over;
   S.tip = tip;
   S.panel = h('section.panel', { 'aria-live': 'polite' });
   S.line = h('nav.line', { 'aria-label': 'Your requests' });
@@ -249,7 +245,6 @@ function frame() {
       'div.project',
       {},
       stage,
-      over,
       tip,
       h(
         'header.bar',
@@ -272,21 +267,21 @@ function frame() {
         ),
       ),
       S.panel,
+      (S.key = h('p.legend')),
       S.line,
     ),
   );
   try {
-    S.city = new City(stage, { onHover: hover, onPick: pick, onMove: place });
+    S.city = new City(stage, { onHover: hover, onPick: pick });
     inset();
-    S.city.build(v, { keep: new Set(v.turns.flatMap((t) => t.touched)) });
+    S.city.build(v, { keep: new Set(v.turns.at(-1)?.touched) });
     window.__city = S.city;
     keepPicture();
   } catch (e) {
     console.error(e);
-    stage.append(h('p.nogl', {}, 'This browser can’t draw the city, so here is everything else.'));
+    stage.append(h('p.nogl', {}, 'The city can’t be drawn here, so here is everything else.'));
     S.city = null;
   }
-  S.pins = [];
   who();
 }
 /** its name, and whether an agent is in it right now */
@@ -307,44 +302,7 @@ function inset() {
 }
 addEventListener('resize', inset);
 
-/** labels stay over what they name */
-function place() {
-  const set = (el, xy) => {
-    el.style.display = xy ? '' : 'none';
-    if (xy) el.style.transform = `translate(${xy[0].toFixed(1)}px, ${xy[1].toFixed(1)}px)`;
-  };
-  // labels never cover each other: the ones behind stand higher
-  const taken = [];
-  const all = (S.pins || []).map((p) => [p, S.city.spot(p.dataset.p)]);
-  for (const [p, xy] of all.sort((a, b) => (b[1]?.[1] || 0) - (a[1]?.[1] || 0))) {
-    set(p, xy);
-    if (!xy) continue;
-    p.wide ||= p.firstChild.offsetWidth + 8;
-    let up = 0;
-    while (
-      up < 260 &&
-      taken.some(
-        (r) => Math.abs(r[0] - xy[0]) < (r[2] + p.wide) / 2 && Math.abs(r[1] - (xy[1] - up)) < 37,
-      )
-    )
-      up += 6;
-    taken.push([xy[0], xy[1] - up, p.wide]);
-    p.style.setProperty('--up', `${up}px`);
-  }
-}
-function pins(list) {
-  for (const p of S.pins || []) p.remove();
-  S.pins = list.map(({ p, text, hot, on }) => {
-    const el = h(
-      'button.pin',
-      { 'data-p': p, class: `pin${hot ? ' hot' : ''}${on ? ' on' : ''}`, onclick: () => pick(p) },
-      h('span', {}, say(text)),
-    );
-    S.over.append(el);
-    return el;
-  });
-  place();
-}
+const pins = (list) => S.city?.pins(list);
 function hover(f) {
   const { tip } = S;
   if (!f) return void (tip.hidden = true);
@@ -377,36 +335,17 @@ const back = () => {
 };
 
 // ---------------------------------------------------------------- one request
-async function show(n, { first, quiet } = {}) {
+async function show(n, { first } = {}) {
   const { v } = S;
   S.t = await api(`p/${v.project.id}/t/${n}`);
-  const only = S.t.cards.filter((c) => c.level !== 'small');
-  Object.assign(S, {
-    n,
-    card: only.length === 1 ? only[0].id : null,
-    file: null,
-    tab: 'changes',
-    quiet: quiet || false,
-  });
+  Object.assign(S, { n, card: null, all: false, file: null, tab: 'changes' });
   if (!first) history.replaceState(null, '', `/p/${v.project.id}/${n}`);
   timeline();
   panel();
-  const city = S.city;
-  if (!city) return;
-  const start = () => {
-    city.play(S.t, { quick: quiet });
-    const real = S.t.cards.filter((c) => c.level !== 'small');
-    const at = (real.length ? real : S.t.cards).slice(0, 6).map((c) => c.p);
-    if (at.length) city.visit(at);
-    setTimeout(marks, still ? 0 : 950);
-  };
-  // (the first time, let the city go up before anything happens in it)
-  pins([]);
-  if (S.met || still) start();
-  else setTimeout(start, 1700);
-  S.met = true;
+  look();
 }
 const nub = (c) => {
+  if (/^New file/.test(c.title)) return 'New file';
   const f = c.facts?.[0];
   const went = /went from (.+) to (.+?)(?: \(|$)/.exec(c.title);
   if (went && went[1].length + went[2].length < 22) return `${went[1]} → ${went[2]}`;
@@ -436,35 +375,60 @@ const nub = (c) => {
           : `\`${c.name}\``)
   );
 };
-function marks() {
-  if (!S.t || S.tab !== 'changes') return;
-  const seen = new Set();
-  pins(
-    S.t.cards
-      .filter((c) => c.level !== 'small' && !seen.has(c.p) && seen.add(c.p))
-      .slice(0, 5)
-      .map((c) => ({ p: c.p, text: nub(c), hot: c.level === 'look' })),
+/** the one thing to look at first */
+const star = (t = S.t) => {
+  const real = t.cards.filter((c) => c.level !== 'small');
+  return (
+    real.find((c) => c.level === 'look' && t.unsaid.includes(c.id)) ||
+    real.find((c) => t.unsaid.includes(c.id)) ||
+    real.find((c) => c.level === 'look') ||
+    null
   );
-}
+};
+/** who relies on it: on that very thing, else on its file */
+const usersOf = (c) => {
+  if (c.users?.length) return c.users;
+  const f = S.v.files.find((x) => x.p === c.p);
+  return f ? S.v.files.filter((x) => x.imp.includes(f.i)).map((x) => x.p) : [];
+};
+const linksOf = (c) => {
+  const left = new Set((c.behind || []).map((b) => b.p));
+  return [...new Set([...left, ...usersOf(c)])]
+    .filter((p) => p !== c.p)
+    .slice(0, 15)
+    .map((u) => [c.p, u, left.has(u)]);
+};
 /** the city shows what the panel is about */
 function look() {
   const { city, t } = S;
+  legend();
   if (!city) return;
-  if (S.tab === 'changes' && t) {
-    city.only([]);
-    city.play(t, { quick: true });
-    city.visit(
-      t.cards
-        .filter((c) => c.level !== 'small')
-        .slice(0, 6)
-        .map((c) => c.p),
-    );
-    marks();
-  } else {
-    city.clear();
-    city.home();
-    pins([]);
-  }
+  city.clear();
+  if (S.tab !== 'changes' || !t) return;
+  city.play(t);
+  const s = star();
+  const seen = new Set();
+  if (s) city.links(linksOf(s));
+  pins(
+    [s, ...t.cards.filter((c) => c.level !== 'small')]
+      .filter((c) => c && !seen.has(c.p) && seen.add(c.p))
+      .slice(0, 5)
+      .map((c) => ({ p: c.p, text: nub(c), hot: c === s || c.level === 'look' })),
+  );
+}
+/** how to read it, in one line */
+function legend() {
+  const lit = S.tab === 'changes' && S.t?.touched.length;
+  S.key.replaceChildren(
+    h('span', {}, 'Each block is a file. Taller means more code.'),
+    ...(lit
+      ? [
+          star() ? h('span', {}, h('i.hot'), 'look here') : '',
+          h('span', {}, h('i.new'), 'changed'),
+          h('span', {}, h('i'), 'not touched'),
+        ]
+      : []),
+  );
 }
 function focus(id) {
   const c = S.t.cards.find((x) => x.id === id) || S.groups?.get(id);
@@ -473,12 +437,9 @@ function focus(id) {
   S.file = null;
   panel();
   if (!S.card) return look();
-  const near = [c.p, ...(c.users || []), ...(c.behind || []).map((b) => b.p)];
-  S.city?.unlink();
-  S.city?.only(near);
-  // right up to it; to those left behind too, when there are any
-  S.city?.visit([c.p, ...(c.behind || []).map((b) => b.p)], { near: 1.15 });
-  S.city?.links(near.slice(1, 16).map((u) => [c.p, u, c.level === 'look']));
+  const to = linksOf(c);
+  S.city?.only([c.p, ...to.map((x) => x[1])]);
+  S.city?.links(to);
   pins([
     { p: c.p, text: c.list ? `\`${base(c.p)}\`` : nub(c), hot: c.level === 'look', on: true },
     ...(c.behind || [])
@@ -504,9 +465,9 @@ function keepPicture() {
   const { city, v } = S;
   if (!city) return;
   setTimeout(async () => {
-    if (S.city !== city || S.tour2 || document.hidden || city.jobs.size) return;
+    if (S.city !== city || document.hidden) return;
     savePicture(v.project.id, city, await city.picture().catch(() => null));
-  }, 5200);
+  }, 1500);
 }
 /** draws the cities you haven't opened yet, one at a time and out of sight, so the list shows every project as it is */
 const tried = new Set();
@@ -526,8 +487,8 @@ async function drawMissing(list) {
     try {
       const v = await api(`p/${p.id}`);
       document.body.append(stage);
-      city = new City(stage, { onHover() {}, onPick() {}, onMove() {} });
-      city.build(v, { keep: new Set(), grow: false });
+      city = new City(stage);
+      city.build(v);
       const blob = await city.picture();
       await savePicture(p.id, city, blob);
       const at = document.querySelector(`[data-id="${p.id}"] .sky`);
@@ -544,57 +505,11 @@ async function drawMissing(list) {
   drawing = false;
 }
 
-// ---- "Show me": one change after another, the camera going to each, its words under it
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function tell() {
-  const real = S.t.cards.filter((c) => c.level !== 'small');
-  const first = real.filter((c) => S.t.unsaid.includes(c.id));
-  const list = [...first, ...real.filter((c) => !first.includes(c))].slice(0, 5);
-  const me = (S.tour2 = {});
-  const cap = (S.cap = h('div.caption', { role: 'status' }));
-  app.querySelector('.project').append(cap);
-  for (let i = 0; i < list.length && S.tour2 === me; i++) {
-    const c = list[i];
-    S.card = null;
-    focus(c.id);
-    const words = c.plain || c.more;
-    cap.replaceChildren(
-      h(
-        'div',
-        { style: { '--k': i } },
-        S.t.unsaid.includes(c.id) ? h('mark', {}, told().missing) : null,
-        h('b', {}, say(c.title)),
-        words ? h('p', {}, say(words)) : null,
-      ),
-      h(
-        'ol',
-        {},
-        list.map((_, k) => h('li', { class: k === i ? 'on' : k < i ? 'past' : '' })),
-      ),
-    );
-    // (long enough to read)
-    const ms = 2600 + Math.min(4200, (c.title.length + (words || '').length) * 42);
-    cap.style.setProperty('--ms', `${ms}ms`);
-    for (let t = 0; t < ms && S.tour2 === me; t += 100) await wait(100);
-  }
-  if (S.tour2 === me) stop(true);
-}
-function stop(done) {
-  if (!S.tour2) return;
-  S.tour2 = null;
-  S.cap?.remove();
-  if (done) S.card = null;
-  S.keep = true;
-  panel();
-  S.keep = false;
-  if (done) look();
-}
-addEventListener('pointerdown', (e) => S.tour2 && !e.target.closest?.('.showme') && stop());
-
 function timeline() {
   const { v, line } = S;
   const list = v.turns.slice(-40);
-  if (!list.length) return line.replaceChildren();
+  if (list.length < 2) return line.replaceChildren();
   line.replaceChildren(
     h(
       'ol',
@@ -693,8 +608,9 @@ function changes() {
   const real = t.cards.filter((c) => c.level !== 'small');
   const small = t.cards.filter((c) => c.level === 'small');
   const quiet = t.unsaid.length;
-  const n = real.filter((c) => c.level === 'look');
-  let rest = real.filter((c) => c.level !== 'look');
+  const top = star();
+  const n = real.filter((c) => c.level === 'look' && c !== top);
+  let rest = real.filter((c) => c.level !== 'look' && c !== top);
   // (a lot at once is told file by file)
   const many = rest.length > 9;
   if (many) {
@@ -746,7 +662,9 @@ function changes() {
       ? h(
           'h2.miss',
           {},
-          `${quiet === 1 ? 'One change isn’t' : `${quiet} changes aren’t`} in ${by}.`,
+          by !== 'your agent’s summary'
+            ? `${quiet === 1 ? 'One change isn’t' : `${quiet} changes aren’t`} in ${by}.`
+            : `${nameOf(t.agent)} left ${few(quiet)} out.`,
         )
       : h(
           'h2',
@@ -759,7 +677,7 @@ function changes() {
         ),
     t.heard && real.length
       ? quiet
-        ? h('p.lead', {}, `${plural(real.length, 'thing')} changed in all.`)
+        ? null
         : h(
             'p.lead.told',
             {},
@@ -769,44 +687,10 @@ function changes() {
       : t.shared
         ? h('p.lead', {}, 'Another agent was at work here too, so some of this may be its doing.')
         : null,
-    h(
-      'div.row',
-      {},
-      h(
-        'div.switch',
-        { role: 'group', 'aria-label': 'How to show it' },
-        [
-          ['0', 'Plain words'],
-          ['1', 'Code'],
-        ].map(([k, name]) =>
-          h(
-            'button',
-            {
-              'aria-pressed': String((S.deep ? '1' : '0') === k),
-              onclick: () => {
-                S.deep = k === '1';
-                store.set('deep', k);
-                S.keep = true;
-                panel();
-                S.keep = false;
-              },
-            },
-            name,
-          ),
-        ),
-      ),
-      real.length
-        ? h(
-            'button.btn.key.showme',
-            { onclick: () => (S.tour2 ? stop() : tell()), title: 'Fly through each change' },
-            S.tour2 ? icon('x', 15) : icon('play', 15),
-            S.tour2 ? 'Stop' : 'Show me',
-          )
-        : null,
-    ),
-    n.length ? h('h3', {}, 'Worth a look') : null,
+    top ? hero(top) : null,
+    n.length ? h('h3', {}, top ? 'Also worth a look' : 'Worth a look') : null,
     h('ol.cards', {}, n.map(card)),
-    rest.length ? h('h3', {}, n.length ? 'Also changed' : 'What changed') : null,
+    rest.length ? h('h3', {}, n.length || top ? 'Also changed' : 'What changed') : null,
     h('ol.cards', {}, rest.slice(0, S.all ? 99 : 8).map(card)),
     rest.length > 8 && !S.all
       ? h(
@@ -849,6 +733,67 @@ function changes() {
   ];
 }
 
+const few = (n) => ['', 'one thing', 'two things', 'three things'][n] || `${n} things`;
+/** MIN_PASSWORD_LENGTH, minPasswordLength → Min password length */
+const human = (x) => {
+  const w = x
+    .split(/[.:]/)
+    .pop()
+    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim()
+    .toLowerCase();
+  return w ? w[0].toUpperCase() + w.slice(1) : x;
+};
+/** the one thing to look at, said big */
+function hero(c) {
+  const miss = S.t.unsaid.includes(c.id);
+  const went = /^`([\w$.-]+)` went from (.+) to (.+?)(?: \(|$)/.exec(c.title);
+  const big = went && went[2].length + went[3].length < 15 && went;
+  const left = c.behind || [];
+  const users = usersOf(c);
+  return h(
+    'section',
+    { class: `hero${S.card === c.id ? ' on' : ''}`, 'aria-label': 'Look at this first' },
+    h('mark', {}, miss ? told().no : 'Worth a look'),
+    big
+      ? [
+          h('h3', { title: big[1] }, human(big[1])),
+          h(
+            'p.went',
+            { 'aria-label': `It was ${big[2]}, and is now ${big[3]}` },
+            h('s', {}, big[2].replace(/`/g, '')),
+            icon('to', 34),
+            h('b', {}, big[3].replace(/`/g, '')),
+          ),
+        ]
+      : [
+          h('h3.long', {}, say(c.title)),
+          c.plain || c.more ? h('p.why', {}, say(c.plain || c.more)) : null,
+          proof(c, c.facts?.[0]),
+        ],
+    left.length
+      ? people(
+          c.what === 'gone' || c.what === 'renamed' ? 'Still using it' : 'Not updated',
+          left.map((b) => [b.p, b.line]),
+          true,
+        )
+      : users.length
+        ? people(
+            c.users?.length
+              ? 'Used by'
+              : `${plural(users.length, 'file')} use${users.length === 1 ? 's' : ''} ${base(c.p)}`,
+            users.map((p) => [p]),
+          )
+        : null,
+    h(
+      'div.do',
+      {},
+      h('button.btn.key', { onclick: (e) => ask(e.currentTarget, c) }, icon('tell', 15), 'Ask why'),
+      h('button.btn', { onclick: () => file(c.p) }, icon('eye', 15), 'See the code'),
+    ),
+  );
+}
 function card(c) {
   const on = S.card === c.id;
   const f = c.facts?.[0];
@@ -884,7 +829,7 @@ function card(c) {
             : c.said
               ? h('span.ok', {}, icon('check', 13), told().yes)
               : null,
-          S.deep || on
+          on
             ? h('span.path', {}, `${c.p}:${c.line}`)
             : c.title.includes(base(c.p))
               ? null
@@ -892,7 +837,7 @@ function card(c) {
         ),
       ),
     ),
-    on || S.deep ? proof(c, f) : null,
+    on ? proof(c, f) : null,
     on
       ? [
           c.plain && c.more ? h('p.why', {}, say(c.more)) : null,
@@ -1038,9 +983,7 @@ async function file(p, line) {
   const f = v.files.find((x) => x.p === p);
   const users = f ? v.files.filter((x) => x.imp.includes(f.i)).map((x) => x.p) : [];
   if (f) {
-    S.city?.unlink();
-    S.city?.only([p, ...users]);
-    S.city?.visit([p, ...users.slice(0, 5)]);
+    S.city?.only([p, ...users.slice(0, 14)]);
     pins([{ p, text: `\`${base(p)}\``, on: true }]);
     S.city?.links(users.slice(0, 14).map((u) => [p, u]));
   }
@@ -1158,10 +1101,7 @@ function how() {
             h(
               'button',
               {
-                onclick: () => {
-                  S.city?.only(mine.map((f) => f.p));
-                  S.city?.visit(mine.slice(0, 400).map((f) => f.p));
-                },
+                onclick: () => S.city?.only(mine.map((f) => f.p)),
               },
               h('i.dot'),
               h('b', {}, NAMES[l]),
@@ -1185,7 +1125,7 @@ function how() {
             `Walk through it in ${steps.length} steps`,
             icon('next', 17),
           )
-        : h('p.faint', {}, 'It’s small enough to read: press any building.'),
+        : h('p.faint', {}, 'It’s small enough to read: press any block.'),
     ];
   }
   return [
@@ -1237,14 +1177,9 @@ async function step(n) {
   if (S.city) {
     S.city.clear();
     S.city.only([s.p, ...near]);
-    S.city.visit([s.p], { near: 1.3 });
     pins([{ p: s.p, text: s.name, on: true }]);
-    setTimeout(
-      () => S.tour === n && S.city.links(near.slice(0, 16).map((x) => [s.p, x])),
-      still ? 0 : 900,
-    );
+    S.city.links(near.slice(0, 16).map((x) => [s.p, x]));
   }
-  S.tour = n;
   const { text } = await api(`p/${S.v.project.id}/file?p=${encodeURIComponent(s.p)}`).catch(() => ({
     text: null,
   }));
@@ -1289,7 +1224,6 @@ addEventListener('keydown', (e) => {
   )
     return;
   const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-  if (S.tour2) stop();
   if (e.key === 'Escape') {
     if (S.file) back();
     else if (S.card) focus(S.card);
@@ -1320,7 +1254,7 @@ live.onmessage = async () => {
       S.v = v;
       who();
       if (!same && S.city) {
-        S.city.build(v, { keep: new Set(v.turns.flatMap((t) => t.touched)), grow: false });
+        S.city.build(v, { keep: new Set(v.turns.at(-1)?.touched) });
       }
       if (news && onLast && !S.file) await show(last.n);
       else timeline();
