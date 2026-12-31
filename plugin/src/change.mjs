@@ -57,6 +57,12 @@ const bones = (s) => s.replace(LIT, '§').replace(/\s+/g, '').replace(/[;,]$/, '
 /** what a value belongs to: the nearest name before it on its line, or the name of the thing it's in */
 const nameBefore = (s, at) => {
   const b = s.slice(0, at);
+  // (what it's called comes before what it is: `timeout: int = 5` is timeout, not int)
+  const typed =
+    /(?:^\s*|[(,]\s*|\b(?:const|let|var|val|mut|static|readonly|private|public|protected|export)\s+)([\w$]+)[?!]?\s*:\s*(?:[^=(),:[\]<>{}]|\[[^\]]*\]|<[^<>]*>)+=\s*["'-]?$/.exec(
+      b,
+    )?.[1];
+  if (typed && !/^(?:default|else|try|finally|case)$/.test(typed)) return typed;
   const m =
     /([\w$.]+)\s*(?:\?\?|\|\|)?\s*(?:===?|!==?|[<>]=?|[:=]|\+=|-=)\s*(?:[\w$.]+\s*\*\s*)?["'(]?$/.exec(
       b,
@@ -371,7 +377,7 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
 
   for (const x of shown) {
     if (x.what === 'changed' && x.s.kind === 'function') {
-      const [a, b] = [paramNames(x.o.sig), paramNames(x.s.sig)];
+      const [a, b] = [paramNames(x.o.sig, p), paramNames(x.s.sig, p)];
       const more = b.filter((n) => !a.includes(n));
       const less = a.filter((n) => !b.includes(n));
       // (as many as before, and only what one is called inside is different: it takes what it took)
@@ -385,17 +391,22 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
           now: b,
           more,
           less,
-          needs: b.length > a.length && !/=|\?/.test(lastParam(x.s.sig)),
+          // (two of one name: a call may mean the other one)
+          needs:
+            owed(x.s.sig) > owed(x.o.sig) &&
+            !B.some((o) => o !== x.s && o.kind === 'function' && o.name === x.s.name),
+          owed: owed(x.s.sig),
         };
+        const called = code(x.s.name === 'constructor' && x.s.in ? x.s.in : x.s.name);
         const t =
           more.length && less.length
-            ? `${code(x.s.name)} takes different things now`
+            ? `${called} takes different things now`
             : more.length
-              ? `${code(x.s.name)} now takes ${more
+              ? `${called} now takes ${more
                   .slice(0, 3)
                   .map((n) => code(n, 40))
                   .join(', ')}`
-              : `${code(x.s.name)} no longer takes ${less
+              : `${called} no longer takes ${less
                   .slice(0, 3)
                   .map((n) => code(n, 40))
                   .join(', ')}`;
@@ -799,6 +810,91 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
           words: ['remove', 'removed', 'check', 'drop', 'dropped', ...wordsIn(condition(r.s))],
         });
     }
+    /** where a line that stayed is now */
+    const nowAt = (n) => {
+      let d = 0;
+      for (const h of f.hunks)
+        for (const r of h.rows)
+          if (r.t === '-' ? r.a < n : r.t === '+' && r.b <= n + d) d += r.t === '-' ? -1 : 1;
+      return n + d;
+    };
+    // the check still stands, but what it did when it found something wrong is gone: it used to stop, now it carries on
+    for (const r of lost) {
+      if (r.paired || isTest || !realA(r)) continue;
+      if (!/^\s*(?:throw|raise)\b|^\s*return\b.*\b(?:err|fmt\.Errorf\(|errors\.New\()/.test(r.s))
+        continue;
+      const home = inA(r.a);
+      const here = home && Bm.get(home.id);
+      if (!here) continue;
+      // the question it stood under, still asked in the same words
+      const into = (l) => /^\s*/.exec(l)[0].length;
+      let ask = r.a - 2; // (counted from 0)
+      while (
+        ask >= home.start - 1 &&
+        r.a - ask < 14 &&
+        (!am[ask].trim() || into(am[ask]) >= into(r.s))
+      )
+        ask--;
+      // (a question over several lines closes at the depth it opened: `) {`)
+      let opens = ask;
+      if (/^\s*\)/.test(am[ask] || ''))
+        for (
+          ask--;
+          ask >= home.start - 1 && (!am[ask].trim() || into(am[ask]) > into(am[opens]));
+          ask--
+        );
+      if (ask < home.start - 1 || r.a - ask >= 14 || !CHECK.test(mA[ask])) continue;
+      const deep = into(am[ask]);
+      const asked = am.slice(ask, opens + 1);
+      const at = nowAt(ask + 1) - 1;
+      if (asked.some((l, i) => bm[at + i] !== l)) continue;
+      const body = [];
+      for (let i = at + asked.length; i < here.end; i++) {
+        if (bm[i].trim() && into(bm[i]) <= deep) break;
+        if (cB[i]?.trim()) body.push(cB[i].trim());
+      }
+      // only when it's plain that it carries on: it sets something, or writes a line in a log, and nothing more
+      const carries = body.every(
+        (l) =>
+          /^(?:pass|;|[)}\]]+[;,]?)$/.test(l) ||
+          /^(?:console\.\w+|(?:self\.|this\.)?_?(?:log|logger|logging|slog|warnings)\.(?!fatal|panic)\w+)\(.*\)?;?$/i.test(
+            l,
+          ) ||
+          (/^[\w$.[\]]+\s*:?=(?!=)/.test(l) &&
+            !/[\w$]\s*\(/.test(
+              l.replace(/\b(?:Math\.\w+|Number|String|int|float|str|max|min)\s*\(/g, '('),
+            )),
+      );
+      // (one that notes what's wrong, to stop a little later, still stops)
+      const notes = body.some((l) =>
+        /^[\w$.]*(?:err|msg|message|fail|valid|ok|problem|reason|status|code|result|bad|abort|stop)\w*\s*:?=/i.test(
+          l,
+        ),
+      );
+      if (!carries || notes || fresh.some((x) => inB(x.b)?.id === here.id && TURNS_AWAY.test(x.s)))
+        continue;
+      r.paired = true;
+      add({
+        kind: 'check-soft',
+        weight: 74,
+        title: `A check no longer stops anything in ${code(home.name === 'constructor' && home.in ? home.in : home.name)}`,
+        more: `It still asks about ${code(condition(asked.map((l) => l.trim()).join(' ')), 70)}, but then carries on.`,
+        line: at + 1,
+        name: home.name,
+        was: r.s,
+        now: body.find((l) => /\w/.test(l)) || '',
+        need: [home.name],
+        words: [
+          'error',
+          'throw',
+          'raise',
+          'fallback',
+          'instead',
+          'warn',
+          ...wordsIn(condition(asked.map((l) => l.trim()).join(' '))),
+        ],
+      });
+    }
     // an error caught and then dropped, where it used to be passed on
     for (const r of lost) {
       if (
@@ -1125,14 +1221,28 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
   return { facts, pieces: shown };
 }
 
-const lastParam = (sig) => paramsRaw(sig).at(-1) || '';
+/** how many things a call has to pass: not one with a default, a `?`, or the rest of them (*args, ...more) */
+const owed = (sig) => {
+  const all = paramsRaw(sig.replace(/=>/g, '  '));
+  return all.filter((x, i) => {
+    let t = x;
+    for (let was = ''; was !== t;) {
+      was = t;
+      t = t.replace(/\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}|<[^<>]*>/g, '()');
+    }
+    return (
+      !/=|\.\.\.|^\s*[\w$]+\s*\?|^\s*[*/]/.test(t) &&
+      !(i === 0 && /^\s*(?:self|cls|this)\b/.test(t))
+    );
+  }).length;
+};
 const paramsRaw = (sig) => {
   const out = [];
   let d = 0;
   let c = '';
   for (const x of `${sig},`) {
     if ('([{<'.includes(x)) d++;
-    if (')]}>'.includes(x)) d--;
+    if (')]}>'.includes(x) && !(x === '>' && /[=-]$/.test(c))) d--;
     if (x === ',' && !d) {
       if (c.trim()) out.push(c);
       c = '';

@@ -36,7 +36,7 @@ The card is drawn in your terminal, in Claude Code 2.1.314 or later. In the desk
 
 ## What it notices
 
-Numbers and limits that moved. Checks that were taken out. Callers left behind when a function starts to need more. Something deleted but still used. Errors that are now ignored. Tests switched off, or checking less. New addresses, settings, packages, and places your app talks to. Secrets written in the code. Work left unfinished.
+Numbers and limits that moved. Checks that were taken out, or that still ask but no longer stop anything. Callers left behind when a function starts to need more. Something deleted but still used. Errors that are now ignored. Tests switched off, or checking less. New addresses, settings, packages, and places your app talks to. Secrets written in the code. Work left unfinished.
 
 It works these out by reading the code, with no AI. It says only what it can point to, with the file and line. **It won't catch everything, and it doesn't run your code:** if Bento says nothing, that isn't proof that all is well.
 

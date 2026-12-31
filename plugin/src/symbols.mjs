@@ -263,6 +263,12 @@ export function symbols(text, p) {
     let depth = 0;
     let opened = false;
     for (let i = at; i < m.length; i++) {
+      // (kinds listed one to a line, `class Box<` … `> extends Base {`: it goes on where that list closes)
+      if (depth === 0 && !opened && /[\w$]<\s*$/.test(m[i])) {
+        let j = i + 1;
+        while (j < m.length && j - i < 60 && (!m[j].trim() || indentOf(m[j]) > base)) j++;
+        if (/^\s*>/.test(m[j] || '')) i = j;
+      }
       for (const c of m[i]) {
         if ('([{'.includes(c)) {
           depth++;
@@ -282,6 +288,13 @@ export function symbols(text, p) {
     }
     return m.length - 1;
   };
+  /** `name(` with what it takes on lines of its own, and then `) {`: written out, not only called or declared */
+  const opensLater = (i) => {
+    if (!/\(\s*$/.test(m[i])) return false;
+    let j = i + 1;
+    while (j < m.length && j - i < 60 && (!m[j].trim() || indentOf(m[j]) > indentOf(m[i]))) j++;
+    return /^\s*\)\s*(?::.*)?\{\s*$/.test(m[j] || '');
+  };
   const inClass = (i) => {
     for (let k = found.length - 1; k >= 0; k--) {
       const s = found[k];
@@ -295,7 +308,7 @@ export function symbols(text, p) {
     for (const [rx, kind, also] of RULES[fam]) {
       const hit = rx.exec(line);
       if (!hit || NOT.test(hit[2])) continue;
-      if (also && !also.test(line)) continue;
+      if (also && !also.test(line) && !opensLater(i)) continue;
       const home = inClass(i);
       // a small thing inside a function is part of that function; a method belongs to its class
       // (an object that holds functions is a home for them, as a class is)
@@ -308,10 +321,14 @@ export function symbols(text, p) {
       const stop = end(i);
       // (a line or two inside a callback isn't a thing with a name of its own)
       if (!home && hit[1].length && fam === 'js' && stop - i < 4) break;
-      const sig = m
-        .slice(i, Math.min(stop + 1, i + 40))
-        .join(' ')
-        .replace(/\s+/g, ' ');
+      // (some take sixty things, one to a line: cut short, it would seem to take none)
+      const sig =
+        kind === 'function' || kind === 'method'
+          ? m
+              .slice(i, Math.min(stop + 1, i + 240))
+              .join(' ')
+              .replace(/\s+/g, ' ')
+          : '';
       const name = hit[2];
       found.push({
         id: home ? `${home.name}.${name}` : name,
@@ -319,7 +336,7 @@ export function symbols(text, p) {
         kind: kind === 'method' ? 'function' : kind,
         start: i + 1,
         end: stop + 1,
-        sig: kind === 'function' || kind === 'method' ? params(sig, name) : '',
+        sig: sig && params(sig, name),
         in:
           home?.kind === 'class' || (kind === 'method' && holds)
             ? home.name
@@ -347,35 +364,57 @@ function params(sig, name) {
   let i = sig.indexOf('(', at);
   const arrow = /=\s*(?:async\s+)?([\w$]+)\s*=>/.exec(sig.slice(at));
   if (arrow && (i < 0 || at + arrow.index < i)) return arrow[1];
+  // (made by calling something, `const x = memo((a) => …)`: what's in those brackets is what that takes, not x)
+  if (
+    /^[\w$]+\s*(?::[^=]+)?=\s*(?!(?:async|function)\b)(?:await\s+)?[\w$.]+\s*(?:<[^(]*>)?\(/.test(
+      sig.slice(at),
+    )
+  )
+    return '';
   if (i < 0) return '';
   // Go: func (s *Server) Name(…) already starts past the receiver, since we look after the name
   let depth = 0;
   const from = i + 1;
   for (; i < sig.length; i++) {
     if ('([{<'.includes(sig[i]) && !(sig[i] === '<' && sig[i + 1] === '=')) depth++;
-    else if (')]}>'.includes(sig[i]) && sig[i - 1] !== '=') depth--;
+    else if (')]}>'.includes(sig[i]) && !/[=-]/.test(sig[i] === '>' ? sig[i - 1] : '')) depth--;
     if (!depth) return sig.slice(from, i).trim();
   }
   return '';
 }
 
-/** the names of what a function takes: "a: string, { b, c } = {}" → ["a", "{ b, c }"] @param {string} sig */
-export function paramNames(sig) {
+/** the names of what a function takes: "a: string, { b, c } = {}" → ["a", "{ b, c }"]. In some languages the kind comes first
+ * ("String name"): the file says which. @param {string} sig @param {string} [p] */
+export function paramNames(sig, p = '') {
+  const kindFirst = /\.(?:java|cs|php|dart|c|cc|cpp|cxx|h|hpp|m|mm|groovy)$/i.test(p);
   const out = [];
   let depth = 0;
   let cur = '';
+  let before = '';
   for (const c of `${sig},`) {
     if ('([{<'.includes(c)) depth++;
-    if (')]}>'.includes(c)) depth--;
+    // (the > of => and -> closes nothing)
+    if (')]}>'.includes(c) && !(c === '>' && /[=-]/.test(before))) depth--;
+    before = c;
     if (c === ',' && depth === 0) {
       const t = cur
         .replace(/=(?!>).*$/s, '')
         .replace(/^\s*(?:\.\.\.|this\b.*|mut\s+)/, '')
+        .replace(
+          /^\s*(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:(?:public|private|protected|internal|readonly|override)\s+(?=[\w$[{]))+/,
+          '',
+        )
+        .replace(
+          /\.(?:kts?|scala|swift)$/.test(p) ? /^\s*(?:(?:vararg|val|var|_)\s+(?=\w))+/ : /^$/,
+          '',
+        )
         .trim();
       const name =
         t.startsWith('{') || t.startsWith('[')
           ? t.replace(/:\s*[\w<>[\]| ]+$/, '')
-          : /[\w$]+/.exec(t)?.[0];
+          : kindFirst
+            ? /([\w$]+)\s*(?:\[[^\]]*\]\s*)*$/.exec(t)?.[1]
+            : /[\w$]+/.exec(t)?.[0];
       if (name && !/^(self|cls)$/.test(name)) out.push(name);
       cur = '';
     } else cur += c;

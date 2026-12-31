@@ -1,6 +1,6 @@
 {
   "name": "bento",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "See your project as a city, and what your agent really changed in it: what mattered, what could break, and what it didn't tell you. Runs on your computer; no AI, no account.",
   "author": { "name": "Lin Zaw", "url": "https://takeitapart.app" },
   "homepage": "https://takeitapart.app",

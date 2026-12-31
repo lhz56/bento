@@ -86,6 +86,8 @@ const hits = (S, words) =>
 const ABOUT = {
   'check-gone':
     /\b(?:remov|drop|delet|strip|skip|disabl|loosen|relax|bypass|gone|without|no longer|not? (?:check|need|requir)|instead of|replac|allow(?:s|ed)? (?:any|every|all)|anyone|everyone|turned off|took out|taken out|dead|unused|redundant|unreachable|unnecessary)/,
+  'check-soft':
+    /\b(?:instead|no longer|without|stop(?:s|ped)? (?:throw|rais|fail|error|reject)|rather than|fall(?:s|ing)? back|fallback|default|clamp|coerc|treat|warn|log|toler|lenient|ignor|remov|drop|replac|not? (?:throw|rais|fail|error|reject))/,
   check:
     /\b(?:check|guard|condition|validat|verif|permission|require|reject|refus|throw|allow|only|now|must|when|if|instead|unless|error|40\d)/,
   sign: /\b(?:condition|comparison|boundary|inclusive|exclusive|at least|at most|or more|or fewer|up to|invert|flip|revers|logic|operator|check|===?|!==?|>=|<=|&&|\|\||instead|await|wait|background|async|when|if|undefined|null|only)/,
@@ -96,7 +98,8 @@ const ABOUT = {
   unfinished:
     /\b(?:todo|placeholder|stub|mock|unfinish|not implement|later|for now|follow[- ]up|left|remaining|next)/,
   pattern: /\b(?:regex|regexp|pattern|match|valid|accept|reject|allow|pars)/,
-  takes: /\b(?:argument|param|option|takes|accept|pass|signature|now|new|optional|require|add)/,
+  takes:
+    /\b(?:argument|param|option|takes?\b|taking|needs?\b|accept|pass|signature|now|new|optional|require|add)/,
   gone: /\b(?:remov|drop|delet|gone|no longer|replac|moved|renam|dead|unused|inlin|merg|extract|split)/,
 };
 /** @returns {boolean} did the summary say this? One sentence has to name the thing and say what happened to it. */
@@ -201,7 +204,7 @@ function said(S, card, beside = []) {
     const n = hits(P, own);
     // named, and about this very thing; or, in everyday words, enough of what's on that line
     return named
-      ? n >= 1 || kind === 'check-gone' || !own.length || !fact
+      ? n >= 1 || kind === 'check-gone' || kind === 'check-soft' || !own.length || !fact
       : n >= Math.max(2, Math.min(4, Math.ceil(own.length * 0.6)));
   });
 }
@@ -325,15 +328,17 @@ export function tell({ files, facts, read, was, now, words = '' }) {
   const fromHere = (raw, name, p) => {
     const stemName = baseName(p).replace(/\.[^.]+$/, '');
     const up = p.split('/').at(-2) || '';
-    for (const x of raw.matchAll(
-      /(?:import|export)\s([^;]*?)\sfrom\s*["']([^"']+)["']|\{([^}]*)\}\s*=\s*(?:await\s+)?(?:require|import)\(\s*["']([^"']+)["']|from\s+([\w.]+)\s+import\s+(\([^)]*\)|[^\n]*)/g,
-    )) {
+    // (each language by its own way of saying it: a message like "loaded from '%s'" in Python isn't an import)
+    const rx = /\.py$/.test(p)
+      ? /()()()()^[ \t]*from\s+([\w.]+)\s+import\s+(\([^)]*\)|[^\n]*)/gm
+      : /(?:import|export)\s([^;]*?)\sfrom\s*["']([^"']+)["']|\{([^}]*)\}\s*=\s*(?:await\s+)?(?:require|import)\(\s*["']([^"']+)["']/g;
+    for (const x of raw.matchAll(rx)) {
       const [list, spec] =
-        x[1] != null
-          ? [x[1], x[2]]
-          : x[3] != null
-            ? [x[3], x[4]]
-            : [x[6], (x[5] || '').replace(/\./g, '/')];
+        x[5] != null
+          ? [x[6], x[5].replace(/\./g, '/')]
+          : x[1] != null
+            ? [x[1], x[2]]
+            : [x[3], x[4]];
       if (!new RegExp(`(?<![\\w$])${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(list || ''))
         continue;
       const end = String(spec)
@@ -348,6 +353,9 @@ export function tell({ files, facts, read, was, now, words = '' }) {
     }
     return false;
   };
+  /** could one of these files call the other? (a PHP function says nothing about a TypeScript one) */
+  const speaks = (p) =>
+    /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/i.test(p) ? 'js' : /\.(\w+)$/.exec(p)?.[1] || '';
   /** is something of this name defined in another file too? */
   const elsewhere = (name, p) => {
     const def = new RegExp(
@@ -357,6 +365,7 @@ export function tell({ files, facts, read, was, now, words = '' }) {
       (f) =>
         f.lang &&
         f.p !== p &&
+        speaks(f.p) === speaks(p) &&
         text(f.p).includes(name) &&
         kindOf(f.p) !== 'made' &&
         def.test(flat(f.p)),
@@ -557,7 +566,10 @@ export function tell({ files, facts, read, was, now, words = '' }) {
       let more = '';
       if (what === 'gone') {
         const still = kind === 'test' || !sure(s, f.p) ? [] : callers;
-        title = `${code(s.name)} is gone`;
+        title =
+          called === s.name
+            ? `${code(s.name)} is gone`
+            : `${code(called)} has no ${code(s.name)} of its own now`;
         weight = s.kind === 'value' || s.kind === 'type' ? 14 : 26;
         if (still.length) {
           weight = 88;
@@ -622,7 +634,7 @@ export function tell({ files, facts, read, was, now, words = '' }) {
             .slice(q.line - 1, q.line + 7)
             .join('\n');
           const n = argCount(line, s.name);
-          return n != null && n < x.takes.now.length && n <= x.takes.was.length;
+          return n != null && n < x.takes.owed && n <= x.takes.was.length;
         });
         if (late.length) {
           weight = Math.max(weight, /\.py$/.test(f.p) ? 87 : 70);
@@ -635,6 +647,30 @@ export function tell({ files, facts, read, was, now, words = '' }) {
       }
       if (kind === 'test') weight = Math.min(weight, 12);
       own.sort((a, b) => b.weight - a.weight);
+      // callers left behind, in a function where something else is louder: a card of its own, or "without that"
+      // would seem to mean the other thing
+      const wants = own.find((o) => o.kind === 'takes');
+      if (x.behind && wants && own[0] !== wants && own[0].weight > weight) {
+        own.splice(own.indexOf(wants), 1);
+        cards.push({
+          ...base,
+          what: 'changed',
+          of: s,
+          name: s.name,
+          title: wants.title,
+          more,
+          line: wants.line,
+          side: wants.side,
+          weight,
+          facts: [wants],
+          users: outside,
+          behind: x.behind,
+          plus: 0,
+          minus: 0,
+        });
+        more = '';
+        x.behind = undefined;
+      }
       if (s.kind === 'value' && kind === 'code') {
         const each = own.filter((o) => o.kind === 'value' && o.weight >= 50 && o.name !== s.name);
         if (each.length > 1)

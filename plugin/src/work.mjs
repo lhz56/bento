@@ -401,7 +401,10 @@ async function importTree(id, root, rev) {
   const rows = ls
     .split('\0')
     .map((s) => /^(\d+) (\w+) (\w+)\t([\s\S]+)$/.exec(s))
-    .filter((m) => m && m[2] === 'blob' && m[1] !== '120000');
+    .filter((m) => m && m[2] === 'blob');
+  // (a link is kept as a link, as the look at your folder keeps it: left out here, every one would seem new.
+  // Windows has it as a small file instead)
+  if (process.platform === 'win32') for (const m of rows) if (m[1] === '120000') m[1] = '100644';
   const dir = path.join(store.folderOf(id), 'git');
   const index = path.join(
     store.folderOf(id),

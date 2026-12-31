@@ -413,6 +413,7 @@ const nub = (c) => {
   return (
     {
       'check-gone': 'A check is gone',
+      'check-soft': 'A check lets it through',
       'check-new': 'New check',
       check: 'Check changed',
       secret: 'Secret in the code',

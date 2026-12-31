@@ -129,6 +129,186 @@ test('callers left behind when a function starts to need more', () => {
   assert.doesNotMatch(find(change(app, opt), /charge/).more, /without that/);
 });
 
+test('callers left behind: seen past what isn’t an import, and past another language', () => {
+  const py = {
+    'app/load.py': 'def load_from(name):\n    return name\n',
+    'app/config.py':
+      'import os\nfrom app.load import load_from\n\nMSG = "Loaded from \'%s\'"\n\ndef go():\n    return load_from("x")\n',
+  };
+  const a = change(py, {
+    ...py,
+    'app/load.py': py['app/load.py'].replace('(name)', '(name, base)'),
+  });
+  assert.match(find(a, /load_from/).more, /1 place calls it without that: `config\.py:7`/);
+  const php = {
+    ...app,
+    'php/Pay.php': '<?php\nclass Pay {\n  private function charge($a) {\n    return $a;\n  }\n}\n',
+  };
+  const b = change(php, {
+    ...php,
+    'src/pay.js': pay(3).replace('charge(user, amount)', 'charge(user, amount, currency)'),
+  });
+  assert.match(find(b, /`charge`/).more, /2 places call it without that/);
+});
+
+test('only what a call has to pass is owed', () => {
+  const owes = (from, to) => {
+    const w = {
+      'app/a.py': `def fetch_it(${from}):\n    return 1\n`,
+      'app/b.py': 'from app.a import fetch_it\n\ndef go():\n    return fetch_it(1)\n',
+    };
+    const t = change(w, { ...w, 'app/a.py': `def fetch_it(${to}):\n    return 1\n` });
+    return t.cards.some((c) => /without that/.test(c.more));
+  };
+  assert.equal(owes('a', 'a, b'), true);
+  assert.equal(owes('a, c=1', 'a, b, c=1'), true);
+  for (const to of ['a, *rest', 'a, **kw', 'a, *, b=1', 'a, b: dict[str, int] = {}'])
+    assert.equal(owes('a', to), false, to);
+});
+
+test('a default is called by its name, not by its type', () => {
+  const w = {
+    'app/c.py':
+      'class Config:\n    def __init__(self, wait: int = 5, m: Dict[str, int] = 7):\n        self.wait = wait\n',
+  };
+  const t = change(w, { 'app/c.py': w['app/c.py'].replace('int = 5', 'int = 75') });
+  assert.ok(find(t, /`wait` went from 5 to 75/), titles(t).join());
+});
+
+test('a check that still asks but no longer stops', () => {
+  const file = (body) =>
+    `export function start(opts) {\n  if (\n    opts.a < 0\n  ) {\n    throw new Error('a');\n  }\n  if (\n    typeof opts.wait !== 'number' ||\n    opts.wait <= 0\n  ) {\n    ${body}\n  }\n  return opts;\n}\n`;
+  const to = (body) =>
+    change(
+      { 'src/w.js': file("throw new Error('wait must be more than 0');") },
+      { 'src/w.js': file(body) },
+    );
+  for (const body of ['opts.wait = 1;', "console.warn('bad wait');"]) {
+    const c = find(to(body), /no longer stops/);
+    assert.ok(c, body);
+    assert.match(c.title, /`start`/);
+    assert.match(c.more, /opts\.wait <= 0/);
+    assert.equal(c.level, 'look');
+  }
+  // telling it, in the ways people do; and not telling it
+  const was = { 'src/w.js': file("throw new Error('wait must be more than 0');") };
+  const tells = (words) =>
+    find(change(was, { 'src/w.js': file('opts.wait = 1;') }, words), /no longer stops/).said;
+  for (const w of [
+    'A wait of 0 or less now falls back to 1 in `start`.',
+    '`start` sets opts.wait to 1 instead of throwing when it is not a positive number.',
+    'Bad values for wait no longer throw in start: they default to 1.',
+  ])
+    assert.equal(tells(w), true, w);
+  for (const w of [
+    'I tidied up `start` so that it is easier to read and follow.',
+    'Cleaned up the worker options and improved the way errors are handled.',
+  ])
+    assert.equal(tells(w), false, w);
+  // it still stops, or may: nothing is claimed
+  for (const body of [
+    "throw new RangeError('wait');",
+    'return null;',
+    'fail(opts);',
+    "error = 'wait';",
+    'opts.wait = must(opts);',
+  ])
+    assert.ok(!find(to(body), /no longer stops/), body);
+});
+
+test('a class and its methods, with their kinds and what they take one to a line (bullmq)', () => {
+  const s = symbols(
+    'export class Worker<\n  A = any,\n  B extends C = C,\n> extends Base<A> {\n  constructor(name: string);\n  constructor(\n    name: string,\n    opts?: O,\n  ) {\n    super(\n      name,\n    );\n  }\n\n  async run(\n    id: string,\n  ): Promise<void> {\n    await go(id);\n  }\n}\n\nexport function make<\n  T,\n>(\n  x: T,\n) {\n  return x;\n}\n',
+    'src/worker.ts',
+  );
+  assert.deepEqual(
+    s.map((x) => `${x.id}:${x.start}-${x.end}`),
+    ['Worker:1-20', 'Worker.constructor:6-13', 'Worker.run:15-19', 'make:22-28'],
+  );
+});
+
+test('what a function takes, by name, in each language (socket.io)', () => {
+  const n = (sig, p) => paramNames(sig, p).join();
+  assert.equal(
+    n('msg: Raw, options?: W | (() => void), fn?: () => void', 'a.ts'),
+    'msg,options,fn',
+  );
+  assert.equal(n('protected readonly opts: O, @Inject(X) private db: D', 'a.ts'), 'opts,db');
+  assert.equal(
+    n('final String name, int[] n, List<String> xs, int ids[]', 'A.java'),
+    'name,n,xs,ids',
+  );
+  assert.equal(n('string $name, ?int $n = 1', 'a.php'), '$name,$n');
+  assert.equal(n('const char *name, int n', 'a.c'), 'name,n');
+  assert.equal(n('_ a: Int, vararg b: Int', 'a.swift'), 'a,b');
+  assert.equal(n('&self, mut a: i32, f: impl Fn(i32) -> i32, b: u8', 'a.rs'), 'a,f,b');
+  assert.equal(n('ctx context.Context, a, b int', 'a.go'), 'ctx,a,b');
+  assert.equal(n('key, val interface{}', 'a.go'), 'key,val');
+  assert.equal(n('private, val', 'a.js'), 'private,val');
+});
+
+test('a class that lost only its constructor isn’t gone (socket.io)', () => {
+  const w = {
+    'src/a.ts':
+      'export class Polling extends Base {\n  constructor(req) {\n    super(req);\n    this.a = 1;\n  }\n  go() {\n    return 1;\n  }\n}\n',
+  };
+  const t = change(w, {
+    'src/a.ts': w['src/a.ts'].replace(/ {2}constructor[\s\S]*?\n {2}}\n/, ''),
+  });
+  assert.ok(find(t, /`Polling` has no `constructor` of its own now/), titles(t).join());
+  assert.ok(!find(t, /is gone/), titles(t).join());
+});
+
+test('a value made by calling something takes nothing itself (zod)', () => {
+  const s = (t) => symbols(t, 'a.ts')[0].sig;
+  assert.equal(s('const bails = track(ctx, () => {\n  go();\n});\n'), '');
+  assert.equal(s('export const Card = memo<P>((props) => {\n  go();\n});\n'), '');
+  assert.equal(s('const f = async (a, b) => {\n  go();\n};\n'), 'a, b');
+  assert.equal(s('const f = function (a, b) {\n  return () => 1;\n};\n'), 'a, b');
+});
+
+test('a function that takes a great deal still takes it with one thing more (react-router)', () => {
+  const w = (n) =>
+    `export function match({\n${Array.from({ length: n }, (_, i) => `  a${i},\n`).join('')}}: {\n${Array.from({ length: n }, (_, i) => `  a${i}: string;\n`).join('')}}) {\n  return a0;\n}\n`;
+  const t = change({ 'src/m.ts': w(19) }, { 'src/m.ts': w(20) });
+  assert.ok(!find(t, /no longer takes/), titles(t).join());
+});
+
+test('two things wrong in one function are two cards (from a real session)', () => {
+  const now = {
+    ...app,
+    'src/pay.js': pay(3, '  if (!user.isAdmin) {\n    amount = 1;\n  }\n').replace(
+      'charge(user, amount)',
+      'charge(user, amount, currency)',
+    ),
+  };
+  const was = {
+    ...app,
+    'src/pay.js': pay(3, '  if (!user.isAdmin) {\n    throw new Error("no");\n  }\n'),
+  };
+  const t = change(was, now, 'I made `charge` take a currency too, and tidied the payment code.');
+  const check = find(t, /no longer stops/);
+  assert.doesNotMatch(check.more, /without that/);
+  assert.equal(check.said, false);
+  const takes = find(t, /`charge` now takes `currency`/);
+  assert.match(takes.more, /2 places call it without that/);
+  assert.equal(takes.said, true);
+  assert.equal(takes.level, 'look');
+});
+
+test('two of one name: a call may mean the other, so nobody is left behind', () => {
+  const w = {
+    'src/Pay.java':
+      'public class Pay {\n  public static int charge(int a) {\n    return a;\n  }\n  public static int charge(int a, String b) {\n    return a;\n  }\n}\n',
+    'src/Cart.java': 'public class Cart {\n  int go() {\n    return Pay.charge(1);\n  }\n}\n',
+  };
+  const t = change(w, {
+    ...w,
+    'src/Pay.java': w['src/Pay.java'].replace('String b', 'String b, int c'),
+  });
+  assert.ok(!t.cards.some((c) => /without that/.test(c.more)));
+});
+
 test('something removed but still used, and something removed and not', () => {
   const now = { ...app, 'src/pay.js': pay(3).replace('function charge', 'function chargeCard') };
   const c = change(app, now).cards[0];

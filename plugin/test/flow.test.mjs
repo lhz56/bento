@@ -354,3 +354,36 @@ test('bad input never gets in the way', () => {
   assert.equal(run(['hook', 'stop'], 'not json'), '');
   assert.equal(run(['hook', 'prompt'], '{"cwd":"/nowhere/at/all"}'), '');
 });
+
+// (Argo CD has 26 of them: one edit was told as 27. Windows needs a right to make one)
+test(
+  'a link in the project that nobody touched isn’t told as a change',
+  {
+    skip: process.platform === 'win32',
+  },
+  async () => {
+    const dir = path.join(base, 'linked');
+    fs.mkdirSync(dir);
+    const git = (...a) =>
+      execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@b.c', ...a], { cwd: dir });
+    fs.writeFileSync(path.join(dir, 'pay.js'), 'export const MAX = 3;\n');
+    fs.symlinkSync('pay.js', path.join(dir, 'link.js'));
+    git('init', '-q');
+    git('add', '-A');
+    git('commit', '-qm', 'start');
+    fs.writeFileSync(path.join(dir, 'pay.js'), 'export const MAX = 9;\n');
+    const e = { ...env, BENTO_HOME: path.join(base, 'home4'), BENTO_PORT: '4871' };
+    const c = spawn(process.execPath, [B, 'mcp'], { env: e, cwd: dir });
+    const params = { name: 'what_changed', arguments: { folder: dir, summary: 'Tidied up.' } };
+    c.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params })}\n`);
+    let out = '';
+    for await (const d of c.stdout) if ((out += d).includes('\n')) break;
+    c.kill();
+    assert.match(out, /MAX/);
+    assert.doesNotMatch(out, /link\.js/);
+    assert.match(out, /1 file/);
+    try {
+      process.kill(JSON.parse(fs.readFileSync(path.join(e.BENTO_HOME, 'server.json'), 'utf8')).pid);
+    } catch {}
+  },
+);
