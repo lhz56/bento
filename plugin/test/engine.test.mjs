@@ -645,7 +645,7 @@ test('one small sign that turns a line around', () => {
     /`&&` is now `\|\|`.*One of them is enough/,
   );
   assert.match(said('  if (!a) stop();', '  if (a) stop();'), /A “not” is gone in `go`/);
-  assert.match(said('  await save(n);', '  save(n);'), /`go` no longer waits for something/);
+  assert.match(said('  await save(n);', '  save(n);'), /`go` no longer waits for/);
   assert.doesNotMatch(said('  if (a == b) stop();', '  if (a === b) stop();'), /look$/);
 });
 
@@ -1008,4 +1008,21 @@ test('a check on one line that no longer stops, and a caller left behind beside 
     js("if (amount < 0) throw new Error('Less than nothing');", 'id, amount, currency'),
   );
   assert.ok(find(q, /`charge` now takes `currency`/), titles(q).join());
+});
+
+test('the very lines that use what changed, and never another thing of the same name', () => {
+  const a = (n) =>
+    `export const MIN = ${n};\nexport function join(pw) {\n  if (pw.length < MIN) throw new Error('short');\n  return 1;\n}\n`;
+  const b = "import { MIN } from './a.js';\nexport const say = () => MIN + ' letters';\n";
+  const c = 'const MIN = 3;\nexport const other = MIN;\n';
+  const t = change({ 'a.js': a(8), 'b.js': b, 'c.js': c }, { 'a.js': a(4), 'b.js': b, 'c.js': c });
+  const card = t.cards.find((x) => x.name === 'MIN');
+  assert.deepEqual(
+    card.refs.map((x) => [x.p, x.line, x.in]),
+    [
+      ['a.js', 3, 'join'],
+      ['b.js', 2, 'say'],
+    ],
+  );
+  assert.equal(card.refs[0].s, "if (pw.length < MIN) throw new Error('short');");
 });

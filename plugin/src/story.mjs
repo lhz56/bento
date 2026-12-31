@@ -1,6 +1,6 @@
 // One request to your agent, told: the changes as cards, the ones that matter first, who relies on each, what was left
 // behind, and which of them your agent's own summary never mentions.
-import { family, mask } from './symbols.mjs';
+import { family, mask, symbols } from './symbols.mjs';
 import {
   STOP,
   baseName,
@@ -935,6 +935,29 @@ export function tell({ files, facts, read, was, now, words = '' }) {
     if (c.also) c.title += ` (${c.also.length + 1} places)`;
     c.weight = Math.round(c.weight);
   });
+  // the very lines that use what changed: only for a name of the file's own, which can't be mistaken for another
+  for (const c of merged.filter((x) => x.level !== 'small').slice(0, 24)) {
+    const name = c.facts[0]?.name || c.name;
+    const text0 = now(c.p);
+    if (!name || !text0 || c.kind !== 'code' || !family(c.p)) continue;
+    const own = symbols(text0, c.p).filter((x) => x.name === name);
+    if (own.length !== 1 || own[0].in) continue;
+    const refs = places(name, c.p, { max: 12 }).filter(
+      (q) => q.p !== c.p || q.line < own[0].start || q.line > own[0].end,
+    );
+    if (refs.length)
+      c.refs = refs.slice(0, 8).map((q) => {
+        const t = text(q.p);
+        const home = symbols(t, q.p)
+          .filter((x) => x.start <= q.line && x.end >= q.line)
+          .sort((x, y) => x.end - x.start - (y.end - y.start))[0];
+        return {
+          ...q,
+          in: home?.name || '',
+          s: hide((t.split('\n')[q.line - 1] || '').trim().slice(0, 160)),
+        };
+      });
+  }
   const unsaid = merged.filter((c) => c.said === false && c.weight >= TELL);
   const lines = files.reduce((n, f) => n + (kindOf(f.p) === 'made' ? 0 : f.plus + f.minus), 0);
   return {

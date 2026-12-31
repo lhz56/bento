@@ -555,9 +555,7 @@ code {
   font-weight: 600;
 }
 .asked {
-  margin-bottom: 18px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
+  margin-bottom: 14px;
 }
 .asked small,
 .people small,
@@ -571,46 +569,7 @@ code {
   overflow-wrap: anywhere;
 }
 
-/* a rule of yours: one press on a change */
-.keep {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
-  font-size: 14.5px;
-  font-weight: 620;
-  color: var(--ink-2);
-}
-.hero .keep {
-  margin-top: 16px;
-}
-.keep > span:empty {
-  display: none;
-}
-.keep button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 13px 0 10px;
-  border-radius: 10px;
-  border: 1.5px solid var(--line);
-  font-size: 14.5px;
-  font-weight: 660;
-  color: var(--ink);
-}
-.keep button:hover {
-  border-color: var(--ink-3);
-}
-.keep button[aria-pressed='true'] {
-  border-color: var(--ok);
-  color: var(--ok);
-}
-.keep small {
-  flex-basis: 100%;
-  font-size: 13.5px;
-  font-weight: 500;
-}
+/* your rules */
 .rules {
   display: grid;
   gap: 6px;
@@ -749,16 +708,110 @@ code {
   border-radius: 16px;
   border: 1.5px solid color-mix(in srgb, #e8552b 55%, transparent);
 }
-.hero > mark {
-  padding: 3px 10px;
-  border-radius: 99px;
-  background: var(--hot-bg);
-  color: var(--hot);
+/* the code: closed until you want it, and then the way you left it */
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: calc(100% + 36px);
+  margin: 18px -18px -16px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  font-size: 14.5px;
+  font-weight: 640;
+  color: var(--ink-2);
+}
+.card > .fold {
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 12px 14px 12px 36px;
+}
+.fold:hover {
+  color: var(--ink);
+}
+.fold .i {
+  transition: transform 0.2s;
+}
+.fold[aria-expanded='true'] .i {
+  transform: rotate(90deg);
+}
+.fold .path {
+  margin-left: auto;
+}
+.fold[aria-expanded='true'] {
+  margin-bottom: 0;
+}
+.deep h4 {
+  margin: 16px 0 6px;
   font-size: 13px;
   font-weight: 650;
+  color: var(--ink-3);
+}
+.panel .deep > .do {
+  margin-top: 16px;
+}
+.panel .diff {
+  margin: 0;
+  max-height: none;
+}
+.diff .r i {
+  width: 38px;
+}
+.diff u {
+  flex: none;
+  width: 18px;
+  text-decoration: none;
+  color: var(--ink-3);
+}
+.refs {
+  display: grid;
+  gap: 2px;
+}
+.refs button {
+  display: grid;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 9px;
+}
+.refs button:hover {
+  background: var(--soft);
+}
+.refs code {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.refs .hot .path {
+  color: var(--hot);
+}
+.way {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.way .i {
+  color: var(--ink-3);
+}
+.note {
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.btn.kept {
+  background: color-mix(in srgb, var(--ok) 13%, transparent);
+  color: var(--ok);
+}
+.project.calm .svc {
+  display: none;
+}
+@media (min-width: 820px) {
+  .project.deep .panel,
+  .project.deep .tabs {
+    width: min(620px, 46vw);
+  }
 }
 .panel .hero h3 {
-  margin: 12px 0 0;
+  margin: 0;
   font-size: 18px;
   font-weight: 650;
   line-height: 1.35;
@@ -818,6 +871,7 @@ code {
 
 .cards {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .card {
@@ -833,7 +887,7 @@ code {
 .card.on {
   border-color: transparent;
   box-shadow:
-    0 0 0 2px var(--c),
+    0 0 0 1.5px var(--ink-3),
     var(--shade);
 }
 .head {
@@ -849,6 +903,12 @@ code {
   height: 11px;
   margin-top: 6px;
   border-radius: 3.5px;
+  background: color-mix(in srgb, var(--ink-3) 55%, transparent);
+}
+.card.look .dot {
+  background: #e8552b;
+}
+.parts .dot {
   background: var(--c);
 }
 .head > span {
@@ -910,7 +970,7 @@ code {
   color: var(--ink-3);
   overflow-wrap: anywhere;
 }
-.card > :not(.head) {
+.card > :not(.head, .fold) {
   margin: 0 14px 12px 36px;
 }
 .proof {
@@ -1208,8 +1268,9 @@ button.chip:hover {
   display: grid;
   justify-items: center;
   gap: 5px;
-  width: 132px;
-  padding: 4px 8px;
+  width: 34px;
+  height: 100%;
+  padding: 4px 0;
   font-size: 13px;
   line-height: 1.3;
   color: var(--ink-3);
@@ -1226,6 +1287,14 @@ button.chip:hover {
 }
 .line button.hot i {
   border-color: #e2572f;
+}
+/* (what each was is said when you point at it, and in the panel when you press it) */
+.line button span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .line button:hover i,
 .line .on i {

@@ -646,8 +646,9 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
           const [from, to] = d;
           const at = home?.name || baseName(p);
           const waits = from === 'await' && !to;
+          const what = waits && /\bawait\s+(?:this\.|self\.)?([\w$.]+)\s*\(/.exec(a.s)?.[1];
           const title = waits
-            ? `${code(at)} no longer waits for something`
+            ? `${code(at)} no longer waits for ${what ? code(what) : 'something'}`
             : from === '!' && !to
               ? `A “not” is gone in ${code(at)}`
               : to === '!' && !from

@@ -298,7 +298,14 @@ function who() {
 const narrow = () => innerWidth < 820;
 function inset() {
   S.city?.inset(
-    narrow() ? { x: 0, y: innerHeight * 0.44 } : { x: Math.min(460, innerWidth * 0.4), y: 0 },
+    narrow()
+      ? { x: 0, y: innerHeight * 0.44 }
+      : {
+          x: S.panel?.closest('.deep')
+            ? Math.min(652, innerWidth * 0.48)
+            : Math.min(460, innerWidth * 0.4),
+          y: 0,
+        },
   );
 }
 addEventListener('resize', inset);
@@ -420,17 +427,7 @@ function look() {
 }
 /** how to read it, in one line */
 function legend() {
-  const lit = S.tab === 'changes' && S.t?.touched.length;
-  S.key.replaceChildren(
-    h('span', {}, 'Each block is a file. Taller means more code.'),
-    ...(lit
-      ? [
-          star() ? h('span', {}, h('i.hot'), 'look here') : '',
-          h('span', {}, h('i.new'), 'changed'),
-          h('span', {}, h('i'), 'not touched'),
-        ]
-      : []),
-  );
+  S.key.replaceChildren('Each block is a file. Taller means more code.');
 }
 function focus(id) {
   const c = S.t.cards.find((x) => x.id === id) || S.groups?.get(id);
@@ -589,6 +586,8 @@ function tab(k) {
   look();
 }
 function panel() {
+  S.panel.parentElement.classList.toggle('deep', S.tab === 'changes' && !S.file && deep());
+  S.panel.parentElement.classList.toggle('calm', S.tab === 'changes' && !S.file && !deep());
   for (const b of app.querySelectorAll('.tabs button'))
     b.setAttribute('aria-selected', String(b.dataset.tab === S.tab && !S.file));
   const body = S.file ? fileView() : S.tab === 'how' ? how() : S.t ? changes() : nothing();
@@ -635,9 +634,12 @@ function changes() {
     );
     S.groups = new Map(rest.filter((c) => c.list).map((c) => [c.id, c]));
   } else S.groups = null;
+  rest = [...n, ...rest];
   const asked = title(t);
   const by = told(t).by;
-  const broke = real.filter((c) => c.rule).length;
+  const broken = real.filter(against);
+  const broke = broken.length;
+  const past = broke && !broken.some((c) => wants(c));
   return [
     h(
       'div.asked',
@@ -665,7 +667,7 @@ function changes() {
       ? h(
           'h2.miss',
           {},
-          broke === 1 ? 'This breaks your rule.' : `This breaks ${broke} of your rules.`,
+          `This ${past ? 'broke' : 'breaks'} ${broke === 1 ? 'your rule' : `${broke} of your rules`}.`,
         )
       : quiet
         ? h(
@@ -705,11 +707,9 @@ function changes() {
           h('button.link', { onclick: () => file(t.lost[0].p) }, base(t.lost[0].p)),
         )
       : null,
-    n.length ? h('h3', {}, top ? 'Also worth a look' : 'Worth a look') : null,
-    h('ol.cards', {}, n.map(card)),
-    rest.length ? h('h3', {}, n.length || top ? 'Also changed' : 'What changed') : null,
-    h('ol.cards', {}, rest.slice(0, S.all ? 99 : 8).map(card)),
-    rest.length > 8 && !S.all
+    rest.length ? h('h3', {}, top ? 'Also changed' : 'What changed') : null,
+    h('ol.cards', {}, rest.slice(0, S.all ? 99 : 5).map(card)),
+    rest.length > 5 && !S.all
       ? h(
           'button.more',
           {
@@ -720,10 +720,10 @@ function changes() {
               S.keep = false;
             },
           },
-          `${rest.length - 8} more`,
+          `${rest.length - 5} more`,
         )
       : null,
-    small.length
+    small.length && (deep() || !real.length)
       ? h(
           'details.small',
           { open: !real.length },
@@ -744,7 +744,7 @@ function changes() {
           ),
         )
       : null,
-    t.words
+    t.words && deep()
       ? h('details.small', {}, h('summary', {}, told(t).whole), h('p.words', {}, t.words))
       : null,
   ];
@@ -762,17 +762,13 @@ const human = (x) => {
     .toLowerCase();
   return w ? w[0].toUpperCase() + w.slice(1) : x;
 };
-/** the one thing to look at, said big */
+/** the one thing to look at: what it was, what it is, and what you can do about it. The rest is one press away. */
 function hero(c) {
-  const miss = S.t.unsaid.includes(c.id);
   const went = /^`([\w$.-]+)` went from (.+) to (.+?)(?: \(|$)/.exec(c.title);
   const big = went && went[2].length + went[3].length < 15 && went;
-  const left = c.behind || [];
-  const users = usersOf(c);
   return h(
     'section',
     { class: `hero${S.card === c.id ? ' on' : ''}`, 'aria-label': 'Look at this first' },
-    h('mark', {}, c.rule ? ruleSays(c) : miss ? told().no : 'Worth a look'),
     big
       ? [
           h('h3', { title: big[1] }, human(big[1])),
@@ -787,35 +783,173 @@ function hero(c) {
       : [
           h('h3.long', {}, say(c.title)),
           c.plain || c.more ? h('p.why', {}, say(c.plain || c.more)) : null,
-          proof(c, c.facts?.[0]),
         ],
-    left.length
-      ? people(
-          c.what === 'gone' || c.what === 'renamed' ? 'Still using it' : 'Not updated',
-          left.map((b) => [b.p, b.line]),
-          true,
+    against(c) ? h('p.why', {}, `${ruleSays(c)}.`) : null,
+    choices(c),
+    fold(c),
+    deep() ? details(c) : null,
+  );
+}
+const fold = (c) =>
+  h(
+    'button.fold',
+    { 'aria-expanded': String(deep()), 'data-fold': c.id, onclick: () => dig(!deep(), c.id) },
+    icon('next', 15),
+    h('span', {}, deep() ? 'Hide the code' : 'Show the code'),
+    h('span.path', {}, `${base(c.p)}:${c.line}`),
+  );
+/** how much you like to see stays as you left it */
+const deep = () => store.get('deep', '') === '1';
+function dig(on, id) {
+  store.set('deep', on ? '1' : '');
+  S.held = id;
+  again();
+  inset();
+  S.panel.querySelector(`[data-fold="${id}"]`)?.focus({ preventScroll: true });
+}
+/** draws the panel once more, with what you pressed staying where it is on the screen */
+function again() {
+  const at = () => S.panel.querySelector(`[data-fold="${S.held}"]`)?.getBoundingClientRect().top;
+  const was = at();
+  S.keep = true;
+  panel();
+  S.keep = false;
+  const now = at();
+  if (was != null && now != null) S.panel.scrollTop += now - was;
+}
+/** the code itself: what changed line by line, the lines that use it, and how far that goes */
+function details(c) {
+  const key = `${S.n}:${c.p}`;
+  S.patches ||= new Map();
+  if (!S.patches.has(key)) {
+    S.patches.set(key, null);
+    api(`p/${S.v.project.id}/t/${S.n}/patch?p=${encodeURIComponent(c.p)}`)
+      .catch(() => ({}))
+      .then((x) => {
+        S.patches?.set(key, x);
+        again();
+      });
+  }
+  const p = S.patches.get(key);
+  const at = (r) => (c.side === 'was' ? r.a : r.b);
+  const k =
+    p?.hunks?.find((x) => x.rows.some((r) => r.t !== ' ' && at(r) === c.line)) ||
+    p?.hunks?.find((x) => x.rows.some((r) => at(r) === c.line));
+  let rows = k?.rows || [];
+  // (only its own change, with a few lines around it: another one nearby has a card of its own)
+  let [i, z] = [rows.findIndex((r) => r.t !== ' ' && at(r) === c.line), 0];
+  if (i < 0)
+    i = Math.max(
+      0,
+      rows.findIndex((r) => at(r) === c.line),
+    );
+  z = i;
+  while (i > 0 && rows[i].t !== ' ' && rows[i - 1].t !== ' ') i--;
+  while (z < rows.length - 1 && rows[z + 1].t !== ' ') z++;
+  rows = rows.slice(Math.max(0, i - 3), Math.min(z + 4, i + 24));
+  const left = c.behind || [];
+  const refs = (c.refs || []).filter((x) => !left.some((b) => b.p === x.p && b.line === x.line));
+  const way = reach(c.p);
+  const line = (x, hot) =>
+    h(
+      'li',
+      { class: hot ? 'hot' : '' },
+      h(
+        'button',
+        { title: 'Read it there', onclick: () => file(x.p, x.line) },
+        h('span.path', {}, `${base(x.p)}:${x.line}${x.in ? ` · ${x.in}` : ''}`),
+        x.s ? h('code', {}, x.s) : null,
+      ),
+    );
+  return h(
+    'div.deep',
+    {},
+    rows.length
+      ? h(
+          'div.code.diff',
+          { tabindex: '0', 'aria-label': `The change in ${c.p}` },
+          rows.map((r) =>
+            h(
+              'div',
+              { class: `r${r.t === '+' ? ' in' : r.t === '-' ? ' out' : ''}` },
+              h('i', {}, r.b ?? r.a),
+              h('u', {}, r.t === ' ' ? '' : r.t),
+              h('code', {}, r.s || ' '),
+            ),
+          ),
         )
-      : users.length
-        ? people(
-            c.users?.length
-              ? 'Used by'
-              : `${plural(users.length, 'file')} use${users.length === 1 ? 's' : ''} ${base(c.p)}`,
-            users.map((p) => [p]),
-          )
-        : null,
-    keeper(c),
+      : proof(c, c.facts?.[0]),
+    left.length
+      ? [
+          h('h4', {}, c.what === 'gone' || c.what === 'renamed' ? 'Still using it' : 'Not updated'),
+          h(
+            'ul.refs',
+            {},
+            left.slice(0, 8).map((x) => line(x, true)),
+          ),
+        ]
+      : null,
+    refs.length
+      ? [
+          h('h4', {}, 'Where it’s used'),
+          h(
+            'ul.refs',
+            {},
+            refs.map((x) => line(x)),
+          ),
+        ]
+      : null,
+    way.path.length > 1
+      ? [
+          h('h4', {}, `Reaches ${plural(way.all, 'file')}`),
+          h(
+            'p.way',
+            {},
+            way.path.map((q, i) => [
+              i ? icon('next', 13) : null,
+              h('button.chip', { title: q, onclick: () => file(q) }, base(q)),
+            ]),
+          ),
+        ]
+      : null,
     h(
       'div.do',
       {},
       h(
-        'button.btn.key',
-        { onclick: (e) => ask(e.currentTarget, c) },
-        icon('tell', 15),
-        c.rule || wants(c) ? 'Put it back' : 'Ask why',
+        'a.btn',
+        {
+          href: editor(c.p, c.line),
+          onclick: inEditor(c.p, c.line),
+          title: `Open line ${c.line} in your editor`,
+        },
+        icon('open', 15),
+        'Open in editor',
       ),
-      h('button.btn', { onclick: () => file(c.p) }, icon('eye', 15), 'See the code'),
+      h('button.btn', { onclick: () => file(c.p) }, icon('eye', 15), 'File and its story'),
     ),
   );
+}
+/** who relies on a file, and who relies on them: the way up to where the project starts */
+function reach(p) {
+  const files = S.v.files;
+  const from = files.find((f) => f.p === p);
+  if (!from) return { path: [], all: 0 };
+  const by = new Map([[from.i, null]]);
+  const line = [from];
+  let top = from;
+  for (const f of line)
+    for (const u of files)
+      if (!by.has(u.i) && u.imp.includes(f.i) && u.layer !== 'support') {
+        by.set(u.i, f.i);
+        line.push(u);
+        if (!top.entry) top = u;
+      }
+  const path = [];
+  for (let i = top.i; i != null; i = by.get(i)) path.unshift(files[i].p);
+  return {
+    path: path.length > 5 ? [...path.slice(0, 2), ...path.slice(-2)] : path,
+    all: by.size - 1,
+  };
 }
 /** the rule of yours that one press on this change made */
 const ruleFor = (c, k) =>
@@ -833,79 +967,87 @@ const wants = (c) => {
   const r = k && ruleFor(c, k);
   return r?.how === 'broken' ? r : null;
 };
+/** does it still go against a rule of yours? (you may have said since that it's fine) */
+const against = (c) => {
+  const k = c.rule && c.keep?.find((x) => x.side === 'was');
+  return !!c.rule && (!k || !!ruleFor(c, k));
+};
 const ruleSays = (c) => {
   const k = c.keep?.find((x) => x.side === 'was');
   return k?.kind === 'value'
     ? `You keep it at ${k.asks ? `${k.asks} ` : ''}${k.text}`
     : 'You keep this check';
 };
-/** "Always keep it at 8": one press, and your agent knows it from then on */
-function keeper(c) {
-  const list = c.keep || [];
-  if (!list.length || S.t.kind === 'now') return null;
-  const value = list[0].kind === 'value';
-  const on = list.find((k) => ruleFor(c, k));
-  const press = async (k) => {
-    const r = ruleFor(c, k);
-    try {
-      const got = await post(
-        `p/${S.v.project.id}/${r ? 'drop' : 'keep'}`,
-        r ? { rule: r.id } : { n: S.n, card: c.id, side: k.side },
-      );
-      S.v.rules = got.rules;
-      S.v.carried = got.carried;
-      S.why = '';
-    } catch (e) {
-      S.why = e.message;
-    }
-    S.keep = true;
-    panel();
-    S.keep = false;
-    S.panel.querySelector(`[data-keep="${c.id}-${k.side}"]`)?.focus();
-  };
-  const r = on && ruleFor(c, on);
-  return h(
-    'div.keep',
-    { class: `keep${on ? ' on' : ''}` },
+/** keeps it, or takes it back */
+async function keepIt(c, k) {
+  const r = ruleFor(c, k);
+  try {
+    const got = await post(
+      `p/${S.v.project.id}/${r ? 'drop' : 'keep'}`,
+      r ? { rule: r.id } : { n: S.n, card: c.id, side: k.side },
+    );
+    S.v.rules = got.rules;
+    S.v.carried = got.carried;
+    S.why = '';
+  } catch (e) {
+    S.why = e.message;
+  }
+  S.keep = true;
+  panel();
+  S.keep = false;
+  S.panel.querySelector(`[data-keep="${c.id}-${k.side}"]`)?.focus();
+}
+/** two things you can do, never more: ask or put it back, and keep it the way you want it */
+function choices(c) {
+  const list = S.t.kind === 'now' ? [] : c.keep || [];
+  const [was, now] = ['was', 'now'].map((x) => list.find((k) => k.side === x));
+  const kept = list.find((k) => ruleFor(c, k));
+  const back = !!wants(c);
+  // (once it's broken, the other thing to say is that this is fine; else, that it should stay as it was)
+  const k = c.rule && kept !== now ? now || was : kept || was || now;
+  const v = (x) => `${x.asks ? `${x.asks} ` : ''}${x.text}`;
+  return [
     h(
-      'span',
+      'div.do',
       {},
-      value ? 'Always keep it at' : list.length > 1 ? 'Always keep the check from' : '',
-    ),
-    list.map((k) =>
       h(
-        'button',
-        {
-          'aria-pressed': String(on === k),
-          'data-keep': `${c.id}-${k.side}`,
-          title: on === k ? 'Press again to take it back' : '',
-          onclick: () => press(k),
-        },
-        icon(on === k ? 'check' : 'pin', 15),
-        value
-          ? `${k.asks ? `${k.asks} ` : ''}${k.text}`
-          : list.length > 1
-            ? { was: 'before', now: 'now' }[k.side]
-            : 'Always keep this check',
+        'button.btn.key',
+        { onclick: (e) => ask(e.currentTarget, c) },
+        icon('tell', 15),
+        back ? 'Put it back' : 'Ask why',
       ),
+      k
+        ? h(
+            'button.btn',
+            {
+              class: `btn${kept === k && !(c.rule && k === was) ? ' kept' : ''}`,
+              'aria-pressed': String(kept === k),
+              'data-keep': `${c.id}-${k.side}`,
+              onclick: () => keepIt(c, k),
+            },
+            kept === k && !(c.rule && k === was) ? icon('check', 15) : null,
+            c.rule && back
+              ? k.kind === 'value'
+                ? `${v(k)} is fine`
+                : 'It’s fine'
+              : k.kind === 'value'
+                ? `Always keep ${v(k)}`
+                : 'Always keep this check',
+          )
+        : null,
     ),
-    // (when it's broken, the card says so already)
-    on && !(c.rule && on.side === 'was')
+    kept && !c.rule
       ? h(
-          'small',
+          'p.note',
           {},
-          r.how === 'broken'
-            ? S.v.carried
-              ? 'Your rule now. It goes with your next message, so your agent puts it back.'
-              : 'Your rule now. It isn’t so yet: have it put back.'
-            : !S.v.carried
-              ? 'Your rule now. Bento tells you if it’s ever broken.'
-              : 'Your rule now. Your agent knows it before it starts.',
+          S.v.carried
+            ? 'Your agent will know, from your next message on.'
+            : 'Bento will tell you if it changes.',
         )
       : S.why
-        ? h('small', {}, S.why)
+        ? h('p.note', {}, S.why)
         : null,
-  );
+  ];
 }
 /** your rules, and whether each still holds */
 const ruleList = (list) =>
@@ -1026,7 +1168,6 @@ function story(list) {
 }
 function card(c) {
   const on = S.card === c.id;
-  const f = c.facts?.[0];
   const miss = S.t.unsaid.includes(c.id);
   const more = c.facts
     .slice(1)
@@ -1046,35 +1187,18 @@ function card(c) {
         'span',
         {},
         h('b', {}, say(c.title)),
-        c.plain
-          ? h('em', {}, c.plain, h('small', {}, ' your agent’s words'))
-          : c.more
-            ? h('em', {}, say(c.more))
-            : null,
-        h(
-          'span.meta',
-          {},
-          c.mended
-            ? h('span.ok', {}, icon('check', 13), 'Back to your rule')
-            : c.rule
-              ? h('mark', {}, 'Breaks your rule')
-              : miss
-                ? h('mark', {}, told().no)
-                : c.said
-                  ? h('span.ok', {}, icon('check', 13), told().yes)
-                  : null,
-          on
-            ? h('span.path', {}, `${c.p}:${c.line}`)
-            : c.title.includes(base(c.p))
-              ? null
-              : h('span.where', {}, base(c.p)),
-        ),
+        against(c) || miss
+          ? h('span.meta', {}, h('mark', {}, against(c) ? 'Breaks your rule' : told().no))
+          : c.mended
+            ? h('span.meta', {}, h('span.ok', {}, icon('check', 13), 'Back to your rule'))
+            : deep() && c.said
+              ? h('span.meta', {}, h('span.ok', {}, icon('check', 13), told().yes))
+              : null,
       ),
     ),
-    on ? proof(c, f) : null,
     on
       ? [
-          c.plain && c.more ? h('p.why', {}, say(c.more)) : null,
+          c.plain || c.more ? h('p.why', {}, say(c.plain || c.more)) : null,
           c.list
             ? h(
                 'ul.also',
@@ -1083,51 +1207,16 @@ function card(c) {
                   .slice(0, 14)
                   .map((x) => h('li', {}, say(x.title), h('span.path', {}, ` :${x.line}`))),
               )
-            : null,
-          more.length
-            ? h(
-                'ul.also',
-                {},
-                more.map((x) => h('li', {}, say(x.title))),
-              )
-            : null,
-          c.behind?.length
-            ? people(
-                c.what === 'gone' || c.what === 'renamed'
-                  ? 'Still using it'
-                  : 'Calling it without that',
-                c.behind.map((b) => [b.p, b.line]),
-                true,
-              )
-            : null,
-          c.users?.length
-            ? people(
-                `${plural(c.users.length, 'file')} rel${c.users.length === 1 ? 'ies' : 'y'} on it`,
-                c.users.map((p) => [p]),
-              )
-            : null,
-          keeper(c),
-          h(
-            'div.do',
-            {},
-            h(
-              'a.btn',
-              {
-                href: editor(c.p, c.line),
-                onclick: inEditor(c.p, c.line),
-                title: 'Open the line in your editor',
-              },
-              icon('open', 15),
-              'Open',
-            ),
-            h('button.btn', { onclick: () => file(c.p) }, icon('eye', 15), 'The whole change'),
-            h(
-              'button.btn.key',
-              { onclick: (e) => ask(e.currentTarget, c) },
-              icon('tell', 15),
-              'Ask my agent',
-            ),
-          ),
+            : more.length
+              ? h(
+                  'ul.also',
+                  {},
+                  more.map((x) => h('li', {}, say(x.title))),
+                )
+              : null,
+          choices(c),
+          fold(c),
+          deep() ? details(c) : null,
         ]
       : null,
   );
