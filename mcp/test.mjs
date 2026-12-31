@@ -117,6 +117,23 @@ ok(
   `where_to_change “how cookies are set” (a library): ${cookie.found.map((f) => `${f.p}:${f.line}`).join(', ')}`,
 );
 
+// who uses a name: every line of the code with it, checked against the project's own copy of the file it's made in
+const who = await call('where_to_change', {
+  repo: 'Kludex/uvicorn',
+  question: 'who uses import_from_string?',
+});
+assert.equal(who.uses.made.p, 'uvicorn/importer.py');
+assert.ok(who.uses.used >= 10 && who.uses.list.some((x) => x.p === 'uvicorn/config.py'));
+assert.ok(who.uses.list.every((x) => x.code.includes('import_from_string')));
+const none = await client.callTool({
+  name: 'where_to_change',
+  arguments: { repo: 'expressjs/express', question: 'how are payments refunded' },
+});
+assert.match(none.content[0].text, /isn’t sure|found nothing/);
+ok(
+  `who uses import_from_string: ${who.uses.used} lines, each naming it; it says when it isn’t sure`,
+);
+
 // (where it is today: Express moves its lines now and then)
 const at = cookie.found.find((f) => f.p === 'lib/response.js').line;
 const file = await call('explain_file', {

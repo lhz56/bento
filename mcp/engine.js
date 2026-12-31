@@ -4,6 +4,17 @@
 import * as coreNs from '../electron/atlas-core.cjs';
 import { detectStack, guessRole, mainLanguage, projectParts } from '../src/atlas/analyze.js';
 import { projectQuestion } from '../src/atlas/projectQuestion.js';
+import { wholeOf } from './whole.js';
+import {
+  closeTo,
+  family,
+  familyOf,
+  kindOfFile,
+  namedIn,
+  placesOf,
+  usesOf,
+  walkByName,
+} from './ask.js';
 import { STATIONS } from '../src/puzzles.js';
 import * as eli5 from './eli5.js';
 import { guideOf, lineAt } from './guides.js';
@@ -171,7 +182,8 @@ export async function readProject(full) {
     if (/** @type {any} */ (sizes).part && !guideOf(full)) partOnly(facts);
     if (!facts.files.length)
       throw new BentoError(`There’s no code in ${full} that Bento can read.`, 'empty');
-    return { full: meta.full || full, meta, facts, texts, all: all.length };
+    const gem = all.some((p) => /^[^/]+\.gemspec$/.test(p));
+    return { full: meta.full || full, meta, facts, texts, all: all.length, gem };
   })();
   OPEN.set(key, { at: Date.now(), ready });
   // (each holds a project's text, a few megabytes: only the last few; its answers are kept as packs, below)
@@ -225,10 +237,19 @@ async function walkOf(project) {
       return { guide, steps: steps.map((s, i) => ({ n: i + 1, ...s })), kept: found };
   }
   const entry = (facts.entries || [])[0];
-  const tour = guidedTour(/** @type {any} */ (withEntries(facts))).filter(
+  // (a project kept in several languages is walked in its main one: BullMQ's Go copy isn't how BullMQ works)
+  const lang = mainLanguage(facts, project.meta.language);
+  const most = familyOf(lang?.name || lang || '');
+  let tour = guidedTour(/** @type {any} */ (withEntries(facts))).filter(
     // (an empty __init__.py is a door with nothing behind it to show)
-    (s) => (texts.get(s.p) ?? 'x').trim(),
+    (s) => (texts.get(s.p) ?? 'x').trim() && (!most || s.kind === 'caller' || family(s.p) === most),
   );
+  // (nothing says where it starts, as in a Java or Ruby library: the names in its code do)
+  if (tour.length < 3) {
+    const whole = await wholeOf(project.full);
+    tour = whole ? walkByName(whole, project.full) : [];
+    for (const s of tour) if (!texts.has(s.p)) texts.set(s.p, whole.texts.get(s.p));
+  }
   if (tour.length < 3) return { guide: null, steps: [], kept: [] };
   return {
     guide: null,
@@ -373,7 +394,7 @@ function quizOf(project, walked) {
 // what a project is really built with: not itself, not what only tests, builds or hosts it, and something its own
 // code or its own manifest names (a webpack test that packs React doesn't make webpack a React project)
 const ASIDE =
-  /(^|\/)(scripts?|tools?|deps|website|docs?|docs_src|examples?|demos?|playgrounds?|fixtures?|tests?|__tests__|bench\w*|vendor|third_party|require|templates?|template-[\w-]+)\//i;
+  /(^|\/)(scripts?|tools?|deps|website|docs?|docs_src|[\w]+-docs|extras?|contrib|examples?|demos?|playgrounds?|fixtures?|tests?|__tests__|bench\w*|vendor|third_party|require|templates?|template-[\w-]+)\//i;
 const bare = (n) => n.toLowerCase().replace(/(\.?js|[^a-z0-9])/g, '');
 function toolsOf(project) {
   const self = project.full.split('/').map(bare);
@@ -382,17 +403,35 @@ function toolsOf(project) {
     .filter((t) =>
       t.used.length
         ? t.used.some((i) => !ASIDE.test(project.facts.files[i]?.p || ''))
-        : t.evidence.some((e) => !/\(dev\)/.test(e) && !ASIDE.test(e)),
+        : // (a Python requirement nothing imports is there for its tests or its website: uvicorn isn't built with Jinja)
+          t.evidence.some((e) => !/\(dev\)|^Python requirements/.test(e) && !ASIDE.test(e)),
     )
     .slice(0, 8)
     .map((t) => t.name);
+}
+
+/** what a project is, a little surer than the reading alone: a gem others install, a server that keeps running */
+function kindOfProject(project) {
+  const { facts, meta, all } = project;
+  const said = `${meta.description || facts.sig?.pkgDesc || ''}`;
+  if (facts.kind === 'app' && project.gem) return 'lib';
+  if (
+    (facts.kind === 'cli' || facts.kind === 'app') &&
+    all &&
+    /\b(web|http|asgi|wsgi|database|cache|proxy|mail|file|media|game)[ -]?server\b|\bserver for\b/i.test(
+      said,
+    ) &&
+    !/\b(framework|library|toolkit|client)\b/i.test(said)
+  )
+    return 'server';
+  return facts.kind;
 }
 
 /** what a project is and how it fits together: the card for take_apart */
 async function apartOf(project, walked) {
   const { meta } = project;
   const { guide, steps } = walked;
-  const facts = guide ? { ...project.facts, kind: guide.is } : project.facts;
+  const facts = { ...project.facts, kind: guide ? guide.is : kindOfProject(project) };
   const tools = toolsOf(project);
   const said = describe(meta.description || facts.sig?.pkgDesc);
   const over = overviewAnswer(facts, { ...meta, description: said }, tools);
@@ -414,7 +453,11 @@ async function apartOf(project, walked) {
     eli5: plain,
   }));
   const lines = facts.files.reduce((n, f) => n + (f.lines || 0), 0);
-  const title = project.full.split('/')[1].replace(/^./, (c) => c.toUpperCase());
+  // (laravel/framework is Laravel, not "Framework")
+  const [owner, name] = project.full.split('/');
+  const title = (
+    /^(framework|core|app|main|server|sdk|monorepo|cli|web)$/i.test(name) ? owner : name
+  ).replace(/^./, (c) => c.toUpperCase());
   return {
     kind: 'take_apart',
     repo: project.full,
@@ -423,7 +466,13 @@ async function apartOf(project, walked) {
     avatar: meta.avatar || null,
     language: lang?.name || lang || meta.language || null,
     what: facts.kind || null,
-    summary: over.a,
+    summary:
+      facts.kind === 'server'
+        ? over.a.replace(
+            /(\*\*[^\n]*\*\*)?(\n\n)?(built with)?/,
+            (_, a, b, c) => `${a || ''}${a ? '\n\n' : ''}It’s a server${c ? ', built with' : ''}`,
+          )
+        : over.a,
     picture:
       guide?.simple ||
       (facts.part
@@ -463,7 +512,7 @@ async function apartOf(project, walked) {
 //   1. this copy's memory  2. the ones saved with the site (packs.mjs, for the projects people try first)
 //   3. the CDN, a day at a time: /pack/owner/name (server.js) works one out when it has none
 // Raise PACK when what's in a pack changes, so an old saved one isn't used.
-export const PACK = 2;
+export const PACK = 3;
 const DAY = 86400e3;
 const SAVED_PACKS = 'https://takeitapart.app/try/packs';
 export const packName = (full) => `${full.toLowerCase().replace('/', '__')}.json`;
@@ -484,8 +533,9 @@ export async function makePack(full) {
 }
 
 const PACKS = new Map();
-const good = (p, age) =>
-  p?.v === PACK && p.apart && Array.isArray(p.steps) && Date.now() - p.at < age;
+// (one saved with the site is a version behind until the site is next published: still a good answer)
+const good = (p, age, since = PACK) =>
+  p?.v >= since && p.apart && Array.isArray(p.steps) && Date.now() - p.at < age;
 const getJson = async (url, ms) => {
   const res = await fetch(url, { signal: AbortSignal.timeout(ms) }).catch(() => null);
   return res ? { status: res.status, body: await res.json().catch(() => null) } : null;
@@ -500,7 +550,7 @@ export async function packOf(full) {
     if (SELF()) {
       if (guideOf(full)) {
         const saved = await getJson(`${SAVED_PACKS}/${packName(full)}`, 3000);
-        if (good(saved?.body, 10 * DAY)) return saved.body;
+        if (good(saved?.body, 10 * DAY, 2)) return saved.body;
       }
       const kept = await getJson(`${SELF()}/pack/${key}?v=${PACK}`, 50_000);
       if (good(kept?.body, 8 * DAY)) return kept.body;
@@ -606,8 +656,114 @@ export async function explainFile(full, path, line) {
   return explain(project, p, text, line);
 }
 
-/** "where would I change …?": from the words on screen to the code behind them */
+// (words for things on a screen: those are followed from what's shown to the code behind it)
+const ON_SCREEN =
+  /\b(button|page|screen|menu|link|form|label|text|icon|colou?rs?|title|heading|header|footer|sidebar|tab|modal|dialog|popup|banner|logo|font|image|dark mode|homepage)\b/i;
+
+/** a place in the code, shown from its own line, with the line inside it that says most about the question */
+function placeIn(whole, u) {
+  const text = whole.texts.get(u.p);
+  const code = excerptAt(text, u.line, 0, 7);
+  const shown = u.proof && u.proof.line < code.from + code.lines.length;
+  return {
+    p: u.p,
+    line: u.line,
+    name: u.in && u.in !== u.name ? `${u.in}.${u.name}` : u.name,
+    code,
+    ...(u.proof && !shown ? { proof: u.proof } : {}),
+  };
+}
+
+/** every use of a name, as an answer: how many, where it's made, the project's own uses first */
+function usesAnswer(whole, full, question, named) {
+  const { name, made } = named;
+  const { list, docs } = usesOf(whole, name);
+  const makes = list.filter((x) => x.what === 'makes');
+  const uses = list.filter((x) => x.what !== 'makes');
+  const own = uses.filter((x) => kindOfFile(x.p) === 'own');
+  const top = made[0] || null;
+  return {
+    status: uses.length ? 'uses' : 'none',
+    subject: name,
+    uses: {
+      name,
+      total: list.length,
+      used: uses.length,
+      files: new Set(uses.map((x) => x.p)).size,
+      own: own.length,
+      tests: uses.filter((x) => kindOfFile(x.p) === 'tests').length,
+      docs,
+      made: top ? { p: top.p, line: top.line } : null,
+      madeIn: makes.length,
+      list: uses.slice(0, 40).map((x) => ({ ...x, kind: kindOfFile(x.p) })),
+    },
+    // (the card shows the first few with their code)
+    found: (own.length ? own : uses)
+      .filter((x) => x.what !== 'import' && x.what !== 'comment')
+      .slice(0, 3)
+      .map((x) => ({ p: x.p, line: x.line, code: excerptAt(whole.texts.get(x.p), x.line, 2, 3) })),
+    close: list.length
+      ? []
+      : closeTo(whole, name).map((u) => ({ name: u.name, p: u.p, line: u.line })),
+    url: top
+      ? `${SITE}/try/?repo=${full}&file=${encodeURIComponent(top.p)}&line=${top.line}`
+      : `${SITE}/try/?repo=${full}`,
+  };
+}
+
+/** "where is … handled?", "who uses …?": looked up in all of the project's code (ask.js) */
 export async function whereToChangeIn(full, question) {
+  const base = {
+    kind: 'where_to_change',
+    repo: full,
+    question,
+    steps: [],
+    change: null,
+    matches: [],
+    found: [],
+  };
+  const whole = await wholeOf(full);
+  // (GitHub wouldn't hand the whole project over: the files the overview reads, and it says so)
+  if (!whole) return { ...(await onScreen(full, question)), read: { part: true } };
+  const read = { files: whole.texts.size, part: whole.cut };
+  const picture = eli5.wherePicture(phraseOf(question) || question);
+  const named = namedIn(whole, question);
+  if (named?.uses) return { ...base, picture, read, ...usesAnswer(whole, full, question, named) };
+  if (!named && ON_SCREEN.test(question)) {
+    const seen = await onScreen(full, question).catch(() => null);
+    if (seen?.steps.length) return { ...seen, read: { part: false } };
+  }
+  const best = named?.made.length ? named.made.slice(0, 8) : placesOf(whole, question);
+  const top = best[0];
+  return {
+    ...base,
+    picture,
+    read,
+    subject: named?.made.length ? named.name : phraseOf(question),
+    status: !top
+      ? 'none'
+      : named?.made.length
+        ? 'named'
+        : top.cover < 0.4 || top.named < 0.2 || (best.missing?.length && top.named < 0.5)
+          ? 'unsure'
+          : best[1]?.score > top.score * 0.8
+            ? 'close'
+            : 'found',
+    missing: best.missing || [],
+    found: best.slice(0, 3).map((u) => placeIn(whole, u)),
+    also: best.slice(3).map((u) => ({ p: u.p, line: u.line, name: u.name })),
+    close:
+      named && !top
+        ? closeTo(whole, named.name).map((u) => ({ name: u.name, p: u.p, line: u.line }))
+        : [],
+    url: top
+      ? `${SITE}/try/?repo=${full}&file=${encodeURIComponent(top.p)}&line=${top.line}`
+      : `${SITE}/try/?repo=${full}`,
+  };
+}
+
+/** from the words on screen to the code behind them (an app), in the files the overview reads */
+async function onScreen(full, question) {
   const project = await readProject(full);
   const { whereToChange } = await import('../src/atlas/whereToChange.js');
   const readFile = async (p) => project.texts.get(p) ?? (await fetchText(project.full, p)) ?? '';

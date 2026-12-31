@@ -7,7 +7,7 @@
 // answer as JSON. handle() is the whole protocol; api/mcp.js and dev.mjs only carry requests to it.
 import * as engine from './engine.js';
 
-export const VERSION = '1.3.1';
+export const VERSION = '1.5.0';
 const PROTOCOLS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 export const CARD_URI = 'ui://bento/card.html';
 export const CARD_MIME = 'text/html;profile=mcp-app';
@@ -202,36 +202,17 @@ function textOf(r, plain = true) {
         .join('\n\n');
     }
     case 'where_to_change':
-      if (r.steps.length)
-        return [
-          plain && `In plain words: ${r.picture}`,
-          `Where “${r.subject || r.question}” is handled in ${r.repo}, step by step:`,
-          r.steps
-            .map(
-              (s) => `${s.n}. ${s.title} ${at(s.p, s.line)}${s.code ? `\n${fence(s.code)}` : ''}`,
-            )
-            .join('\n'),
-          `Follow it in Bento: ${r.url}`,
-        ]
-          .filter(Boolean)
-          .join('\n\n');
-      if (r.found?.length || r.matches?.length)
-        return [
-          `Places in ${r.repo}'s code that define “${r.subject || r.question}”:`,
-          (r.found?.length ? r.found : r.matches)
-            .map(
-              (f) =>
-                `- ${at(f.p, f.line)}${f.code?.lines ? `\n${fence(numbered(f.code))}` : f.code ? `\n${fence(f.code)}` : ''}`,
-            )
-            .join('\n'),
-        ].join('\n\n');
-      return `Bento found nothing in ${r.repo} for “${r.question}”. Try the words it shows on screen, or a function’s name.`;
-    case 'explain_file':
+      return [...whereText(r, plain), `Open it in Bento: ${r.url}`].filter(Boolean).join('\n\n');
+    case 'explain_file': {
+      // (what a line's symbols mean is for someone new, and only for the lines shown; the rest is what the file makes)
+      const shown = (n) => n.from >= r.code.from && n.from < r.code.from + r.code.lines.length;
+      const lesson = (n) => /\bLike [^.]+\.\s*$/.test(n.text);
+      const notes = r.notes.filter((n) => !lesson(n) || (plain && shown(n)));
       return [
-        `${at(r.p, r.line)} in ${r.repo} (${r.lines} lines${r.used ? `, ${r.used} files use it` : ''})${r.role ? `: ${r.role}` : ''}.`,
+        `${at(r.p, r.line)} in ${r.repo} (${s_(r.lines, 'line')}${r.used ? `, used by ${s_(r.used, 'file')}` : ''})${r.role ? `: ${r.role}` : ''}.`,
         fence(numbered(r.code)),
-        r.notes.length &&
-          `Read from its code:\n${[...r.notes]
+        notes.length &&
+          `Read from its code:\n${[...notes]
             .sort((x, y) => Math.abs(x.from - r.line) - Math.abs(y.from - r.line))
             .slice(0, 14)
             .sort((x, y) => x.from - y.from)
@@ -244,6 +225,7 @@ function textOf(r, plain = true) {
       ]
         .filter(Boolean)
         .join('\n\n');
+    }
     case 'daily_puzzle':
       return [
         `Bento Daily #${r.n}: ${r.title} (${r.tier}${r.station ? `, ${r.station}` : ''})`,
@@ -260,6 +242,91 @@ function textOf(r, plain = true) {
     default:
       return JSON.stringify(r);
   }
+}
+
+const DOES = {
+  call: 'calls it',
+  mention: 'names it',
+  import: 'imports it',
+  comment: 'in a comment',
+};
+const s_ = (n, w) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
+const lined = (x) =>
+  `- ${at(x.p, x.line)}${x.in ? ` in \`${x.in}\`` : ''} (${DOES[x.what]}): \`${x.code.replace(/`/g, "'")}\``;
+
+/** "who uses …?", "where is … handled?": the answer first, then what proves it, and how sure Bento is */
+function whereText(r, plain) {
+  // (how much of the project this answer comes from: said whenever it isn't all of it)
+  const read = r.read?.part
+    ? 'Bento could only read part of this project, so there may be more than it lists here.'
+    : r.read?.files
+      ? `Looked up in the whole project (${s_(r.read.files, 'file')}), with no AI.`
+      : '';
+  const close = r.close?.length
+    ? `Close to it: ${r.close.map((c) => `\`${c.name}\` (${at(c.p, c.line)})`).join(', ')}.`
+    : '';
+  if (r.uses) {
+    const u = r.uses;
+    if (!u.total) return [`Nothing in ${r.repo}'s code is called \`${u.name}\`.`, close, read];
+    const made = u.made
+      ? ` It's made at ${at(u.made.p, u.made.line)}.`
+      : ' It isn’t made in this project.';
+    if (!u.used) return [`Nothing else in ${r.repo} uses \`${u.name}\`.${made}`, read];
+    const groups = [
+      ['The project’s own code', u.list.filter((x) => x.kind === 'own')],
+      ['Tests', u.list.filter((x) => x.kind === 'tests')],
+      [
+        'Examples, scripts and generated code',
+        u.list.filter((x) => x.kind !== 'own' && x.kind !== 'tests'),
+      ],
+    ];
+    const shown = u.list.length;
+    return [
+      `\`${u.name}\` is named on ${s_(u.used, 'line')} in ${s_(u.files, 'file')} of ${r.repo}, besides where it's made: ${s_(u.own, 'line')} in the project's own code, ${u.tests} in tests.${made}`,
+      ...groups.map(([name, xs]) => xs.length && `${name}:\n${xs.map(lined).join('\n')}`),
+      shown < u.used && `(The first ${shown} of ${u.used}.)`,
+      u.madeIn > 1 &&
+        `${u.madeIn} things here share this name, so some lines may mean another one: check the file before changing them.`,
+      u.docs > 0 && `Its docs name it on ${s_(u.docs, 'more line')}.`,
+      read,
+    ];
+  }
+  if (r.steps.length)
+    return [
+      plain && `In plain words: ${r.picture}`,
+      `Where “${r.subject || r.question}” is handled in ${r.repo}, step by step:`,
+      r.steps
+        .map((s) => `${s.n}. ${s.title} ${at(s.p, s.line)}${s.code ? `\n${fence(s.code)}` : ''}`)
+        .join('\n'),
+      read,
+    ];
+  const found = r.found?.length ? r.found : r.matches || [];
+  if (!found.length)
+    return [
+      `Bento found nothing in ${r.repo} for “${r.question}”. Try the words it shows on screen, or a function’s name.`,
+      close,
+      read,
+    ];
+  const place = (f) =>
+    `${f.name ? `\`${f.name}\`, ` : ''}${at(f.p, f.line)}${f.code?.lines ? `\n${fence(numbered(f.code))}` : f.code ? `\n${fence(f.code)}` : ''}${f.proof ? `\nFurther in, line ${f.proof.line}: \`${f.proof.code.replace(/`/g, "'")}\`` : ''}`;
+  const [first, ...rest] = found;
+  return [
+    r.status === 'named'
+      ? `It's here: ${place(first)}`
+      : r.status === 'unsure'
+        ? `Bento isn’t sure about this one${r.missing?.length ? `: ${r.missing.map((w) => `“${w}”`).join(' and ')} ${r.missing.length === 1 ? 'isn’t' : 'aren’t'} anywhere in this code, so it may not do that at all` : ''}. The closest it found is ${place(first)}`
+        : r.status === 'close'
+          ? `A few places in ${r.repo} fit “${r.subject || r.question}” about equally, so compare them. First: ${place(first)}`
+          : `Best match for “${r.subject || r.question}” in ${r.repo}: ${place(first)}`,
+    rest.length &&
+      `${r.status === 'named' ? 'Also made with this name' : 'Next best'}:\n\n${rest.map(place).join('\n\n')}`,
+    r.also?.length &&
+      `Also close: ${r.also.map((a) => `\`${a.name}\` (${at(a.p, a.line)})`).join(', ')}.`,
+    r.status !== 'named' &&
+      found[0].name &&
+      'These are ranked by their names, comments and code, so read the first one before relying on it; to see who uses one, ask “who uses <its name>”.',
+    read,
+  ];
 }
 
 const argRepo = (args) => {
@@ -284,7 +351,10 @@ export async function callTool(name, args = {}) {
       .trim()
       .slice(0, 300);
     if (!q)
-      throw new engine.BentoError('Say what to look for, e.g. "the Sign In button".', 'noquestion');
+      throw new engine.BentoError(
+        'This needs a question: what to look for, e.g. "the Sign In button", "how cookies are set" or "who uses parseCookie".',
+        'noquestion',
+      );
     r = await engine.whereToChangeIn(argRepo(args), q);
   } else if (name === 'explain_file')
     r = await engine.explainFile(argRepo(args), args.path, args.line);

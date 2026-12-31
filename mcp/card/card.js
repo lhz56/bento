@@ -601,7 +601,15 @@ function whereCard(r) {
     head({
       mark: '⌖',
       title: `“${asked(r.question)}”`,
-      sub: `${r.repo}  ·  ${steps.length ? `${steps.length} steps to the code` : `${found.length} places`}`,
+      sub: `${r.repo}  ·  ${
+        steps.length
+          ? `${steps.length} steps to the code`
+          : r.uses
+            ? `used on ${n(r.uses.used)} line${r.uses.used === 1 ? '' : 's'}, in ${n(r.uses.files)} file${r.uses.files === 1 ? '' : 's'}`
+            : r.status === 'unsure'
+              ? 'not sure, but the closest is'
+              : `${found.length} place${found.length === 1 ? '' : 's'}`
+      }`,
     }),
     simple && steps.length > 0 && r.picture && h('p', { class: 'lead sm' }, r.picture),
     steps.length > 0
@@ -647,7 +655,11 @@ function whereCard(r) {
         : h(
             'p',
             { class: 'muted' },
-            'Nothing found for that. Try the words it shows on screen, or a function’s name.',
+            r.uses?.used
+              ? 'It’s only brought in or named in comments.'
+              : r.uses?.total
+                ? 'Nothing else here uses it.'
+                : 'Nothing found for that. Try the words it shows on screen, or a function’s name.',
           ),
     foot(r.url),
   ];

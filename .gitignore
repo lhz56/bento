@@ -7,3 +7,5 @@ release/
 smoke-out/
 ios/**/xcuserdata/
 ios/build/
+mcp/exam/repos/
+mcp/exam/*.json
