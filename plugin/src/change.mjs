@@ -35,7 +35,8 @@ const say = (s) =>
     .toLowerCase()
     .trim();
 const short = (s, n = 64) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
-const code = (s, n = 64) => `\`${short(String(s).trim().replace(/`/g, "'"), n)}\``;
+// (a ` inside one would end it: ˋ looks the same)
+const code = (s, n = 64) => `\`${short(String(s).trim().replace(/`/g, 'ˋ'), n)}\``;
 const plural = (n, w) => `${n} ${n === 1 ? w : w.endsWith('s') ? w : `${w}s`}`;
 
 // a value nobody should see on a screen or in a file of ours
@@ -50,9 +51,22 @@ export const holdsSecret = (s) =>
 export const hide = (s) =>
   holdsSecret(s) ? s.replace(/(["'`])[^"'`]{8,}\1/g, '$1••••••$1').replace(SECRET, '••••••') : s;
 
-const LIT =
-  /(["'`])((?:\\.|(?!\1).)*)\1|(?<![\w$.])-?\d[\d_]*(?:\.\d+)?(?:e[+-]?\d+)?\b|\b(?:true|false|True|False)\b/g;
-const literals = (s) => [...s.matchAll(LIT)].map((m) => ({ v: m[0], at: m.index, text: m[2] }));
+// (a number written as a sum is one value: 4 << 20, 7 * 24 * time.Hour, 5 * 60 * 1000)
+const TERM = String.raw`(?:\d[\d_]*(?:\.\d+)?|time\.(?:Second|Minute|Hour|Millisecond|Microsecond|Nanosecond))\b`;
+const LIT = new RegExp(
+  String.raw`(["'\`])((?:\\.|(?!\1).)*)\1|(?<![\w$.])${TERM}(?:\s*(?:\*|<<)\s*${TERM})+|(?<![\w$.])-?\d[\d_]*(?:\.\d+)?(?:e[+-]?\d+)?\b|\b(?:true|false|True|False)\b`,
+  'g',
+);
+const literals = (s) =>
+  [...s.matchAll(LIT)].map((m) => ({
+    v: m[0],
+    at: m.index,
+    text: m[2],
+    // (part of a longer sum: `5 * time.Second / 2` isn't five seconds)
+    part:
+      /[*/%+-]\s*$/.test(s.slice(0, m.index)) ||
+      /^\s*(?:\/(?![/*])|[%*+-])/.test(s.slice(m.index + m[0].length)),
+  }));
 const bones = (s) => s.replace(LIT, '§').replace(/\s+/g, '').replace(/[;,]$/, '');
 /** what a value belongs to: the nearest name before it on its line, or the name of the thing it's in */
 const nameBefore = (s, at) => {
@@ -69,7 +83,8 @@ const nameBefore = (s, at) => {
     ) ||
     /([\w$]+)\(\s*$/.exec(b) ||
     /([\w$.]+)[^\w$]*$/.exec(b);
-  return m ? m[1].split('.').pop() : '';
+  const name = m ? m[1].split('.').pop() : '';
+  return /^(?:true|false|null|nil|undefined|None|True|False)$/.test(name) ? '' : name;
 };
 
 const CHECK =
@@ -306,17 +321,38 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
   const realA = (r) => mA[r.a - 1]?.trim();
   const realB = (r) => mB[r.b - 1]?.trim();
 
-  // (Rust keeps its tests at the end of the file they're about)
-  const cfg = (L) => (/\.rs$/.test(p) ? L.findIndex((l) => /^\s*#\[cfg\(test\)\]/.test(l)) : -1);
-  for (const [L, list, key] of [
-    [am, lost, 'a'],
-    [bm, fresh, 'b'],
-  ]) {
-    const from = cfg(L);
-    if (from >= 0)
-      for (let i = list.length - 1; i >= 0; i--)
-        if (list[i][key] > from) swept.add(list.splice(i, 1)[0]);
-  }
+  // (Rust keeps its tests in the file they're about, mostly at its end. One line, or one function, can be marked for
+  // tests anywhere in it too: only what's marked is left out, never what comes after)
+  const forTests = (text) => {
+    const L = /\.rs$/.test(p) && text.includes('cfg(test)') ? mask(text, 'rs').split('\n') : [];
+    const out = [];
+    for (let i = 0; i < L.length; i++) {
+      if (!/^\s*#\[cfg\(test\)\]/.test(L[i])) continue;
+      let j = i;
+      while (j < L.length - 1 && /^\s*(?:#\[.*\]\s*)?$/.test(L[j])) j++;
+      let depth = 0;
+      let end = -1;
+      for (; j < L.length && end < 0; j++)
+        for (const c of L[j]) {
+          if ('([{'.includes(c)) depth++;
+          else if (')]}'.includes(c)) depth--;
+          if (depth < 0 || (depth === 0 && /[;,}]/.test(c))) {
+            end = j;
+            break;
+          }
+        }
+      out.push([i + 1, (end < 0 ? L.length - 1 : end) + 1]);
+      i = out.at(-1)[1] - 1;
+    }
+    return (n) => out.some(([x, y]) => n >= x && n <= y);
+  };
+  const [testA, testB] = [forTests(was), forTests(now)];
+  for (const [marked, list, key] of [
+    [testA, lost, 'a'],
+    [testB, fresh, 'b'],
+  ])
+    for (let i = list.length - 1; i >= 0; i--)
+      if (marked(list[i][key])) swept.add(list.splice(i, 1)[0]);
 
   // ---- the things that came, went and changed
   const pieces = [];
@@ -325,8 +361,27 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
   const bodyOf = (lines, s) => lines.slice(s.start - 1, s.end).join('\n');
   const isReq = (lines, s) => s.kind === 'value' && /require\(|import\(/.test(lines[s.start - 1]);
   const goneThings = [];
+  // (a small thing inside another isn't told by its name until it's a few lines long: one that grew, or shrank, past
+  // that didn't come or go. The line that names it stands as it was.)
+  const other = (s, to) => {
+    const key = to === 'a' ? 'b' : 'a';
+    // (one of several of that name: which of them this is can't be told)
+    if (/#\d+$/.test(s.id) || (to === 'a' ? A : B).some((x) => x.name === s.name)) return null;
+    const rows = f.hunks.flatMap((h) => h.rows);
+    if (rows.some((r) => r.t === (key === 'b' ? '+' : '-') && r[key] === s.start)) return null;
+    const at = (n) => {
+      let d = 0;
+      for (const r of rows)
+        if (r.t === (key === 'b' ? '+' : '-') && r[key] <= n) d--;
+        else if (r.t === (key === 'b' ? '-' : '+') && r[to] <= n + d) d++;
+      return n + d;
+    };
+    const [x, y] = [at(s.start), at(s.end)];
+    const [L, K] = key === 'b' ? [am, bm] : [bm, am];
+    return y >= x && L[x - 1] === K[s.start - 1] ? { ...s, start: x, end: y } : null;
+  };
   for (const s of B) {
-    const o = Am.get(s.id);
+    const o = Am.get(s.id) || other(s, 'a');
     if (!o) {
       // (Elixir writes one function as several, a case each: one more of them isn't a new function)
       const form = /\.exs?$/.test(p) && Am.has(s.id.replace(/#\d+$/, ''));
@@ -340,7 +395,13 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
         lines: Math.max(s.end - s.start, o.end - o.start) + 1,
       });
   }
-  for (const o of A) if (!Bm.has(o.id) && !isReq(mA, o)) goneThings.push(o);
+  for (const o of A) {
+    if (Bm.has(o.id) || isReq(mA, o)) continue;
+    const s = other(o, 'b');
+    if (!s) goneThings.push(o);
+    else if (!same(bodyOf(mA, o), bodyOf(mB, s)))
+      pieces.push({ what: 'changed', s, o, p, lines: o.end - o.start + 1 });
+  }
   // one that left as another came, saying nearly the same: it was renamed
   for (const o of goneThings) {
     const body = bodyOf(mA, o).split(o.name).join('');
@@ -367,6 +428,7 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
         o,
         p,
         home: !o.in || B.some((x) => x.name === o.in),
+        form: /\.exs?$/.test(p) && B.some((x) => x.name === o.name && x.in === o.in),
         lines: o.end - o.start + 1,
       });
   }
@@ -377,8 +439,25 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
   const fresh2 = new Set(
     pieces.filter((x) => x.what === 'new' && x.s.kind === 'class').map((x) => x.s.name),
   );
+  // (an object that holds functions, told through them: unless something else in it changed too)
+  const through = (x) =>
+    x.s.kind === 'value' &&
+    inner.has(`b${x.s.name}`) &&
+    fresh
+      .filter((r) => r.b >= x.s.start && r.b <= x.s.end)
+      .every((r) =>
+        pieces.some((y) => y.s.in === x.s.name && r.b >= y.s.start && r.b <= y.s.end),
+      ) &&
+    lost
+      .filter((r) => r.a >= x.o.start && r.a <= x.o.end)
+      .every((r) =>
+        pieces.some((y) => y.s.in === x.s.name && y.o && r.a >= y.o.start && r.a <= y.o.end),
+      );
   const shown = pieces.filter(
     (x) =>
+      // (what's marked for tests is no part of what the file does)
+      !(x.what === 'gone' ? testA(x.s.start) : testB(x.s.start)) &&
+      !(x.what === 'changed' && through(x)) &&
       !(x.what === 'new' && fresh2.has(x.s.in)) &&
       !(x.s.kind === 'class' && x.what === 'changed' && inner.has(`b${x.s.name}`)),
   );
@@ -453,7 +532,12 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
       const diff = la
         .map((v, i) => [v, lb[i]])
         .filter(
-          ([x, y]) => y && (x.text != null && y.text != null ? x.text !== y.text : x.v !== y.v),
+          ([x, y]) =>
+            y &&
+            (x.text != null && y.text != null
+              ? x.text !== y.text
+              : x.v.replace(/\s+/g, '') !== y.v.replace(/\s+/g, '')) &&
+            !(isTest && onlyTells(b.s, y)),
         );
       if (!diff.length || diff.length > 3) continue;
       if (/\b(?:from|import|require)\b/.test(a.s)) continue;
@@ -508,7 +592,7 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
             kind: 'pattern',
             weight: 58,
             title: `A matching pattern changed in ${code(home?.name || baseName(p))}`,
-            more: 'It decides which text is accepted.',
+            more: 'It matches different text now.',
             line: b.b,
             name: home?.name,
             was: a.s,
@@ -572,7 +656,7 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
                 ? 26
                 : kind === 'config'
                   ? 38
-                  : /limit|max|min|timeout|retr|ttl|expire|rate|price|cost|fee|tax|amount|size|count|threshold|delay|interval|days|hours|quota|port|model|temperature/i.test(
+                  : /limit|max|min|timeout|retr|ttl|expire|rate|price|cost|fee|tax|amount|size|count|threshold|delay|interval|days|hours|quota|bytes|port|model|temperature/i.test(
                         nm + (home?.name || ''),
                       )
                     ? 74
@@ -587,7 +671,7 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
               : '',
         weight,
         title: nm
-          ? `${code(nm)} went from ${lit(x.v)} to ${lit(y.v)}`
+          ? `${code(nm)} went from ${lit(x.v, nm, x.part || y.part)} to ${lit(y.v, nm, x.part || y.part)}`
           : `${lit(x.v)} became ${lit(y.v)}`,
         line: b.b,
         name: nm || home?.name || '',
@@ -596,6 +680,7 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
         need: [nm || home?.name].filter(Boolean),
         words: [strip(y.v), ...wordsIn(nm || home?.name || '')],
         num: strip(y.v),
+        nums: y.text == null ? amounts(y.v) : undefined,
       });
     }
     // words between tags that changed with nothing else on the line
@@ -641,6 +726,19 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
           if (b.paired) continue;
           const d = signs(a.s, b.s);
           if (!d) continue;
+          // (handed on, or handed back: whoever gets it waits for it)
+          if (
+            d[0] === 'await' &&
+            !d[1] &&
+            (/^\s*(?:return\b|=>)/.test(b.s) ||
+              /(?:=>|[(,[?:]|\breturn)\s*$/.test(
+                mB
+                  .slice(Math.max(0, b.b - 5), b.b - 1)
+                  .filter((l) => l.trim())
+                  .at(-1) || '',
+              ))
+          )
+            continue;
           a.paired = b.paired = true;
           const home = inB(b.b);
           const [from, to] = d;
@@ -662,7 +760,8 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
             ? 'It carries on before that’s finished, and won’t see it fail.'
             : from === 'await' || to === 'await'
               ? ''
-              : SIGNS[`${from} ${to}`] || 'That line asks the opposite now.';
+              : SIGNS[`${from} ${to}`] ||
+                (opposite(from, to) ? 'That line asks the opposite now.' : '');
           add({
             kind: 'sign',
             weight:
@@ -814,6 +913,11 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
       if (!body.length || !goesOn(body, bm[i] || '', here, twin.b)) return null;
       return { now: body[0] };
     };
+    /** a question that's all on its line */
+    const whole1 = (q) => !!q && level(q) && !/…$/.test(q);
+    /** how a check stops, without its message: `throw new Refused(` */
+    const does1 = (t) =>
+      (/\b(?:throw|raise)\s+[^"'`(\n]*\(?/.exec(t)?.[0] || '').replace(/\s+/g, ' ').trim();
     for (const r of lost) {
       if (r.paired || !realA(r)) continue;
       const about = near(gone, r, 'a');
@@ -832,13 +936,32 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
       if (twin) {
         twin.checked = true;
         const soft = !isTest && home && softened(r, twin, Bm.get(home.id));
+        const asked = condition(twin.s);
+        const alikeAsk = whole1(asked) && plainOf(condition(r.s)) === plainOf(asked);
+        const [x, y] = alikeAsk ? [does1(about), does1(near(come, twin, 'b'))] : [];
         if (soft) add(lets(home, condition(r.s), twin.b, r.s, soft.now));
+        else if (alikeAsk && x && x === y)
+          // (it asks what it asked, and stops as it did: only its message is different)
+          add({
+            kind: 'words',
+            weight: 28,
+            title: `What a check says changed in ${code(home?.name || baseName(p))}`,
+            more: `It still asks ${code(asked, 70)}.`,
+            line: twin.b,
+            name: home?.name,
+            was: r.s,
+            now: twin.s,
+            need: [home?.name].filter(Boolean),
+            words: wordsIn(near(come, twin, 'b')),
+          });
         else if (twin.s.trim() !== r.s.trim())
           add({
             kind: 'check',
             weight: guard ? 76 : firm ? 58 : 36,
             title: `A check changed in ${code(home?.name || baseName(p))}`,
-            more: 'It decides when this stops early.',
+            more: alikeAsk
+              ? `It asks the same, ${code(asked, 70)}, but does something else then.`
+              : `It asks ${code(asked, 70)} now.`,
             line: twin.b,
             name: home?.name,
             was: r.s,
@@ -978,6 +1101,32 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
         words: ['error', 'errors', 'throw', 'raise', 'swallow', 'ignore', 'silently', 'fail'],
       });
     }
+    /** `if (!date) return null`, where it said `date ? … : null`: the same question, written another way */
+    const askedBefore = (ask, id) => {
+      const n = /^!?\s*(?:not\s+)?([\w$]+(?:\.[\w$]+)*)$/.exec(ask)?.[1];
+      return (
+        !!n &&
+        lost.some(
+          (x) =>
+            inA(x.a)?.id === id &&
+            new RegExp(
+              `(?:^|return\\b|=>|[=(,:])\\s*!?${n.replace(/[.$]/g, '\\$&')}\\s*\\?(?![.?])|\\bif\\s+(?:not\\s+)?${n.replace(/[.$]/g, '\\$&')}\\s+else\\b`,
+            ).test(x.s),
+        )
+      );
+    };
+    /** inside a function handed to another (`lines.filter((l) => {`): stopping there stops only that */
+    const inCallback = (line, home) => {
+      const into = (l) => /^\s*/.exec(l)[0].length;
+      let deep = into(bm[line - 1]);
+      for (let i = line - 2; i >= home.start; i--) {
+        if (!cB[i]?.trim() || into(bm[i]) >= deep) continue;
+        deep = into(bm[i]);
+        if (/[(,]\s*(?:async\s+)?(?:function\b.*|(?:\([^()]*\)|[\w$]+)\s*=>\s*)\{\s*$/.test(cB[i]))
+          return true;
+      }
+      return false;
+    };
     for (const r of fresh) {
       const s = r.s;
       if (!realB(r)) {
@@ -1020,13 +1169,20 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
             CHECK.test(x.s) &&
             inA(x.a)?.id === home.id &&
             alike(x.s, s) > 0.5,
-        ))
-      )
+        )) &&
+        !askedBefore(condition(s), home.id)
+      ) {
+        const inside = inCallback(r.b, home);
         add({
           kind: 'check-new',
           weight: GUARD_WORD.test(s) ? 50 : 36,
-          title: `${code(home.name)} now checks something first`,
-          more: `It stops ${stopsAt(s)} ${code(condition(s), 70)}.`,
+          title: inside
+            ? `A new check in ${code(home.name)}`
+            : `${code(home.name)} now checks something first`,
+          more: inside
+            ? `It asks ${code(condition(s), 70)}.`
+            : `It stops ${stopsAt(s)} ${code(condition(s), 70)}.`,
+          inside,
           when: condition(s),
           at: stopsAt(s),
           line: r.b,
@@ -1035,6 +1191,7 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
           need: [home.name],
           words: wordsIn(condition(s)),
         });
+      }
       if (twin) {
         twin.asked = true;
         add({
@@ -1314,7 +1471,79 @@ const paramsRaw = (sig) => {
   return out;
 };
 const strip = (v) => String(v).replace(/^["'`]|["'`]$/g, '');
-const lit = (v) => (/^["'`]/.test(v) ? `“${short(strip(v), 36)}”` : v.replace(/_/g, ''));
+const lit = (v, name = '', part = false) => {
+  if (/^["'`]/.test(v)) return `“${short(strip(v), 36)}”`;
+  const t = v.replace(/_/g, '');
+  const long = !part && lasts(t);
+  if (long) return long;
+  const [, n, by] = (!part && /^(\d+)\s*<<\s*([123]0)$/.exec(t)) || [];
+  if (n && /byte|size|limit|max|buf|mem|quota/i.test(name))
+    return `${n} ${{ 10: 'KB', 20: 'MB', 30: 'GB' }[by]}`;
+  return /^-?\d+(?:\.\d+)?e\+?\d+$/.test(t) && Math.abs(+t) < 1e15 ? String(+t) : t;
+};
+const SPANS = [
+  ['day', 86_400_000],
+  ['hour', 3_600_000],
+  ['minute', 60_000],
+  ['second', 1000],
+  ['millisecond', 1],
+];
+/** Go's way of writing a time, `7 * 24 * time.Hour`, in thousandths of a second */
+const timeOf = (v) => {
+  if (!/time\.[A-Z]/.test(v) || /<</.test(v)) return 0;
+  let n = 1;
+  let units = 0;
+  for (const t of v.split('*').map((x) => x.trim())) {
+    const unit = /^time\.(\w+)$/.exec(t)?.[1].toLowerCase();
+    if (unit) units++;
+    n *= unit ? SPANS.find((x) => x[0] === unit)?.[1] || 0 : +t.replace(/_/g, '');
+  }
+  return units === 1 ? n : 0;
+};
+/** the same in words: "7 days" */
+const lasts = (v) => {
+  const n = timeOf(v);
+  const [word, size] = (n && SPANS.find((x) => n % x[1] === 0)) || [];
+  return word ? plural(n / size, word) : '';
+};
+/** the ways a summary may write a number that the code writes as a sum: 24 * time.Hour is 1 (day), 24 (hours)… */
+const amounts = (v) => {
+  const t = v.replace(/_/g, '');
+  const ms = timeOf(t);
+  if (ms) return SPANS.filter((x) => ms % x[1] === 0).map((x) => String(ms / x[1]));
+  if (/^\d+\s*<</.test(t)) return [/^\d+/.exec(t)[0]];
+  if (/\*/.test(t) && !/[a-z]/i.test(t)) {
+    const all = t.split('*').map(Number);
+    const n = all.reduce((a, b) => a * b, 1);
+    return [...new Set([String(all[0]), String(n), String(n / 1000)])];
+  }
+  return /e/i.test(t) && Number.isFinite(+t) ? [String(+t)] : undefined;
+};
+/** is this text only what a test says when it fails, not what it expects? `assert(x === 2, 'two seconds')` */
+const onlyTells = (s, v) => {
+  if (v.text == null) return false;
+  const before = s.slice(0, v.at);
+  const after = s.slice(v.at + v.v.length);
+  if (!/,\s*$/.test(before)) return false;
+  if (/^\s*assert\s[^(]/.test(before)) return !after.trim();
+  if (/\bexpect\([^()]*(?:\([^()]*\)[^()]*)*,\s*$/.test(before)) return /^\s*\)\s*\./.test(after);
+  const call = /\b(assert(?:[\w!]*)(?:\.\w+)*)\s*\((.*)$/.exec(before);
+  if (!call || !/^\s*,?\s*\)\s*;?\s*$/.test(after)) return false;
+  let args = call[2];
+  let n = 0;
+  for (let one = firstOf(args); one !== args; one = firstOf(args)) {
+    n++;
+    args = args.slice(one.length + 1);
+  }
+  return (
+    n >=
+    (/^assert!?$|(?:\.|assert_?)(?:ok|is_?true|is_?false|true|false|exists|is_?none|is_?not_?none|is_?null|is_?not_?null)$/i.test(
+      call[1],
+    )
+      ? 1
+      : 2)
+  );
+};
 /** two texts, each from a little before the first word that differs, so that what changed is never what's cut off */
 const wordsApart = (a, b) => {
   let i = 0;
@@ -1421,6 +1650,11 @@ export function sweeps(files) {
     .slice(0, 6);
 }
 const SIGN = /^(?:[<>]=?|[=!]==?|&&|\|\||\?\?|!|await|and|or|not|\+|-|\*|\/|%)$/;
+/** `==` to `<=` asks something else, not the opposite */
+const opposite = (a, b) =>
+  /^(?:!|not)?$/.test(a || b) && a !== b
+    ? !a || !b
+    : ['== !=', '=== !==', '< >=', '> <='].some((x) => x === `${a} ${b}` || x === `${b} ${a}`);
 const SIGNS = {
   '> >=': 'The value itself counts now too.',
   '< <=': 'The value itself counts now too.',

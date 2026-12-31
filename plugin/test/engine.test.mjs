@@ -1026,3 +1026,196 @@ test('the very lines that use what changed, and never another thing of the same 
   );
   assert.equal(card.refs[0].s, "if (pw.length < MIN) throw new Error('short');");
 });
+
+// ---- found by the field test on Dec 31, 2026, each from a real project
+
+test('a number written as a sum is one value, said in plain units (motty, raea)', () => {
+  const go = (ttl, bytes) => ({
+    'relay/auth.go': `package relay\n\nimport "time"\n\nconst (\n\tsessionTTL = ${ttl}\n\tqueueBytes = ${bytes}\n)\n`,
+  });
+  const t = change(
+    go('7 * 24 * time.Hour', '4 << 20'),
+    go('24 * time.Hour', '1 << 20'),
+    'The encoding picker now matches UTF-8 by name.',
+  );
+  assert.ok(titles(t).includes('`sessionTTL` went from 7 days to 1 day'), titles(t).join());
+  assert.ok(titles(t).includes('`queueBytes` went from 4 MB to 1 MB'), titles(t).join());
+  assert.equal(t.unsaid.length, 2);
+  for (const words of ['one that lasts 24 hours', 'a lifetime of 1 day'])
+    assert.equal(
+      find(
+        change(
+          go('7 * 24 * time.Hour', '1 << 20'),
+          go('24 * time.Hour', '1 << 20'),
+          `The session is now ${words}.`,
+        ),
+        /sessionTTL/,
+      ).said,
+      true,
+      words,
+    );
+  // part of a longer sum, or only its spaces: no unit is claimed, and nothing is
+  const half = change(go('5 * time.Second / 2', '1'), go('3 * time.Second / 2', '1'));
+  assert.ok(!titles(half).some((x) => /seconds/.test(x)), titles(half).join());
+  assert.ok(!find(change(go('5*time.Second', '1'), go('5 * time.Second', '1')), /went from/));
+  const js = (n) => ({ 'a.js': `export const TIMEOUT = ${n};\n` });
+  assert.ok(find(change(js('5e3'), js('1e3')), /went from 5000 to 1000/));
+  assert.ok(
+    find(
+      change(js('5 * 60 * 1000'), js('2 * 60 * 1000')),
+      /from 5 \* 60 \* 1000 to 2 \* 60 \* 1000/,
+    ),
+  );
+});
+
+test('a check that asks what it asked, with another message, didn’t change (raea)', () => {
+  const js = (check) => ({
+    'a.js': `export function show(r, root) {\n  const n = 1;\n${check}\n  return n;\n}\n`,
+  });
+  const was = js('  if (!r || !r.ok) throw new Refused("not open: ask them to open it");');
+  const t = change(
+    was,
+    js(
+      '  if (!r || !r.ok)\n    throw new Refused(\n      `not open (${root}): ask them to open it`,\n    );',
+    ),
+  );
+  assert.ok(!find(t, /A check changed/), titles(t).join());
+  assert.equal(t.look, 0);
+  const real = change(
+    was,
+    js('  if (!r || !r.ok || !root) throw new Refused("not open: ask them to open it");'),
+  );
+  assert.match(find(real, /A check changed/).more, /It asks `!r \|\| !r\.ok \|\| !root` now/);
+});
+
+test('what an assert says when it fails isn’t what it expects (nodemon)', () => {
+  const js = (l) => ({
+    'a.js': 'export const a = 1;\n',
+    'test/a.test.js': `it('x', () => {\n  ${l}\n});\n`,
+  });
+  const moved = (a, b) => !!find(change(js(a), js(b)), /What a test expects changed/);
+  assert.ok(
+    !moved(
+      "assert(s.delay === 1200, 'delay 1.2 seconds');",
+      "assert(s.delay === 1200, 'delay 1200 ms');",
+    ),
+  );
+  assert.ok(!moved("assert.equal(f(a, 1), 2, 'two');", "assert.equal(f(a, 1), 2, 'it is two');"));
+  assert.ok(moved("assert(s.delay === 1200, 'delay');", "assert(s.delay === 900, 'delay');"));
+  assert.ok(moved("assert.equal(name(a, 1), 'two');", "assert.equal(name(a, 1), 'three');"));
+});
+
+test('one letter in quotes in Rust opens nothing, and only what’s marked for tests is left out (lightcraft)', () => {
+  const rs = (quote, tests, limit = 3) => ({
+    'src/version.rs': `#[cfg(test)]\nuse std::fmt;\n\nfn span(l: &str) -> usize {\n    match l.chars().next() {\n        ${quote} => 1,\n        _ => 0,\n    }\n}\n\nfn find_line(m: &str) -> usize {\n    let retry_limit = ${limit};\n    m.len() + retry_limit\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn a() {\n        assert!(true);\n    }\n${tests}}\n`,
+  });
+  const q = `Some('"' | '\\'')`;
+  const more = '\n    #[test]\n    fn b() {\n        assert!(super::span("x") == 0);\n    }\n';
+  const t = change(rs(q, ''), rs(q, more));
+  assert.ok(!t.cards.some((c) => /find_line|tests/.test(c.title)), titles(t).join());
+  // (what comes after one line marked for tests is still told)
+  assert.ok(find(change(rs(q, ''), rs(q, '', 9)), /`retry_limit` went from 3 to 9/));
+  assert.deepEqual(
+    symbols(rs(q, '')['src/version.rs'], 'src/version.rs').map((s) => s.name),
+    ['span', 'find_line', 'tests'],
+  );
+});
+
+test('a command that holds a file’s name isn’t about the file (lightcraft)', () => {
+  const js = (n) => ({
+    'src/version.js': `export function validate(v) {\n  const parts = v.split('.');\n  ${n}\n  return parts;\n}\n`,
+  });
+  const said = (words) =>
+    change(js('parts.sort();'), js('parts.reverse();\n  parts.pop();'), words).cards[0].said;
+  assert.equal(
+    said('`cargo xtask version` now reads the quoted number and keeps the comment.'),
+    false,
+  );
+  assert.equal(said('I tidied version.js so that it is easier to follow for everyone.'), true);
+});
+
+test('a small thing that grew didn’t come, and one that shrank didn’t go (chalk)', () => {
+  const js = (body) => ({
+    'a.js': `for (const m of models) {\n  define(m, {\n    get() {\n      const style = function (a) {\n${body}        return a;\n      };\n      return style;\n    },\n  });\n}\n`,
+  });
+  const [small, big] = [
+    js(''),
+    js('        if (m) {\n          check(a);\n          check(m);\n        }\n'),
+  ];
+  for (const t of [change(small, big), change(big, small)])
+    assert.ok(!titles(t).some((x) => /New: `style`|`style` is gone/.test(x)), titles(t).join());
+});
+
+test('a check asked before in other words isn’t new, and one inside a callback stops only that', () => {
+  const year = (l) => ({ 'a.js': `export function getYear(date) {\n  ${l}\n}\n` });
+  const t = change(
+    year("return date ? day(date).format('YYYY') : null;"),
+    year(
+      "if (!date) return null;\n  const d = day(date);\n  return d.isValid() ? d.format('YYYY') : null;",
+    ),
+  );
+  assert.ok(!find(t, /checks something first/), titles(t).join()); // (iptv-org)
+  const list = (l) => ({
+    'a.js': `export function parse(text) {\n  return text.split('x').flatMap((line) => {\n${l}    return [line];\n  });\n}\n`,
+  });
+  const inside = change(list(''), list("    if (line === '`') {\n      return [];\n    }\n")); // (agy-powertools)
+  const c = find(inside, /A new check in `parse`/);
+  assert.equal(c.more, "It asks `line === 'ˋ'`.");
+});
+
+test('a function handed on is waited for by what gets it (vapi-network)', () => {
+  const js = (l) => ({ 'a.js': `export async function save(store, p) {\n${l}\n  return 1;\n}\n` });
+  const was = js('  await writeProfile(\n    store, p);');
+  assert.ok(
+    !find(
+      change(was, js('  await locked(() =>\n  writeProfile(\n    store, p));')),
+      /no longer waits/,
+    ),
+  );
+  assert.ok(find(change(was, js('  writeProfile(\n    store, p);')), /no longer waits/));
+});
+
+test('what a pattern matches is said, not what becomes of it; and one edit is told once', () => {
+  const py = (r) => ({
+    'names.py': `import re\n_UNSAFE = re.compile(r'${r}')\n\ndef clean(repo):\n    return _UNSAFE.sub("__", repo)\n`,
+  });
+  const p = find(
+    change(
+      py('[<>:]+'),
+      py('[<>:\\x00-\\x1f]+'),
+      'Names replace control characters the same way as other unsafe characters.',
+    ),
+    /matching pattern/,
+  );
+  assert.equal(p.more, 'It matches different text now.'); // (TokenEconomizer: it's replaced, not refused)
+  assert.equal(p.said, true);
+  const list = (l) => ({
+    'list.js': `const list = {\n  comma(s) {\n    return list.split(s, [',']);\n  },\n  split(s, by) {\n    let n = 0;\n${l}    return s.split(by[n]);\n  },\n};\nmodule.exports = list;\n`,
+  });
+  const t = change(list(''), list('    n = s.length;\n')); // (postcss)
+  assert.deepEqual(titles(t), ['`split` changed']);
+});
+
+test('more than the one thing told changed in it: that’s said too (n8n nod, wiki)', () => {
+  const js = (l) => ({
+    'a.js': `export function shorten(text, limit) {\n${l}  return text.slice(0, limit);\n}\n`,
+  });
+  const first = "  if (limit <= 0) return '';\n";
+  assert.match(
+    find(
+      change(js(''), js(`${first}  text = text.trim();\n  limit = Math.round(limit);\n`)),
+      /shorten/,
+    ).more,
+    /Other lines in it changed too/,
+  );
+  assert.doesNotMatch(find(change(js(''), js(first)), /shorten/).more, /Other lines/);
+});
+
+test('only a real opposite is called one, and a number after `true` isn’t its value (algorithms, motty)', () => {
+  const py = (l) => ({ 'a.py': `def go(n, m):\n    if ${l}:\n        n += 1\n    return n\n` });
+  assert.doesNotMatch(find(change(py('n == m'), py('n <= m')), /is now/).more, /opposite/);
+  assert.match(find(change(py('n == m'), py('n != m')), /is now/).more, /opposite/);
+  assert.match(find(change(py('n in m'), py('not n in m')), /not/).more, /opposite/);
+  const go = (n) => ({ 'a.go': `package a\n\nfunc row() {\n\tdraw(x, true, ${n})\n}\n` });
+  assert.ok(!titles(change(go(7), go(6))).some((x) => /`true`/.test(x)));
+});

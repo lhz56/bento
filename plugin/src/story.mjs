@@ -98,7 +98,7 @@ const ABOUT = {
   secret: /\b(?:secret|key|token|password|credential|hard-?cod)/,
   unfinished:
     /\b(?:todo|placeholder|stub|mock|unfinish|not implement|later|for now|follow[- ]up|left|remaining|next)/,
-  pattern: /\b(?:regex|regexp|pattern|match|valid|accept|reject|allow|pars)/,
+  pattern: /\b(?:regex|regexp|pattern|match|valid|accept|reject|allow|pars|charact)/,
   takes:
     /\b(?:argument|param|option|takes?\b|taking|needs?\b|accept|pass|signature|now|new|optional|require|add)/,
   gone: /\b(?:remov|drop|delet|gone|no longer|replac|moved|renam|dead|unused|inlin|merg|extract|split)/,
@@ -107,7 +107,12 @@ const ABOUT = {
 function said(S, card, beside = []) {
   const fact = card.facts[0];
   const bareFile = baseName(card.p).replace(/\.[^.]+$/, '');
-  const inFile = (P) => has(P, baseName(card.p)) || asCode(P, bareFile);
+  // (`cargo xtask version` is a command: it names no version.rs)
+  const inFile = (P) =>
+    has(P, baseName(card.p)) ||
+    (/^[a-z]+$/.test(bareFile)
+      ? new RegExp(`[\\w-]/${bareFile}(?![\\w-])|(?<![\\w-])${bareFile}\\(`).test(P.low)
+      : asCode(P, bareFile));
   // (a sentence about the file that names another thing in it is about that one)
   const file = inFile(S) && !S.parts.some((P) => inFile(P) && beside.some((n) => asCode(P, n)));
   const names = [card.name, ...(fact?.need || [])].filter(
@@ -128,8 +133,9 @@ function said(S, card, beside = []) {
       S.parts.some((P) => hits(P, fact.words) >= Math.min(2, fact.words?.length || 9))
     );
   if (fact?.num != null) {
-    const num = String(fact.num).toLowerCase();
-    const says = (P) =>
+    const nums = (fact.nums || [fact.num]).map((n) => String(n).toLowerCase());
+    const says = (P) => nums.some((num) => tells(P, num));
+    const tells = (P, num) =>
       new RegExp(
         `(?<![\\w.])${num.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\.0)?(?:ms|s|sec|secs|m|min|h|d|x|k|kb|mb|gb|px|%)?(?![\\w]|\\.\\d)`,
       ).test(P.low.replace(/(\d)[,_](?=\d{3})/g, '$1')) ||
@@ -181,7 +187,10 @@ function said(S, card, beside = []) {
   // a number the change brought in (a status, a limit) that a sentence of the right sort names: that's telling it
   const numbers = (x) => new Set(String(x || '').match(/(?<![\w.])\d{3,}(?![\w.])/g) || []);
   // the condition itself, quoted: `amount <= 0`
-  const bare = (x) => String(x).replace(/[\s`]/g, '').toLowerCase();
+  const bare = (x) =>
+    String(x)
+      .replace(/[\s`ˋ]/g, '')
+      .toLowerCase();
   const quoted = /^(?:check|sign)/.test(kind)
     ? [...String(card.more || fact?.more || '').matchAll(/`([^`]+)`/g)]
         .map((m) => bare(m[1]))
@@ -199,6 +208,8 @@ function said(S, card, beside = []) {
     if (!need.test(P.low)) return false;
     if (quoted.some((q) => bare(P.low).includes(q))) return true;
     if (kind === 'check-gone' && TOOK.test(P.low) && hits(P, on) >= 1) return true;
+    // ("replaces control characters as it does other unsafe ones", of a pattern called UNSAFE)
+    if (kind === 'pattern' && /\bcharacters?\b/.test(P.low) && hits(P, own) >= 1) return true;
     if (rare.some((n) => has(P, n)) || (kind === 'pattern' && hits(P, fact.words) >= 2))
       return true;
     const named = names.some((n) => has(P, n));
@@ -575,8 +586,9 @@ export function tell({ files, facts, read, was, now, words = '' }) {
       let more = '';
       if (what === 'gone') {
         const still = kind === 'test' || !sure(s, f.p) ? [] : callers;
-        title =
-          called === s.name || !x.home
+        title = x.form
+          ? `${code(s.name)} handles one case fewer`
+          : called === s.name || !x.home
             ? `${code(called)} is gone`
             : `${code(called)} has no ${code(s.name)} of its own now`;
         weight = s.kind === 'value' || s.kind === 'type' ? 14 : 26;
@@ -721,7 +733,8 @@ export function tell({ files, facts, read, was, now, words = '' }) {
             of: s,
             name: o.name || s.name,
             title: o.title,
-            more: check ? stops([o, ...own.filter((y) => y.kind === 'check-new')]) : o.more || '',
+            more:
+              (check && stops([o, ...own.filter((y) => y.kind === 'check-new')])) || o.more || '',
             line: o.line,
             side: o.side,
             weight: o.weight,
@@ -732,7 +745,7 @@ export function tell({ files, facts, read, was, now, words = '' }) {
           });
         }
         if (own[0].kind === 'check-new')
-          own[0].more = stops(own.filter((y) => y.kind === 'check-new'));
+          own[0].more = stops(own.filter((y) => y.kind === 'check-new')) || own[0].more;
       }
       const lead = own[0];
       if (lead && lead.weight > weight) {
@@ -774,6 +787,29 @@ export function tell({ files, facts, read, was, now, words = '' }) {
         lead?.was != null || lead?.now != null
           ? undefined
           : { was: what === 'new' ? '' : some(m1), now: some(p1.slice(k0)) };
+      // one thing in it is told, and more than that changed: a check at the top isn't the whole of it
+      if (
+        what === 'changed' &&
+        kind === 'code' &&
+        s.kind === 'function' &&
+        lead &&
+        title === lead.title
+      ) {
+        const L = (now(f.p) || '').split('\n');
+        const into = (l) => /^\s*/.exec(l || '')[0].length;
+        const told = new Set();
+        for (const y of [lead, ...cards.filter((c) => c.of === s).map((c) => c.facts[0]), ...own]) {
+          if (y.side === 'was') continue;
+          told.add(y.line);
+          for (let i = y.line; i < s.end && (!L[i].trim() || into(L[i]) > into(L[y.line - 1])); i++)
+            told.add(i + 1);
+        }
+        const real = mask(now(f.p) || '', family(f.p) || 'js', true).split('\n');
+        const rest = p1.filter(
+          (r) => !told.has(r.b) && !r.paired && /\w/.test(real[r.b - 1] || ''),
+        );
+        if (rest.length > 1) more = `${more ? `${more} ` : ''}Other lines in it changed too.`;
+      }
       cards.push({
         ...base,
         what,
@@ -989,6 +1025,8 @@ export function tell({ files, facts, read, was, now, words = '' }) {
 
 /** "It stops when `a`, or when `b`." */
 const stops = (list) => {
+  // (inside a function handed to another, it stops only that: said as a question, by itself)
+  if (list.some((o) => o.inside)) return '';
   const all = [...new Map(list.map((o) => [o.when, o.at])).entries()];
   return `It stops ${all
     .slice(0, 3)

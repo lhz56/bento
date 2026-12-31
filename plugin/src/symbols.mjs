@@ -91,6 +91,16 @@ export function mask(text, fam, keepStrings = false) {
       }
       i = t.end;
       last = '`';
+    } else if (
+      fam === 'rs' &&
+      c === "'" &&
+      /^'(?:\\(?:u\{[^}'\n]*\}|x..|.)|[^\\'\n])'/u.test(text.substr(i, 14))
+    ) {
+      // (one letter, `'"'` or `'{'`: it opens nothing. A lifetime, `'a`, never closes)
+      const j = text.indexOf("'", i + (text[i + 1] === '\\' ? 3 : 2));
+      if (!keepStrings) blank(i + 1, j);
+      i = j + 1;
+      last = '"';
     } else if (c === '"' || (c === "'" && fam !== 'rs')) {
       let j = i + 1;
       while (j < n && text[j] !== c && text[j] !== '\n') j += text[j] === '\\' ? 2 : 1;
