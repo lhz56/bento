@@ -963,3 +963,49 @@ test('what sets a class up goes by the class, and a class that went is gone (uvi
   assert.ok(all.includes('`Old` is gone'), all.join());
   assert.equal(all.filter((t) => /Old/.test(t)).length, 1, all.join());
 });
+
+test('a check on one line that no longer stops, and a caller left behind beside it (a real session)', () => {
+  const js = (l, takes = 'id, amount') => ({
+    'src/pay.js': `export async function charge(${takes}) {\n  ${l}\n  return send(id, amount);\n}\n`,
+    'src/out.js':
+      "import { charge } from './pay.js';\nexport const out = async (u, t) => {\n  const paid = await charge(u.id, t);\n  return paid;\n};\n",
+  });
+  const was = "if (amount <= 0) throw new Error('Nothing to charge');";
+  const soft = (l) => !!find(change(js(was), js(l)), /no longer stops/);
+  for (const l of [
+    "if (amount <= 0) console.warn('Nothing to charge');",
+    'if (amount <= 0) amount = 1;',
+    "if (amount <= 0) {\n    console.warn('Nothing to charge');\n  }",
+    "if (amount <= 0) { console.warn('Nothing to charge'); }",
+  ])
+    assert.ok(soft(l), l);
+  for (const l of [
+    "if (amount <= 0) throw new RangeError('Nothing to charge');",
+    'if (amount <= 0) return null;',
+    'if (amount <= 0) stop(id);',
+    "if (amount < 0) console.warn('Nothing to charge');",
+    "if (amount <= 0) console.warn('Nothing to charge');\n  else go(id);",
+  ])
+    assert.ok(!soft(l), l);
+  const py = (l) => ({ 'a.py': `def go(n):\n    ${l}\n    return n + 1\n` });
+  assert.ok(
+    find(change(py('if n < 0: raise ValueError(n)'), py('if n < 0: print')), /check|go/) &&
+      find(change(py('if n < 0: raise ValueError(n)'), py('if n < 0: n = 0')), /no longer stops/),
+  );
+  const t = change(
+    js(was),
+    js("if (amount <= 0) console.warn('Nothing to charge');", 'id, amount, currency'),
+    'Tidied up the payments code.',
+  );
+  assert.deepEqual(titles(t).slice(0, 2).sort(), [
+    'A check no longer stops anything in `charge`',
+    '`charge` now takes `currency`',
+  ]);
+  assert.match(find(t, /now takes/).more, /1 place calls it without that: `out\.js:3`/);
+  // a quieter thing beside it doesn't take its title
+  const q = change(
+    js(was),
+    js("if (amount < 0) throw new Error('Less than nothing');", 'id, amount, currency'),
+  );
+  assert.ok(find(q, /`charge` now takes `currency`/), titles(q).join());
+});

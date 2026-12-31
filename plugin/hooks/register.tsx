@@ -76,8 +76,10 @@ async function show($: EngineInterface, input: object) {
   const placed = await $.ui.place({ id }).catch(() => null);
   isPlaced = placed?.isPlaced === true;
   $.ui.invalidate('ui.render');
-  // the question worth asking waits in your prompt: Tab takes it, typing anything else replaces it
-  if (card.ask) void $.prompt.suggest({ text: card.ask });
+}
+/** the question worth asking waits in your prompt: Tab takes it, typing anything else replaces it */
+function offer($: EngineInterface) {
+  if (band?.ask) void $.prompt.suggest({ text: band.ask });
 }
 
 function draw($: EngineInterface, e: any, card: Card, close?: () => void) {
@@ -199,8 +201,14 @@ export const register: Register = (on) => {
     if (e.isAborted && !e.agentId && (await $.session.surfaces()).length > 0) {
       await show($, { session_id: await $.session.id(), cwd, last_assistant_message: '' });
     }
+    // (a moment later: nothing can be offered while the turn is still ending)
+    if (!e.agentId && band?.ask) $.clock.after(600, () => offer($));
     return done;
   });
+  // Claude Code has a guess of its own at what you'll ask next: this comes first
+  on('prompt.suggest', ($, e, next) =>
+    next(e.origin.kind === 'suggestion' && band?.ask ? { ...e, text: band.ask } : e),
+  );
   on('prompt.submit', ($, e, next) => {
     if (band) {
       band = null;

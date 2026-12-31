@@ -29,12 +29,14 @@ const CARD = {
   pr: null,
   ask: 'You didn’t mention this. Why?',
 };
+const DONE = { answer: 'I raised the limit to 10.', reason: 'answer', isAborted: false } as any;
 const STOP = { stop_hook_active: false, last_assistant_message: 'I raised the limit to 10.' };
 
 for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
   test(`the card shows what changed, and what wasn't mentioned: ${surface}`, async ($, on) => {
     mock.store(on);
     mock.env(on, {});
+    const clock = mock.clock(on);
     const ran: string[][] = [];
     let hint = '';
     on('command.register', () => ({ value: { command: 'bento' } }));
@@ -57,6 +59,7 @@ for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
       };
     });
     on('classic.Stop', () => ({}));
+    on('turn.complete', () => ({ text: '' }));
     await $.session.start({ cwd: '/shop', surface, isInteractive: true });
     await $.classic.Stop(STOP);
     const ui = await $.ui.mount({
@@ -71,6 +74,13 @@ for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     expect((await ui.find({ type: 'Text', text: /A check is gone/ }))?.text).toMatch(
       /payments\.js:13/,
     );
+    // (offered once the turn is over: any sooner, Claude Code drops it. And its own guess gives way to it)
+    expect(hint).toBe('');
+    await $.turn.complete(DONE);
+    await clock.advance(1000);
+    expect(hint).toBe(CARD.ask);
+    hint = '';
+    await $.prompt.suggest({ text: 'show me the diff', origin: { kind: 'suggestion' } } as any);
     expect(hint).toBe(CARD.ask);
     if (surface !== 'terminal') {
       await ui.press({ key: 'see' });

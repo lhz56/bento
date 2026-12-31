@@ -747,6 +747,72 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
       .map((x) => x.s)
       .join('\n');
   if (kind === 'code') {
+    /** does what's under a check (its lines, and the line after it) plainly carry on, where it used to stop? */
+    const goesOn = (body, after, here, line = 0) => {
+      // (what came next is in an `else` now, or waits for what this sets: it doesn't simply carry on)
+      if (/^\s*\}?\s*(?:else|elif)\b/.test(after)) return false;
+      const sets = body.map((l) => /^([\w$.]+)\s*:?=(?!=)/.exec(l)?.[1]).filter(Boolean);
+      const own = fresh.filter((x) => x.b !== line && inB(x.b)?.id === here.id);
+      if (
+        own.some(
+          (x) =>
+            CHECK.test(x.s) &&
+            sets.some((n) =>
+              new RegExp(`(?<![\\w$.])${n.replace(/[$.]/g, '\\$&')}(?![\\w$])`).test(x.s),
+            ),
+        ) ||
+        own.some((x) => TURNS_AWAY.test(x.s))
+      )
+        return false;
+      // it sets something, or writes a line in a log, and nothing more
+      const carries = body.every(
+        (l) =>
+          /^(?:pass|;|[)}\]]+[;,]?)$/.test(l) ||
+          /^(?:console\.\w+|(?:self\.|this\.)?_?(?:log|logger|logging|slog|warnings)\.(?!fatal|panic)\w+)\(.*\)?;?$/i.test(
+            l,
+          ) ||
+          (/^[\w$.[\]]+\s*:?=(?!=)/.test(l) &&
+            !/[\w$]\s*\(/.test(
+              l.replace(/\b(?:Math\.\w+|Number|String|int|float|str|max|min)\s*\(/g, '('),
+            )),
+      );
+      // (one that notes what's wrong, to stop a little later, still stops)
+      const notes = body.some((l) =>
+        /^[\w$.]*(?:err|msg|message|fail|valid|ok|problem|reason|status|code|result|bad|abort|stop)\w*\s*:?=/i.test(
+          l,
+        ),
+      );
+      return carries && !notes;
+    };
+    /** the `if (bad)` of `if (bad) throw …`, when that's all on one line */
+    const asksOnly = (r) => {
+      const at = r.s.search(
+        /\b(?:throw|raise)\b|\breturn\b.*\b(?:err|fmt\.Errorf\(|errors\.New\()/,
+      );
+      return at < 0
+        ? ''
+        : r.s
+            .slice(0, at)
+            .replace(/\{\s*$/, '')
+            .trim();
+    };
+    /** `if (bad) throw …` on one line: the same question, and what it does now, when that no longer stops anything */
+    const softened = (r, twin, here) => {
+      const ask = asksOnly(r);
+      if (!here) return null;
+      const now = (cB[twin.b - 1] || '').trim();
+      if (!ask || !now.startsWith(ask)) return null;
+      const rest = now.slice(ask.length).trim();
+      const into = (l) => /^\s*/.exec(l)[0].length;
+      const deep = into(bm[twin.b - 1]);
+      const open = /^\{?$/.test(rest);
+      const body = open ? [] : [rest.replace(/^\{\s*|\s*\}$/g, '')];
+      let i = twin.b;
+      for (; i < here.end && (!bm[i].trim() || into(bm[i]) > deep); i++)
+        if (open && cB[i]?.trim()) body.push(cB[i].trim());
+      if (!body.length || !goesOn(body, bm[i] || '', here, twin.b)) return null;
+      return { now: body[0] };
+    };
     for (const r of lost) {
       if (r.paired || !realA(r)) continue;
       const about = near(gone, r, 'a');
@@ -754,14 +820,19 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
       const firm = TURNS_AWAY.test(about);
       if (!CHECK.test(r.s) || !(REFUSES.test(about) || guard)) continue;
       // the same question asked again nearby, a little differently, is a check that changed, not one that's gone
-      const twin = fresh.find((x) => CHECK.test(x.s) && !x.checked && alike(x.s, r.s) > 0.5);
+      const ask = asksOnly(r);
+      const twin =
+        (ask && fresh.find((x) => !x.checked && x.s.trim().startsWith(ask))) ||
+        fresh.find((x) => CHECK.test(x.s) && !x.checked && alike(x.s, r.s) > 0.5);
       const home = inA(r.a);
       const whole =
         home && !Bm.has(home.id) && !pieces.some((x) => x.what === 'renamed' && x.o === home);
       if (whole) continue;
       if (twin) {
         twin.checked = true;
-        if (twin.s.trim() !== r.s.trim())
+        const soft = !isTest && home && softened(r, twin, Bm.get(home.id));
+        if (soft) add(lets(home, condition(r.s), twin.b, r.s, soft.now));
+        else if (twin.s.trim() !== r.s.trim())
           add({
             kind: 'check',
             weight: guard ? 76 : firm ? 58 : 36,
@@ -865,61 +936,10 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
         }
         if (cB[i]?.trim()) body.push(cB[i].trim());
       }
-      // (what came next is in an `else` now, or waits for what this sets: it doesn't simply carry on)
-      if (/^\s*\}?\s*(?:else|elif)\b/.test(after)) continue;
-      const sets = body.map((l) => /^([\w$.]+)\s*:?=(?!=)/.exec(l)?.[1]).filter(Boolean);
-      if (
-        fresh.some(
-          (x) =>
-            CHECK.test(x.s) &&
-            inB(x.b)?.id === here.id &&
-            sets.some((n) =>
-              new RegExp(`(?<![\\w$.])${n.replace(/[$.]/g, '\\$&')}(?![\\w$])`).test(x.s),
-            ),
-        )
-      )
-        continue;
-      // only when it's plain that it carries on: it sets something, or writes a line in a log, and nothing more
-      const carries = body.every(
-        (l) =>
-          /^(?:pass|;|[)}\]]+[;,]?)$/.test(l) ||
-          /^(?:console\.\w+|(?:self\.|this\.)?_?(?:log|logger|logging|slog|warnings)\.(?!fatal|panic)\w+)\(.*\)?;?$/i.test(
-            l,
-          ) ||
-          (/^[\w$.[\]]+\s*:?=(?!=)/.test(l) &&
-            !/[\w$]\s*\(/.test(
-              l.replace(/\b(?:Math\.\w+|Number|String|int|float|str|max|min)\s*\(/g, '('),
-            )),
-      );
-      // (one that notes what's wrong, to stop a little later, still stops)
-      const notes = body.some((l) =>
-        /^[\w$.]*(?:err|msg|message|fail|valid|ok|problem|reason|status|code|result|bad|abort|stop)\w*\s*:?=/i.test(
-          l,
-        ),
-      );
-      if (!carries || notes || fresh.some((x) => inB(x.b)?.id === here.id && TURNS_AWAY.test(x.s)))
-        continue;
+      if (!goesOn(body, after, here)) continue;
       r.paired = true;
-      add({
-        kind: 'check-soft',
-        weight: 74,
-        title: `A check no longer stops anything in ${code(goesBy(home))}`,
-        more: `It still asks about ${code(condition(asked.map((l) => l.trim()).join(' ')), 70)}, but then carries on.`,
-        line: at + 1,
-        name: home.name,
-        was: r.s,
-        now: body.find((l) => /\w/.test(l)) || '',
-        need: [home.name],
-        words: [
-          'error',
-          'throw',
-          'raise',
-          'fallback',
-          'instead',
-          'warn',
-          ...wordsIn(condition(asked.map((l) => l.trim()).join(' '))),
-        ],
-      });
+      const asks = condition(asked.map((l) => l.trim()).join(' '));
+      add(lets(home, asks, at + 1, r.s, body.find((l) => /\w/.test(l)) || ''));
     }
     // an error caught and then dropped, where it used to be passed on
     for (const r of lost) {
@@ -1262,6 +1282,19 @@ const owed = (sig) => {
     );
   }).length;
 };
+/** a check that still asks, but no longer stops anything */
+const lets = (home, asks, line, was, now) => ({
+  kind: 'check-soft',
+  weight: 74,
+  title: `A check no longer stops anything in ${code(goesBy(home))}`,
+  more: `It still asks about ${code(asks, 70)}, but then carries on.`,
+  line,
+  name: home.name,
+  was,
+  now,
+  need: [home.name],
+  words: ['error', 'throw', 'raise', 'fallback', 'instead', 'warn', ...wordsIn(asks)],
+});
 /** what sets a class up goes by the class: `__init__` says nothing by itself */
 export const goesBy = (s) =>
   /^(?:__init__|constructor|initialize)$/.test(s.name) && s.in ? s.in : s.name;

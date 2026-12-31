@@ -659,7 +659,9 @@ export function tell({ files, facts, read, was, now, words = '' }) {
       // callers left behind, in a function where something else is louder: a card of its own, or "without that"
       // would seem to mean the other thing
       const wants = own.find((o) => o.kind === 'takes');
-      if (x.behind && wants && own[0] !== wants && own[0].weight > weight) {
+      if (x.behind && wants && own[0] !== wants && own[0].weight < RISK && own[0].weight <= weight)
+        own.unshift(...own.splice(own.indexOf(wants), 1));
+      if (x.behind && wants && own[0] !== wants) {
         own.splice(own.indexOf(wants), 1);
         cards.push({
           ...base,
@@ -679,6 +681,7 @@ export function tell({ files, facts, read, was, now, words = '' }) {
         });
         more = '';
         x.behind = undefined;
+        weight = 0; // (that was for the callers: what's left goes by its own)
       }
       if (s.kind === 'value' && kind === 'code') {
         const each = own.filter((o) => o.kind === 'value' && o.weight >= 50 && o.name !== s.name);
