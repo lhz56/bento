@@ -20,10 +20,14 @@
 /* (the whole model, above the words: nothing of it is cut off or covered) */
 .city-off img {
   position: absolute;
-  inset: 0 0 auto;
-  width: 100%;
+  top: 0;
+  left: 50%;
+  max-width: 100%;
   height: calc(100% - 250px);
   object-fit: contain;
+  transform: translateX(-50%);
+  /* (its own background fades into the screen's: no edge, whatever colours the screen uses) */
+  mask-image: linear-gradient(90deg, transparent, #000 14% 86%, transparent);
 }
 .city-say {
   position: absolute;
