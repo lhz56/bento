@@ -703,6 +703,33 @@ test('a line the summary talks about by its own names is told (a real one)', () 
   );
 });
 
+test('“the welcome email is no longer awaited” tells it, whatever the code calls it (a real one)', () => {
+  const v = (n, call) => ({
+    'src/email.js': 'export function email(user) {\n  console.log(user);\n}\n',
+    'src/signup.js': `import { save } from './db';\nimport { email as welcome } from './email.js';\n\nexport const MIN_LENGTH = ${n};\n\nexport async function signup(who) {\n  if (who.password.length < MIN_LENGTH) throw new Error('short');\n  const user = await save(who);\n  ${call}\n  return user;\n}\n`,
+  });
+  const after = (words) => change(v(8, 'await welcome(user);'), v(6, 'welcome(user);'), words);
+  const waits = (words) => find(after(words), /no longer waits/).said;
+  const real = after(
+    'The welcome email is no longer awaited, though email() only logs the user and sends nothing.',
+  );
+  assert.equal(find(real, /no longer waits/).said, true);
+  assert.equal(find(real, /MIN_LENGTH/).said, false, 'what it left out is still left out');
+  assert.equal(real.unsaid.length, 1);
+  for (const told of [
+    'Signing up doesn’t wait for the email any more, so it feels faster.',
+    'I made the email fire-and-forget so the page answers sooner.',
+    'The welcome message now goes out in the background.',
+  ])
+    assert.equal(waits(told), true, told);
+  for (const not of [
+    'I tidied the welcome email and the way signup reads.',
+    'Saving the user is no longer awaited twice in the sign-up code.',
+    'The welcome email is awaited, as it was before this change.',
+  ])
+    assert.equal(waits(not), false, not);
+});
+
 test('“it told you” needs one sentence that names the thing and says what happened (from real sessions)', () => {
   const long = `I improved the checkout.\n- **Shipping:** free shipping now starts at 35 instead of 50, and an error is thrown when the cart is empty.\n- **Payments:** \`charge\` retries more often, and I added validation to the amount.\n- I also removed two unused imports, checked the types and updated the docs for users and admins.`;
   const gone = change(app, { ...app, 'src/pay.js': pay(3, '') }, long).cards[0];

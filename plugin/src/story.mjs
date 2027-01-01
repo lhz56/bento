@@ -205,6 +205,8 @@ function said(S, card, beside = []) {
   return S.parts.some((P) => {
     if (fresh.length && fresh.every((n) => new RegExp(`(?<![\\w.])${n}(?![\\w.])`).test(P.low)))
       return true;
+    // "the welcome email is no longer awaited": what isn't waited for, and that it isn't
+    if (fact?.waits && UNWAITED.test(P.low) && hits(P, fact.waits) >= 1) return true;
     if (!need.test(P.low)) return false;
     if (quoted.some((q) => bare(P.low).includes(q))) return true;
     if (kind === 'check-gone' && TOOK.test(P.low) && hits(P, on) >= 1) return true;
@@ -220,6 +222,8 @@ function said(S, card, beside = []) {
       : n >= Math.max(2, Math.min(4, Math.ceil(own.length * 0.6)));
   });
 }
+const UNWAITED =
+  /\b(?:no longer|not|never|without|stop(?:s|ped)?|instead of|rather than|(?:doesn|don|won|isn|aren)['’]t)\b[^.;]{0,30}\b(?:await|wait|block)|\b(?:remov|drop|delet|took out)[^.;]{0,20}\bawait|\bunawaited\b|\bin the background\b|\bfire[- ]and[- ]forget\b/;
 const GENERIC = new Set(
   'remove removed check checks drop dropped error errors catch ignore swallow silently fail throw raise todo placeholder stub mock unfinished implemented later await wait background async condition comparison boundary include inclusive invert flip logic operator exactly delete deletes clean cleanup secret key token regex regexp pattern match matching accept accepts reject allow allows valid validator validation loosen tighten name length value'.split(
     ' ',

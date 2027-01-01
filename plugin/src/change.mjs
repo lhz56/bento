@@ -768,6 +768,8 @@ export function readFile(f, was, now, swept = new Set(), checks = []) {
             was: a.s,
             now: b.s,
             need: [home?.name].filter(Boolean),
+            // (what's not waited for, in its own words and the ones it was brought in under)
+            waits: waits && what ? [...wordsIn(what), ...wordsIn(broughtAs(what, cB))] : null,
             words: waits
               ? ['await', 'wait', 'background', 'async']
               : [
@@ -1772,6 +1774,12 @@ function inTry(L, line, col, fam) {
       return false;
   }
   return false;
+}
+/** `welcome`, from `import { email as welcome }`: the name it has where it comes from
+ *  @param {string} called @param {string[]} L the file, strings and notes blanked */
+function broughtAs(called, L) {
+  const name = called.split('.')[0].replace(/\$/g, '\\$&');
+  return new RegExp(`([\\w$]+) as ${name}(?![\\w$])`).exec(L.join('\n'))?.[1] || '';
 }
 /** An `await` that went from a line whose value goes to someone else: whoever gets it waits for it.
  *  @param {string} a the line before @param {string} b the line now @param {string[]} L the file now, strings and notes
