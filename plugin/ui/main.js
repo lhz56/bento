@@ -442,13 +442,13 @@ function look() {
 /** the way through your code that a change sits on: what leads to it, the step that changed, and what it sets off */
 function way(c, reading) {
   const w = S.tab === 'changes' && c ? S.ways?.[c.id] : null;
-  const whole = store.get('picture', 'way') === 'whole';
+  const whole = store.get('picture', 'whole') === 'whole';
   S.on = w ? c : null;
   S.pic.hidden = !w;
   S.pic.replaceChildren(
     ...[
-      ['way', 'The change'],
-      ['whole', 'Whole project'],
+      ['whole', 'City'],
+      ['way', 'Step by step'],
     ].map(([k, name]) =>
       h(
         'button',

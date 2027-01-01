@@ -149,6 +149,8 @@ try {
   assert.ok(!(await city.locator('.ways').count()), 'asked only once');
   step('the project: what changed, and what the agent didn’t say');
 
+  await city.locator('.bld.hot').first().waitFor();
+  await city.getByRole('button', { name: 'Step by step' }).click();
   assert.match(
     (await city.locator('.journey li').allInnerTexts()).join(' > '),
     /Order[\s\S]*Charge[\s\S]*Save/,
@@ -157,12 +159,10 @@ try {
   await city.locator('.journey button[data-p="src/db/charges.js"]').click();
   await city.getByRole('heading', { name: 'charges.js' }).waitFor();
   await city.getByRole('button', { name: 'Back', exact: true }).click();
-  await city.getByRole('button', { name: 'Whole project' }).click();
+  await city.getByRole('button', { name: 'City', exact: true }).click();
   await city.locator('.bld.hot').first().waitFor();
   await shot('whole');
-  await city.getByRole('button', { name: 'The change' }).click();
-  await city.locator('.journey .on').waitFor();
-  step('the way the change sits on, step by step, and the whole project a press away');
+  step('the city first, and the way the change sits on, step by step, a press away');
 
   await city.getByRole('button', { name: 'Ask why' }).click();
   await city.getByText('Copied. Paste it to your agent').waitFor();
