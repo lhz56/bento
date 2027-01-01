@@ -4,11 +4,11 @@
 
 When Claude finishes, or opens a pull request, a small card appears in your session, by itself:
 
-![A card in the terminal: Pull request #12, 2 things changed, 1 not in its description. A check is gone from charge.](media/session.png)
+![Claude’s reply, which only mentions the email, and Bento’s card under it: 2 things changed, 1 your agent didn’t mention. MIN_PASSWORD_LENGTH went from 8 to 6. The question to ask is waiting in the prompt.](media/session.png)
 
-Type `/bento` to see where it happened. Your project is drawn as a small city: every block is a file, taller for more code. Prefer streets and trees? Pick *3D city*. What needs a look is orange, with lines running to what relies on it, and everything else lies flat. Press *Step by step* to follow the change through your app in the order the code runs (JavaScript, TypeScript and Python).
+Type `/bento` to see where it happened. Your project is drawn as a few islands, one for each part of it (screens, server, logic, data). Every block is a file, taller for more code. What needs a look is orange, with lines running to what relies on it, and the rest stays pale. Prefer streets and trees? Pick *3D city*. Press *Step by step* to follow the change through your app in the order the code runs (JavaScript, TypeScript and Python).
 
-![The project as a small, pale city with one orange block labelled 8 to 4, and a panel saying Claude left one thing out: the minimum password length went from 8 to 4](media/city.jpg)
+![The project as five coloured islands of pale blocks, with one orange block labelled 8 to 6, and a panel saying Claude left one thing out: the minimum password length went from 8 to 6](media/city.jpg)
 
 ## Install
 
