@@ -341,8 +341,8 @@ export function rules(id, read) {
   });
 }
 
-/** which card tells of this rule's own place */
-const cardOf = (cards, r, p) =>
+/** which card tells of this rule's own place (`from`: the value it had before) */
+const cardOf = (cards, r, p, from = r.want) =>
   cards.find(
     (c) =>
       c.p === p &&
@@ -350,14 +350,15 @@ const cardOf = (cards, r, p) =>
         r.kind === 'value'
           ? f.kind === 'value' &&
             f.name === r.name &&
-            quiet(valueOn(f.was || '', r.name)?.text ?? '') === quiet(r.want)
+            quiet(valueOn(f.was || '', r.name)?.text ?? '') === quiet(from)
           : CHECKS.test(f.kind) &&
             f.was &&
             quiet(lineList(f.was, p, true).join('')) === quiet(r.line),
       ),
   );
 /**
- * holds what changed against your rules. A rule counts as broken by this change only when it held before it.
+ * holds what changed against your rules. A rule counts as broken by this change only when it held before it,
+ * or when this change gave the value yet another wrong one.
  * The cards that break one come first, and carry it.
  */
 export function judge(id, t, { files, was, now, read, all = [], settle = false }) {
@@ -410,8 +411,11 @@ export function judge(id, t, { files, was, now, read, all = [], settle = false }
         t.look = t.cards.filter((x) => x.level === 'look').length;
       }
     }
-    if (before.how !== 'holds' || after.how === 'holds') continue;
-    let c = cardOf(t.cards, r, f.p);
+    // (it was 4 where you keep 8, and now it's 5: this change chose a wrong value too)
+    const again =
+      before.how === 'broken' && after.how === 'broken' && quiet(before.now) !== quiet(after.now);
+    if ((before.how !== 'holds' && !again) || after.how === 'holds') continue;
+    let c = cardOf(t.cards, r, f.p, again ? before.now : r.want);
     const kind = c?.facts.find((x) => CHECKS.test(x.kind))?.kind;
     const bad = after.how === 'broken' || kind === 'check-gone' || kind === 'check-soft';
     // (a check that was only put another way isn't a rule broken: the page says it changed, and that's all)
@@ -428,7 +432,7 @@ export function judge(id, t, { files, was, now, read, all = [], settle = false }
         layer: 'logic',
         what: 'changed',
         name: r.name,
-        title: `${code(r.name)} went from ${r.want} to ${after.now}`,
+        title: `${code(r.name)} went from ${again ? before.now : r.want} to ${after.now}`,
         more: '',
         line: after.line || 1,
         side: 'now',

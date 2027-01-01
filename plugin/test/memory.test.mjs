@@ -91,6 +91,11 @@ test('“keep it at 8”: noticed when it’s broken, whatever else changed', as
   });
   assert.equal(next.broke, undefined);
   assert.deepEqual(p.how(), ['broken']);
+  // given another wrong value: that request did choose it, so it's said (found with the real Claude)
+  const worse = await p.ask('make it 5', { 'src/signup.js': LOGIN(5, 'export const A = 2;\n') });
+  assert.equal(worse.broke.length, 1);
+  assert.match(worse.headline, /This breaks your rule: MIN_PASSWORD went from 6 to 5/);
+  assert.equal(worse.cards.filter((x) => /MIN_PASSWORD/.test(x.title)).length, 1, 'said once');
 });
 
 test('a rule never cries wolf: moved, written another way, or beside other changes', async () => {
