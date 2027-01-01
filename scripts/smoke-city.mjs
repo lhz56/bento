@@ -162,6 +162,13 @@ try {
   await city.getByRole('button', { name: 'City', exact: true }).click();
   await city.locator('.bld.hot').first().waitFor();
   await shot('whole');
+  // (the full city is a choice, and a computer that can't draw it gets the flat one)
+  await city.getByRole('button', { name: '3D city' }).click();
+  await city.locator('.stage canvas, .stage .bld').first().waitFor({ timeout: 20_000 });
+  await page.waitForTimeout(shots ? 2500 : 300);
+  await shot('full');
+  await city.getByRole('button', { name: 'City', exact: true }).click();
+  await city.locator('.bld.hot').first().waitFor();
   step('the city first, and the way the change sits on, step by step, a press away');
 
   await city.getByRole('button', { name: 'Ask why' }).click();

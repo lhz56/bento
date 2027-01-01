@@ -5,7 +5,7 @@ Write for learners, not for developers.
 
 ## Unreleased
 
-- **My projects**: see the code you work on with Claude Code or Codex drawn like an architect’s model: every file is a block, taller the more files rely on it. Turn it on with one press, and it keeps up by itself: each time your agent finishes, what it changed stands out, what its summary left out is orange, and a line runs to what that touches. It works by reading the logs those agents keep on your computer. No AI is used, and nothing is sent anywhere.
+- **My projects**: see the code you work on with Claude Code or Codex drawn as a small city: every file is a block, taller for more code. There’s a full 3D one too, with streets and trees, if you like that better. Turn it on with one press, and it keeps up by itself: each time your agent finishes, what it changed stands out, what its summary left out is orange, and a line runs to what that touches. It works by reading the logs those agents keep on your computer. No AI is used, and nothing is sent anywhere.
 - **Follow a change through your app**: from the screen it starts on, through each step in the order the code runs, to what it saves or sends, with the step that changed in orange. Press *Step by step* on any change it can follow.
 - **Python projects are joined up better**: `from app import crud` now leads to `crud.py`, not to its folder’s empty first file.
 - **It remembers what matters to you**: press *Always keep it at 8* on a change, and if one ever breaks that, it’s the first thing you see. Open any file for its story: what you asked, what really changed, and what you weren’t told.

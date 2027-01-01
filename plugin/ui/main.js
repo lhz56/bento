@@ -227,6 +227,7 @@ async function open(id, n) {
     app.replaceChildren(h('div.wait', {}, LOGO(), h('p', {}, 'Reading your project…')));
     S.v = await api(`p/${id}`);
     frame();
+    await raise();
   }
   const turns = S.v.turns;
   const want = n != null ? turns.find((t) => t.n === n) : turns.at(-1);
@@ -235,6 +236,7 @@ async function open(id, n) {
     S.t = null;
     S.tab = 'how';
     panel();
+    look();
   }
 }
 
@@ -281,18 +283,53 @@ function frame() {
       S.line,
     ),
   );
-  try {
-    S.city = new City(stage, { onHover: hover, onPick: pick });
+  who();
+}
+/** the city, the way you like it: flat and quiet, or the full one */
+const style = () => store.get('city', 'flat');
+async function raise() {
+  const { v, panel: mine } = S;
+  const stage = app.querySelector('.stage');
+  S.city?.end();
+  S.city = null;
+  const want = style();
+  const opt = { onHover: hover, onPick: pick };
+  stage.replaceChildren();
+  const up = (C) => {
+    const c = new C(stage, opt);
+    S.city = c;
     inset();
-    S.city.build(v, { keep: new Set(v.turns.at(-1)?.touched) });
-    window.__city = S.city;
-    keepPicture();
+    c.build(v, { keep: new Set(v.turns.at(-1)?.touched) });
+  };
+  try {
+    const C = want === 'full' ? (await import('./full/index.js')).FullCity : City;
+    if (S.panel !== mine || style() !== want) return;
+    up(C);
   } catch (e) {
     console.error(e);
-    stage.append(h('p.nogl', {}, 'The city can’t be drawn here, so here is everything else.'));
     S.city = null;
+    stage.replaceChildren();
+    if (want !== 'full') {
+      stage.append(h('p.nogl', {}, 'The city can’t be drawn here, so here is everything else.'));
+      return;
+    }
+    // (a computer that can't draw the full one gets the flat one)
+    store.set('city', 'flat');
+    up(City);
   }
-  who();
+  window.__city = S.city;
+  keepPicture();
+}
+/** another kind of city, showing what the last one showed */
+async function restyle(k) {
+  store.set('city', k);
+  await raise();
+  const { card, file: f } = S;
+  if (f) file(f.p, f.line);
+  else if (card) {
+    S.card = null;
+    focus(card);
+  } else look();
 }
 /** its name, and whether an agent is in it right now */
 function who() {
@@ -308,7 +345,7 @@ const narrow = () => innerWidth < 820;
 function inset() {
   S.city?.inset(
     narrow()
-      ? { x: 0, y: innerHeight * 0.44 }
+      ? { x: 0, y: innerHeight * 0.44, top: 165 }
       : {
           x: S.panel?.closest('.deep')
             ? Math.min(652, innerWidth * 0.48)
@@ -442,29 +479,29 @@ function look() {
 /** the way through your code that a change sits on: what leads to it, the step that changed, and what it sets off */
 function way(c, reading) {
   const w = S.tab === 'changes' && c ? S.ways?.[c.id] : null;
-  const whole = store.get('picture', 'whole') === 'whole';
+  const show = !!w && store.get('picture', '') === 'way';
   S.on = w ? c : null;
-  S.pic.hidden = !w;
+  S.pic.hidden = false;
+  const at = show ? 'way' : style();
   S.pic.replaceChildren(
-    ...[
-      ['whole', 'City'],
-      ['way', 'Step by step'],
-    ].map(([k, name]) =>
-      h(
-        'button',
-        {
-          'aria-pressed': String(whole === (k === 'whole')),
-          'data-picture': k,
-          onclick: () => {
-            store.set('picture', k);
-            way(c, reading);
+    ...[['flat', 'City'], ['full', '3D city'], w ? ['way', 'Step by step'] : null]
+      .filter(Boolean)
+      .map(([k, name]) =>
+        h(
+          'button',
+          {
+            'aria-pressed': String(at === k),
+            'data-picture': k,
+            onclick: () => {
+              store.set('picture', k === 'way' ? 'way' : 'city');
+              if (k !== 'way' && k !== style()) restyle(k);
+              else way(c, reading);
+            },
           },
-        },
-        name,
+          name,
+        ),
       ),
-    ),
   );
-  const show = !!w && !whole;
   S.way.hidden = !show;
   S.way.parentElement.classList.toggle('on-way', show);
   legend();
@@ -550,10 +587,20 @@ function steps(c, w) {
 }
 /** how to read it, in one line */
 function legend() {
+  const word = (k, t) => h('span', {}, h(`i.${k}`), t);
   S.key.replaceChildren(
-    S.way.hidden
-      ? 'Each block is a file. Taller means more files rely on it.'
-      : 'Left to right, in the order it runs. Press a step to read it.',
+    ...(!S.way.hidden
+      ? ['Left to right, in the order it runs. Press a step to read it.']
+      : style() === 'full'
+        ? [
+            'Each building is a file. Taller means more code. Drag to turn it, scroll to come closer.',
+          ]
+        : [
+            'Each block is a file. Taller means more code.',
+            ...(S.tab === 'changes' && S.t
+              ? [word('hot', 'look here'), word('new', 'changed'), word('', 'not touched')]
+              : []),
+          ]),
   );
 }
 function focus(id) {

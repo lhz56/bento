@@ -10,7 +10,7 @@ const TOOLS = [
     name: 'open_project',
     title: 'Show this project in Bento',
     description:
-      'Opens the project in Bento on the user’s computer: its files drawn like an architect’s model, a short walk through how it works, and every change so far. Returns what kind of project it is and where to start reading, with file and line.',
+      'Opens the project in Bento on the user’s computer: its files drawn as a small city, a short walk through how it works, and every change so far. Returns what kind of project it is and where to start reading, with file and line.',
     inputSchema: {
       type: 'object',
       properties: {

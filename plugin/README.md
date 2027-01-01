@@ -6,7 +6,7 @@ When Claude finishes, or opens a pull request, a small card appears in your sess
 
 ![A card in the terminal: Pull request #12, 2 things changed, 1 not in its description. A check is gone from charge.](media/session.png)
 
-Type `/bento` to see where it happened. Your project is drawn like an architect’s model: every block is a file, and it stands taller the more files rely on it. What needs a look is orange, with lines running to what relies on it, and everything else lies flat. Press *Step by step* to follow the change through your app in the order the code runs (JavaScript, TypeScript and Python).
+Type `/bento` to see where it happened. Your project is drawn as a small city: every block is a file, taller for more code. Prefer streets and trees? Pick *3D city*. What needs a look is orange, with lines running to what relies on it, and everything else lies flat. Press *Step by step* to follow the change through your app in the order the code runs (JavaScript, TypeScript and Python).
 
 ![The project as a small, pale city with one orange block labelled 8 to 4, and a panel saying Claude left one thing out: the minimum password length went from 8 to 4](media/city.jpg)
 

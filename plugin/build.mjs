@@ -32,7 +32,10 @@ export async function buildTo(to) {
       minify: true,
       format: 'esm',
       target: 'es2022',
-      outfile: path.join(to, 'ui/main.js'),
+      outdir: path.join(to, 'ui'),
+      // (the full city is heavy, so it's a file of its own, fetched when it's picked)
+      splitting: true,
+      chunkNames: 'part-[hash]',
       loader: { '.css': 'css', '.svg': 'text' },
       legalComments: 'none',
       logLevel: 'warning',

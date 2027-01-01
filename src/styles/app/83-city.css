@@ -10,11 +10,11 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #f6f5f2;
+  background: #f5f0e7;
 }
 @media (prefers-color-scheme: dark) {
   .city-off {
-    background: #111113;
+    background: #15141a;
   }
 }
 /* (the whole model, above the words: nothing of it is cut off or covered) */

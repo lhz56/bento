@@ -1,5 +1,5 @@
 ---
-description: Shows this project in Bento, drawn like an architect’s model, with a short walk through how it works. Use when the user asks to see, map, visualise or understand this codebase, or how it works.
+description: Shows this project in Bento, drawn as a small city, with a short walk through how it works. Use when the user asks to see, map, visualise or understand this codebase, or how it works.
 ---
 
 Call Bento's `open_project` tool for the current project. It opens in their browser.

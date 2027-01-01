@@ -1,11 +1,11 @@
 :root {
-  --bg: #f6f5f2;
-  --paper: #ffffff;
-  --ink: #1a1917;
-  --ink-2: #55524c;
-  --ink-3: #6f6b64;
-  --line: rgba(30, 27, 20, 0.12);
-  --soft: rgba(30, 27, 20, 0.055);
+  --bg: #f5f0e7;
+  --paper: #fffdf9;
+  --ink: #1f1b16;
+  --ink-2: #5a5148;
+  --ink-3: #75695d;
+  --line: rgba(60, 44, 22, 0.13);
+  --soft: rgba(60, 44, 22, 0.06);
   --hot: #a92f0c;
   --hot-bg: #ffe9df;
   --act: #d24e20;
@@ -19,15 +19,18 @@
   --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --spring: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --new: #5d5348;
+  --new-2: #463d34;
+  --new-3: #786b5d;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111113;
-    --paper: #1a1a1d;
-    --ink: #f0eeea;
-    --ink-2: #bab7b0;
-    --ink-3: #94918a;
+    --bg: #15141a;
+    --paper: #211f28;
+    --ink: #f4efe8;
+    --ink-2: #c3bbb2;
+    --ink-3: #9d948b;
     --line: rgba(255, 252, 245, 0.11);
     --soft: rgba(255, 252, 245, 0.065);
     --hot: #ff9a78;
@@ -37,6 +40,9 @@
     --in: #15332a;
     --out: #3d211a;
     --in-2: #22604b;
+    --new: #cfc6ba;
+    --new-2: #a99f93;
+    --new-3: #f4efe8;
     --out-2: #7a3a28;
     --shade: 0 0 0 1px rgba(255, 252, 245, 0.08), 0 12px 32px -12px rgba(0, 0, 0, 0.6);
   }
@@ -343,139 +349,181 @@ code {
   content: none !important;
 }
 
-/* the city: an architect's model. One material; the only colour is what needs you */
+/* the city: flat, still, and quiet until something changed */
 .city {
-  --top: #ffffff;
-  --left: #e9e7e2;
-  --right: #d9d6cf;
-  --edge: #c9c5bc;
-  --plate: #f1efea;
-  --plot: #faf9f6;
-  --low: #f3f1ec;
-  --low-edge: #dedad2;
-  --up: #57534c;
-  --up-l: #403d37;
-  --up-r: #2f2c28;
+  --side: #e9e1d4;
+  --under: #efe8dc;
+  --calm: #f1ece3;
+  --calm-2: #e8e1d6;
+  --calm-3: #faf6ef;
   display: block;
   touch-action: manipulation;
 }
 @media (prefers-color-scheme: dark) {
   .city {
-    --top: #6a6a72;
-    --left: #4a4a51;
-    --right: #37373d;
-    --edge: #7b7b84;
-    --plate: #1a1a1e;
-    --plot: #212126;
-    --low: #27272d;
-    --low-edge: #393941;
-    --up: #e6e4df;
-    --up-l: #b5b2ab;
-    --up-r: #8d8a84;
+    --side: #3a3640;
+    --under: #2a2731;
+    --calm: #2c2933;
+    --calm-2: #25222c;
+    --calm-3: #37333f;
   }
 }
 .city:focus-visible {
   outline-offset: -4px;
 }
 .city text {
-  font: 500 12px var(--sans);
+  font: 600 11.5px var(--sans);
   fill: var(--ink);
 }
-.city polygon {
-  stroke-linejoin: round;
-  transition: fill 0.25s;
+.plot .top {
+  fill: color-mix(in srgb, var(--c) 9%, var(--paper));
+  stroke: color-mix(in srgb, var(--c) 35%, transparent);
 }
-.plate .top {
-  fill: var(--plate);
+.lip {
+  fill: color-mix(in srgb, var(--c) 22%, var(--under));
 }
-.plate .lip {
-  fill: color-mix(in srgb, var(--right) 70%, var(--plate));
-}
-.plate .lip.r {
-  fill: var(--right);
-}
-.plot {
-  fill: var(--plot);
-  stroke: var(--low-edge);
-  stroke-width: 0.75;
+.lip.r {
+  fill: color-mix(in srgb, var(--c) 30%, var(--under));
 }
 .bld {
   cursor: pointer;
-  stroke: var(--edge);
-  stroke-width: 0.6;
+  transition: opacity 0.2s;
 }
-.bld .t {
-  fill: var(--top);
+.bld polygon {
+  stroke-linejoin: round;
+}
+.up {
+  pointer-events: none;
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.feel {
+  fill: transparent;
 }
 .bld .l {
-  fill: var(--left);
+  fill: color-mix(in srgb, var(--c) 14%, var(--side));
 }
 .bld .r {
-  fill: var(--right);
+  fill: color-mix(in srgb, #000 9%, color-mix(in srgb, var(--c) 22%, var(--side)));
 }
-.bld.calm,
-.bld.dim {
-  stroke: var(--low-edge);
+.bld .t {
+  fill: color-mix(in srgb, var(--roof) 78%, #fff);
+  stroke: color-mix(in srgb, var(--roof) 60%, #000 10%);
+  stroke-width: 0.6;
 }
-.bld.calm polygon,
-.bld.dim polygon {
-  fill: var(--low);
+.bld.over .up,
+.bld.lit .up {
+  transform: translateY(-5px);
 }
-.bld.over .t {
-  fill: color-mix(in srgb, var(--ink) 12%, var(--top));
+/* (what steps back goes pale, never see-through: blocks behind blocks would show) */
+.bld.calm .l,
+.bld.dim .l {
+  fill: color-mix(in srgb, var(--c) 7%, var(--calm));
 }
-.bld.changed {
-  stroke: var(--up-l);
+.bld.calm .r,
+.bld.dim .r {
+  fill: color-mix(in srgb, var(--c) 13%, var(--calm-2));
 }
-.bld.changed .t {
-  fill: var(--up);
+.bld.calm .t,
+.bld.dim .t {
+  fill: var(--calm-3);
+  stroke: none;
+}
+.bld.calm .flag,
+.bld.dim .flag {
+  opacity: 0.35;
+}
+.bld polygon {
+  transition: fill 0.2s;
+}
+.bld.glass .up {
+  opacity: 0.1;
 }
 .bld.changed .l {
-  fill: var(--up-l);
+  fill: var(--new);
 }
 .bld.changed .r {
-  fill: var(--up-r);
+  fill: var(--new-2);
 }
-.bld.hot {
-  stroke: #c94a20;
-}
-.bld.hot .t {
-  fill: #f2703f;
+.bld.changed .t {
+  fill: var(--new-3);
+  stroke: none;
 }
 .bld.hot .l {
-  fill: #dd5426;
+  fill: #e8552b;
 }
 .bld.hot .r {
-  fill: #b83f17;
+  fill: #c23f18;
 }
-.city .sign {
-  font: 600 1em var(--sans);
-  font-size: inherit;
-  fill: var(--ink-2);
-  stroke: var(--plate);
-  stroke-width: 4;
-  stroke-linejoin: round;
-  paint-order: stroke;
+.bld.hot .t {
+  fill: #ff8157;
+  stroke: none;
+}
+.flag line {
+  stroke: #17ad82;
+  stroke-width: 1.6;
+}
+.flag path {
+  fill: #17ad82;
+}
+.sign rect {
+  fill: var(--paper);
+  stroke: color-mix(in srgb, var(--c) 55%, var(--line));
+  stroke-width: 1.2;
+}
+.sign circle {
+  fill: var(--c);
+}
+.city .sign text {
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.city .sign .n {
+  fill: var(--ink-3);
+}
+.svc {
+  transition: opacity 0.2s;
+}
+.svc circle {
+  fill: #fffdf9;
+  stroke: var(--line);
+}
+.svc path {
+  fill: #1f1b16;
+}
+.city .svc text {
+  text-anchor: middle;
+  fill: var(--ink-3);
+  font-size: 11px;
+}
+.city .svc .two {
+  fill: #1f1b16;
+  font-weight: 750;
+}
+.beam {
   pointer-events: none;
-}
-.wire {
-  pointer-events: none;
-}
-.wire path {
   fill: none;
-  stroke: var(--ink-2);
-  stroke-width: 1.4;
-  stroke-linejoin: round;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke: #ff7446;
+  stroke-dasharray: 1400;
+  animation: draw 0.6s ease-out both;
 }
-.wire circle {
-  fill: var(--ink-2);
+.beam.out {
+  stroke: #7d5fff;
 }
-.wire.hot path {
-  stroke: #dd5426;
-  stroke-width: 2;
+.beam.hot {
+  stroke: #e8552b;
+  stroke-width: 2.6;
 }
-.wire.hot circle {
-  fill: #dd5426;
+.beam.svc {
+  stroke: #17ad82;
+  stroke-dasharray: 3 4;
+  animation: none;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1400;
+  }
 }
 .tag {
   pointer-events: none;
@@ -486,6 +534,7 @@ code {
 }
 .tag line {
   stroke: var(--ink-3);
+  stroke-dasharray: 2 2;
 }
 .tag text {
   text-anchor: middle;
@@ -500,18 +549,19 @@ code {
 }
 .city .tag.big text {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 650;
   fill: var(--bg);
 }
 .tag.hot rect {
-  fill: #c8431a;
+  fill: #c23512;
 }
 .city .tag.hot text {
   fill: #fff;
 }
 .tag.hot line {
-  stroke: #c8431a;
-  stroke-width: 1.5;
+  stroke: #c23512;
+  stroke-width: 2;
+  stroke-dasharray: none;
 }
 .sr-only {
   position: absolute;
@@ -532,8 +582,96 @@ code {
   color: var(--ink-3);
   pointer-events: none;
 }
+.legend i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: -1px;
+  background: color-mix(in srgb, var(--ink-3) 35%, transparent);
+}
+.legend .hot {
+  background: #e8552b;
+}
+.legend .new {
+  background: var(--new);
+}
 .line:not(:empty) {
   bottom: 52px;
+}
+.stage canvas {
+  display: block;
+  cursor: grab;
+}
+.stage .over {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+}
+.pin::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  bottom: 6px;
+  width: 2px;
+  height: calc(var(--up, 0px) + 8px);
+  border-radius: 2px;
+  background: var(--ink);
+  opacity: 0.7;
+}
+.pin.hot::before {
+  background: #c23512;
+}
+.pin span {
+  position: absolute;
+  bottom: calc(13px + var(--up, 0px));
+  left: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 650;
+  font-size: 13.5px;
+  box-shadow: var(--shade);
+  animation: pop 0.45s var(--spring) both;
+}
+.pin span::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 5px);
+  bottom: -4px;
+  width: 10px;
+  height: 10px;
+  rotate: 45deg;
+  background: inherit;
+  border-radius: 2px;
+}
+.pin.hot span {
+  background: #c23512;
+  color: #fff;
+}
+.pin.on {
+  z-index: 2;
+}
+.pin.on span {
+  font-size: 15px;
+  padding: 8px 15px;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(10px) scale(0.7);
+  }
 }
 .tip {
   position: absolute;
