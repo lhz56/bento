@@ -228,6 +228,7 @@ test('the tools answer an agent: what changed, against what it said', async () =
   ).content[0].text;
   assert.match(t, /A check is gone from charge.*\[not in the summary\]/);
   assert.match(t, /src\/pay\.js:3/);
+  assert.match(t, /Where it sits[^\n]*\nc1\. .*src\/cart\.js.* → \[charge \(src\/pay\.js:\d+\)\]/);
   const note = (
     await ask(4, 'tools/call', {
       name: 'explain_changes',

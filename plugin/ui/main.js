@@ -73,6 +73,12 @@ const ICON = {
   eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   x: 'M6 6l12 12M18 6L6 18',
   to: 'M3 12h17M14 6l6 6-6 6',
+  // the kinds of step: a screen, a server, something worked out, something kept
+  ui: 'M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5zM9 20h6',
+  server: 'M5 4.5h14v6H5zM5 13.5h14v6H5zM8.5 7.5h.01M8.5 16.5h.01',
+  logic: 'M12 3.5l8.5 8.5-8.5 8.5L3.5 12z',
+  data: 'M5 6.5v11c0 1.7 3.1 3 7 3s7-1.3 7-3v-11M5 6.5c0 1.7 3.1 3 7 3s7-1.3 7-3-3.1-3-7-3-7 1.3-7 3M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3',
+  support: 'M5 12.5l4.5 4.5L19 7.5',
   pin: 'M9 4h6l-1 6 3.5 3.5h-11L10 10 9 4zM12 13.5V20',
 };
 const icon = (n, s = 18) => {
@@ -236,6 +242,8 @@ function frame() {
   const { v } = S;
   document.title = `${v.project.name} · Bento`;
   const stage = h('div.stage');
+  S.way = h('section.journey', { hidden: true, 'aria-label': 'The way through your code' });
+  S.pic = h('div.pic', { role: 'group', 'aria-label': 'What to look at', hidden: true });
   const tip = h('div.tip', { hidden: true });
   S.tip = tip;
   S.panel = h('section.panel', { 'aria-live': 'polite' });
@@ -245,6 +253,8 @@ function frame() {
       'div.project',
       {},
       stage,
+      S.way,
+      S.pic,
       tip,
       h(
         'header.bar',
@@ -344,7 +354,10 @@ const back = () => {
 // ---------------------------------------------------------------- one request
 async function show(n, { first } = {}) {
   const { v } = S;
-  S.t = await api(`p/${v.project.id}/t/${n}`);
+  [S.t, S.ways] = await Promise.all([
+    api(`p/${v.project.id}/t/${n}`),
+    api(`p/${v.project.id}/t/${n}/ways`).catch(() => ({})),
+  ]);
   Object.assign(S, { n, card: null, all: false, file: null, tab: 'changes' });
   if (!first) history.replaceState(null, '', `/p/${v.project.id}/${n}`);
   timeline();
@@ -409,12 +422,14 @@ const linksOf = (c) => {
 /** the city shows what the panel is about */
 function look() {
   const { city, t } = S;
-  legend();
+  const s = S.tab === 'changes' && t ? star() : null;
+  // (the change to look at first; where nothing is alarming, the one that can be followed furthest)
+  const long = (c) => S.ways?.[c.id]?.steps.length || 0;
+  way(s || [...(t?.cards || [])].sort((a, b) => long(b) - long(a))[0]);
   if (!city) return;
   city.clear();
   if (S.tab !== 'changes' || !t) return;
   city.play(t);
-  const s = star();
   const seen = new Set();
   if (s) city.links(linksOf(s));
   pins(
@@ -424,9 +439,122 @@ function look() {
       .map((c) => ({ p: c.p, text: nub(c), hot: c === s || c.level === 'look' })),
   );
 }
+/** the way through your code that a change sits on: what leads to it, the step that changed, and what it sets off */
+function way(c, reading) {
+  const w = S.tab === 'changes' && c ? S.ways?.[c.id] : null;
+  const whole = store.get('picture', 'way') === 'whole';
+  S.on = w ? c : null;
+  S.pic.hidden = !w;
+  S.pic.replaceChildren(
+    ...[
+      ['way', 'The change'],
+      ['whole', 'Whole project'],
+    ].map(([k, name]) =>
+      h(
+        'button',
+        {
+          'aria-pressed': String(whole === (k === 'whole')),
+          'data-picture': k,
+          onclick: () => {
+            store.set('picture', k);
+            way(c, reading);
+          },
+        },
+        name,
+      ),
+    ),
+  );
+  const show = !!w && !whole;
+  S.way.hidden = !show;
+  S.way.parentElement.classList.toggle('on-way', show);
+  legend();
+  if (!show) return;
+  const key = `${S.n}:${c.id}:${S.v.read}`;
+  // (drawn once: pressing a step only marks it)
+  if (S.way.dataset.key !== key) {
+    S.way.dataset.key = key;
+    S.way.replaceChildren(steps(c, w));
+    const on = S.way.querySelector('.on');
+    const row = on?.parentElement;
+    if (row) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  }
+  for (const b of S.way.querySelectorAll('button[data-p]'))
+    b.toggleAttribute('data-reading', b.dataset.p === reading && !S.file?.none);
+}
+const VERB = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/;
+/** what a step is called: its function in words, or as it's written */
+const stepName = (s) => {
+  const dir = s.p.split('/').at(-2) || '';
+  if (VERB.test(s.name)) return S.v.read === 'code' ? `${s.name} ${dir}` : human(dir);
+  const own = s.name || (/^(index|route|page|main|__init__)\./.test(base(s.p)) && dir) || '';
+  if (S.v.read === 'code') return own || base(s.p);
+  return human(own || base(s.p).replace(/\.\w+$/, ''));
+};
+function steps(c, w) {
+  const big = numbers(c);
+  const at = w.steps.findIndex((s) => s.on);
+  return h(
+    'ol',
+    { style: { '--n': w.steps.length } },
+    w.steps.map((s, i) => {
+      const also =
+        !s.on &&
+        S.t.cards.find((x) => x.level !== 'small' && x.p === s.p && s.name && x.name === s.name);
+      return h(
+        'li',
+        {
+          class: [
+            s.on ? 'on' : '',
+            i > at ? 'after' : '',
+            also ? 'too' : '',
+            w.skipped && i === 1 && i <= at ? 'gap' : '',
+          ].join(' '),
+          style: { '--k': i },
+        },
+        h(
+          'button',
+          {
+            'data-p': s.p,
+            title: `${s.p}:${s.line}`,
+            'aria-current': s.on ? 'step' : null,
+            onclick: () => {
+              if (s.on) S.file ? back() : S.card !== c.id && c !== star() && focus(c.id);
+              else file(s.p, s.line);
+            },
+          },
+          h(
+            'i',
+            {},
+            s.on && big
+              ? h('b', { class: big[3].length > 4 ? 'long' : '' }, clean(big[3]))
+              : icon(s.layer, s.on ? 36 : 22),
+          ),
+          h('span.name', {}, stepName(s)),
+          h('span.path', {}, S.v.read === 'code' ? `${base(s.p)}:${s.line}` : base(s.p)),
+          s.on
+            ? h(
+                'span.what',
+                {},
+                big
+                  ? `${human(big[1])} was ${clean(big[2])}`
+                  : say(nub(c).replace(/^`.*`$/, 'Changed')),
+              )
+            : also
+              ? h('span.what', {}, 'Changed too')
+              : null,
+        ),
+      );
+    }),
+    w.more ? h('li.more', { style: { '--k': w.steps.length } }, `and ${w.more} more`) : null,
+  );
+}
 /** how to read it, in one line */
 function legend() {
-  S.key.replaceChildren('Each block is a file. Taller means more files rely on it.');
+  S.key.replaceChildren(
+    S.way.hidden
+      ? 'Each block is a file. Taller means more files rely on it.'
+      : 'Left to right, in the order it runs. Press a step to read it.',
+  );
 }
 function focus(id) {
   const c = S.t.cards.find((x) => x.id === id) || S.groups?.get(id);
@@ -435,6 +563,7 @@ function focus(id) {
   S.file = null;
   panel();
   if (!S.card) return look();
+  way(c.list?.find((x) => S.ways?.[x.id]) || c);
   const to = linksOf(c);
   S.city?.only([c.p, ...to.map((x) => x[1])]);
   S.city?.links(to);
@@ -1411,6 +1540,8 @@ async function ask(btn, c) {
 async function file(p, line) {
   S.file = { p, line };
   panel();
+  // (a file on the way is read beside it; any other one is shown in the whole)
+  way(S.ways?.[S.on?.id]?.steps.some((x) => x.p === p) ? S.on : null, p);
   const v = S.v;
   const f = v.files.find((x) => x.p === p);
   const users = f ? v.files.filter((x) => x.imp.includes(f.i)).map((x) => x.p) : [];

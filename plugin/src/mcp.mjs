@@ -146,7 +146,8 @@ const TOOLS = [
 ];
 const plain = (s) => String(s || '').replace(/`/g, '');
 
-export function digest(t, url) {
+/** @param {any} t @param {string} [url] @param {Record<string, any>} [ways] */
+export function digest(t, url, ways = {}) {
   const out = [
     `${t.kind === 'commit' ? `Last commit (${t.sha}${t.subject ? `: ${t.subject}` : ''})` : t.kind === 'edits' ? 'Edits since the last commit' : t.kind === 'branch' ? `The whole branch ${t.branch}, against ${t.base} (${t.commits} commit${t.commits === 1 ? '' : 's'})` : 'Since the last request'}: ${t.totals.files} files, +${t.totals.plus} −${t.totals.minus}. Turn ${t.n}.`,
   ];
@@ -154,6 +155,22 @@ export function digest(t, url) {
   for (const c of show)
     out.push(
       `${c.id}. ${c.rule ? `BREAKS THE USER’S RULE (${plain(c.rule.say)}): ` : c.level === 'look' ? 'WORTH A LOOK: ' : ''}${plain(c.title)}${c.means || c.more ? ` — ${plain(c.means || c.more)}` : ''} (${c.p}:${c.line}${c.users?.length ? `; used by ${c.users.length} files` : ''})${c.said === false && t.unsaid.includes(c.id) ? ` [not in ${t.kind === 'branch' ? (t.told === 'commits' ? 'the commit messages' : 'the description') : 'the summary'}]` : ''}`,
+    );
+  // (where the first few sit: what leads to them, and what they set off, each a call read from the code)
+  const sits = show.filter((c) => ways[c.id]).slice(0, 4);
+  if (sits.length)
+    out.push(
+      `Where it sits, in the order it runs (the changed step in brackets):\n${sits
+        .map(
+          (c) =>
+            `${c.id}. ${ways[c.id].steps
+              .map((s) => {
+                const at = `${s.name || s.p} (${s.p}:${s.line})`;
+                return s.on ? `[${at}]` : at;
+              })
+              .join(' → ')}${ways[c.id].more ? `, and ${ways[c.id].more} more` : ''}`,
+        )
+        .join('\n')}`,
     );
   const rest = t.cards.length - show.length;
   if (rest > 0) out.push(`And ${rest} smaller.`);
@@ -217,7 +234,9 @@ export function mcp(self) {
       const id = r.id || r.project.id;
       const url = await link(`/p/${id}${r.turn ? `/${r.turn.n}` : ''}`, self);
       if (a.show) await show(`/p/${id}${r.turn ? `/${r.turn.n}` : ''}`, self);
-      return r.turn ? digest(r.turn, url) : `Nothing has changed.\n${url}`;
+      return r.turn
+        ? digest(r.turn, url, await work.ways(r.id, r.turn.n).catch(() => ({})))
+        : `Nothing has changed.\n${url}`;
     }
     if (name === 'explain_changes') {
       const id = store.idOf(store.rootOf(cwd) || cwd);

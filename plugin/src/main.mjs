@@ -192,7 +192,11 @@ const run = {
   async changes() {
     const r = await look({ cwd: process.cwd(), session: 'cli' });
     const url = await link(`/p/${r.id}${r.turn ? `/${r.turn.n}` : ''}`, self);
-    console.log(r.turn ? digest(r.turn, url) : `Nothing has changed.\n${url}`);
+    console.log(
+      r.turn
+        ? digest(r.turn, url, await work.ways(r.id, r.turn.n).catch(() => ({})))
+        : `Nothing has changed.\n${url}`,
+    );
   },
   async pr() {
     const r = await work.branch({ cwd: process.cwd(), base: what });

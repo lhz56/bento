@@ -220,6 +220,7 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000, own = false }) {
           const n = Number(parts[3]);
           if (parts[4] === 'patch')
             return send(200, (await work.patch(id, n, url.searchParams.get('p') || '')) || {});
+          if (parts[4] === 'ways') return send(200, await work.ways(id, n));
           const t = store.turn(id, n);
           if (t)
             for (const c of t.cards)

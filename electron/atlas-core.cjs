@@ -1920,6 +1920,13 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
       }
       return null;
     };
+    // `from app import crud` brings in app/crud.py, not what app/__init__.py says
+    const within = (at, list) => {
+      if (!at.endsWith('/__init__.py')) return [at];
+      const subs = list.map((n) => tryMod(n, posix.dirname(at)));
+      const own = subs.filter(Boolean);
+      return own.length && own.length === list.length ? [...new Set(own)] : [at, ...new Set(own)];
+    };
     if (mod.startsWith('.')) {
       const dots = /^\.+/.exec(mod)[0].length;
       let dir = posix.dirname(from);
@@ -1928,7 +1935,7 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
       const rest = mod.slice(dots);
       if (rest) {
         const r = tryMod(rest, dir);
-        if (r) out.push(r);
+        if (r) out.push(...within(r, names));
       } else
         for (const n of names) {
           const r = tryMod(n, dir);
@@ -1938,7 +1945,7 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
     }
     const found =
       tryMod(mod) || (names.length ? names.map((n) => tryMod(`${mod}.${n}`)).find(Boolean) : null);
-    if (found) return { files: [found], ext: null };
+    if (found) return { files: within(found, names), ext: null };
     // a sibling module in the same folder (scripts often import each other by bare name)
     const sib = tryMod(mod, posix.dirname(from) === '.' ? '' : posix.dirname(from));
     if (sib) return { files: [sib], ext: null };

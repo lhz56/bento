@@ -19,6 +19,7 @@ import {
 } from '../../src/atlas/analyze.js';
 
 import { means } from './means.mjs';
+import { journey, whereIn } from './journey.mjs';
 import { ICONS } from '../../src/atlas/icons.js';
 
 const core = /** @type {any} */ (coreNs).default?.analyzeFiles
@@ -684,6 +685,38 @@ export async function lines(id, n, p, side) {
         .split('\n')
         .map((s) => (holdsSecret(s) ? hide(s) : s))
         .join('\n');
+}
+/** the way through the code each change of a request sits on, for the ones Bento can follow */
+const WAYS = new Map();
+export async function ways(id, n) {
+  const t = store.turn(id, n);
+  const root = store.project(id)?.root;
+  if (!t || !root) return {};
+  const { facts, tree } = await read(id, root);
+  const key = `${id}:${n}:${t.at}:${tree}`;
+  if (WAYS.has(key)) return WAYS.get(key);
+  const get = readAt(root);
+  const out = {};
+  const by = new Map();
+  const first = (c) => (t.unsaid?.includes(c.id) ? 0 : c.level === 'look' ? 1 : 2);
+  const until = Date.now() + 700;
+  for (const c of t.cards
+    .filter((x) => x.level !== 'small' && x.kind === 'code')
+    .sort((a, b) => first(a) - first(b))
+    .slice(0, 24)) {
+    if (Date.now() > until) break;
+    // (the code may have moved on since: the function is found where the change was seen, then looked up as it is now)
+    const then = await lines(id, n, c.p, c.side === 'was' ? 'was' : 'now');
+    const at = whereIn(then || '', c.p, c.facts?.[0]?.name || c.name || '', c.line);
+    if (!at) continue;
+    const k = `${c.p}:${at.of}:${at.name}`;
+    if (!by.has(k))
+      by.set(k, journey({ files: facts.files, read: get, p: c.p, name: at.name, of: at.of }));
+    if (by.get(k)) out[c.id] = by.get(k);
+  }
+  WAYS.set(key, out);
+  while (WAYS.size > 30) WAYS.delete(WAYS.keys().next().value);
+  return out;
 }
 /** one file's change, as rows */
 export async function patch(id, n, p) {

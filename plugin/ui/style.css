@@ -8,6 +8,7 @@
   --soft: rgba(30, 27, 20, 0.055);
   --hot: #a92f0c;
   --hot-bg: #ffe9df;
+  --act: #d24e20;
   --ok: #0c7a58;
   --in: #e3f5ec;
   --out: #fdeae4;
@@ -31,6 +32,7 @@
     --soft: rgba(255, 252, 245, 0.065);
     --hot: #ff9a78;
     --hot-bg: #472318;
+    --act: #c9491c;
     --ok: #5fd3a8;
     --in: #15332a;
     --out: #3d211a;
@@ -148,6 +150,197 @@ code {
   top: 50%;
   max-width: 20em;
   color: var(--ink-2);
+}
+
+/* the change: the way through the code it sits on. Ink for what was there; the only colour is the step that changed */
+.pic {
+  position: absolute;
+  z-index: 3;
+  left: 22px;
+  top: 74px;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--paper);
+  box-shadow: var(--shade);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.pic[hidden],
+.journey[hidden] {
+  display: none;
+}
+.pic button {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 7px;
+  color: var(--ink-2);
+}
+.pic button[aria-pressed='true'] {
+  background: var(--soft);
+  color: var(--ink);
+}
+.on-way .stage {
+  visibility: hidden;
+}
+.journey {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  right: calc(min(428px, 40vw) + 22px);
+  display: grid;
+  align-items: center;
+  container-type: inline-size;
+}
+.journey ol {
+  --r: 29px;
+  --big: 58px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: safe center;
+  padding: 24px 28px 40px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.journey li {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 104px;
+  max-width: 190px;
+  animation: seen 0.45s ease both;
+  animation-delay: calc(var(--k) * 90ms);
+}
+.journey li.on {
+  flex-grow: 1.5;
+  min-width: 150px;
+  max-width: 240px;
+}
+.journey button {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  text-align: center;
+  border-radius: 10px;
+}
+/* every circle sits on one line */
+.journey button > i {
+  display: grid;
+  place-items: center;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  margin: calc(var(--big) - var(--r)) 0;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: var(--bg);
+  color: var(--ink);
+  font-style: normal;
+  transition: background 0.18s;
+}
+.journey button:hover > i {
+  background: var(--paper);
+}
+.journey .on button > i {
+  width: calc(var(--big) * 2);
+  height: calc(var(--big) * 2);
+  margin: 0;
+  border: 0;
+  background: var(--act);
+  color: #fff;
+}
+.journey .on b {
+  font: 600 46px/1 var(--serif);
+}
+.journey .on b.long {
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+.journey button[data-reading] > i {
+  background: var(--ink);
+  color: var(--bg);
+}
+.journey .on button[data-reading] > i {
+  background: var(--act);
+  color: #fff;
+}
+.journey .name {
+  margin-top: 14px;
+  padding: 0 6px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.journey .on .name {
+  font: 600 22px/1.15 var(--serif);
+}
+.journey .path {
+  margin-top: 3px;
+  padding: 0 6px;
+  font: 12px/1.35 var(--mono);
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.journey .what {
+  margin-top: 8px;
+  color: var(--hot);
+  font-weight: 600;
+  font-size: 14px;
+}
+.journey .on .what {
+  font-size: 16px;
+}
+/* the line between two steps, half of it drawn by each */
+.journey li:not(:first-child)::before,
+.journey li:not(:last-child, :has(+ .more))::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--big) - 1px);
+  left: 0;
+  right: calc(50% + var(--r));
+  border-top: 2px solid var(--ink);
+}
+.journey li:not(:last-child, :has(+ .more))::after {
+  left: calc(50% + var(--r));
+  right: 0;
+}
+.journey li.on::before {
+  right: calc(50% + var(--big)) !important;
+}
+.journey li.on::after {
+  left: calc(50% + var(--big)) !important;
+}
+.journey li.gap::before,
+.journey li:has(+ .gap)::after {
+  border-top-style: dashed !important;
+}
+.journey li.on::after,
+.journey li.after::before,
+.journey li.after::after {
+  border-color: var(--act) !important;
+}
+@container (min-width: 820px) {
+  .journey ol {
+    --r: 34px;
+    --big: 70px;
+  }
+  .journey .on b {
+    font-size: 58px;
+  }
+  .journey .on .name {
+    font-size: 25px;
+  }
+}
+.journey li.more {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: calc(var(--big) - 11px) 0 0 12px;
+  font-size: 13.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.journey li.more::before {
+  content: none !important;
 }
 
 /* the city: an architect's model. One material; the only colour is what needs you */
@@ -807,6 +1000,9 @@ code {
   .project.deep .panel,
   .project.deep .tabs {
     width: min(620px, 46vw);
+  }
+  .project.deep .journey {
+    right: calc(min(620px, 46vw) + 22px);
   }
 }
 .panel .hero h3 {
@@ -1492,6 +1688,25 @@ li:hover > .forget,
   }
   .legend {
     display: none;
+  }
+  .journey {
+    right: 0;
+    bottom: 50%;
+    align-items: end;
+  }
+  .journey ol {
+    --r: 22px;
+    --big: 38px;
+    padding: 0 12px 8px;
+  }
+  .journey .on b {
+    font-size: 30px;
+  }
+  .pic {
+    left: 50%;
+    translate: -50%;
+    top: 104px;
+    white-space: nowrap;
   }
   .line {
     right: 0;

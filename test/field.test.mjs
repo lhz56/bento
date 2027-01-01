@@ -206,3 +206,25 @@ test('a Go tool made of commands isn’t a server; one that answers web requests
     true,
   );
 });
+
+test('a Python module brought in from its package is the one linked, not the package’s first file (fastapi template)', () => {
+  const files = {
+    'app/__init__.py': '',
+    'app/crud.py': 'def create(x):\n    return x\n',
+    'app/users.py': 'from app import crud\n\ndef sign_up(x):\n    return crud.create(x)\n',
+    'app/both.py': 'from app import crud, VERSION\n',
+  };
+  const { files: read } = analyzeFiles({
+    all: Object.keys(files),
+    read: (p) => files[p] ?? null,
+    root: '/x',
+    name: 'x',
+  });
+  const uses = (p) =>
+    read
+      .find((f) => f.p === p)
+      .imp.map((i) => read[i].p)
+      .sort();
+  assert.deepEqual(uses('app/users.py'), ['app/crud.py']);
+  assert.deepEqual(uses('app/both.py'), ['app/__init__.py', 'app/crud.py']);
+});
