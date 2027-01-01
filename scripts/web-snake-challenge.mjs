@@ -450,6 +450,8 @@ export async function checkSnakeChallenge({ page, device, step, base, counted, s
       // recent projects on a computer)
       for (const edit of [null, 'old']) {
         await stored(edit);
+        // (without the project's own address: that would open it again by itself)
+        await page.evaluate(() => history.replaceState(history.state, '', location.pathname));
         await page.reload();
         // (the reload opens /try/ on Explore: its first loads, a shelf's search and Python's worker, finish before
         // this page is left, or WebKit reports them cut short as errors of the page)

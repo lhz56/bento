@@ -206,3 +206,23 @@ test('a Go tool made of commands isn’t a server; one that answers web requests
     true,
   );
 });
+
+test('an import written inside a string is an example, not something the file uses (Bento’s own tests)', () => {
+  const files = read({
+    'package.json': '{"name":"x","main":"src/a.js"}',
+    'src/a.js':
+      "import { b } from './b.js';\nconst word = `the ${require('left-pad')('x')} expression`;\nexport const a = () => b(word);\nexport const later = () => import('chalk');\n",
+    'src/b.js': 'export const b = (x) => x;\n',
+    'src/c.js': 'export const c = 1;\n',
+    'src/try.js':
+      "import { a } from './a.js';\nconst file = `import express from 'express';\nimport { c } from './c.js';\n`;\nconst one = \"const r = require('react-hook-form')\";\nexport default [a, file, one];\n",
+  }).files;
+  const of = (p) => files.find((f) => f.p === p);
+  assert.deepEqual(of('src/try.js').ext, []);
+  assert.deepEqual(
+    of('src/try.js').imp.map((i) => files[i].p),
+    ['src/a.js'],
+  );
+  // (what's in a template's ${ } is real code)
+  assert.deepEqual(of('src/a.js').ext.sort(), ['chalk', 'left-pad']);
+});

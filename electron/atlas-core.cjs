@@ -5,7 +5,7 @@
 
 // the version of what analyze() finds; saved projects from an older one are read again (keep it equal to
 // ANALYSIS_VERSION in src/atlas/analyze.js)
-const ANALYSIS_VERSION = 14;
+const ANALYSIS_VERSION = 15;
 
 const SKIP = new Set([
   'node_modules',
@@ -2020,10 +2020,18 @@ function analyzeFiles({ all, read, size = () => 0, root, name, max }) {
       ext = new Set();
     if (['TypeScript', 'JavaScript', 'Vue', 'Svelte', 'Astro'].includes(file.lang)) {
       let match;
+      let quoted = null;
       JS_RX.lastIndex = 0;
       while ((match = JS_RX.exec(text))) {
         const spec = match[1] || match[2] || match[3];
         if (!spec) continue;
+        // (an import written inside a string is an example, or a test's made-up file: this file doesn't import it)
+        const at = match.index + match[0].search(/import|export|require/);
+        if (
+          mayBeQuoted(text, at) &&
+          (quoted ||= quotedParts(text)).some(([a, b]) => a < at && at < b)
+        )
+          continue;
         const resolved = resolveJs(file.p, spec);
         if (resolved) imp.add(resolved);
         else if (resolved === null && !spec.startsWith('.') && !spec.startsWith('/')) {
@@ -2578,9 +2586,11 @@ const JS_BEFORE_REGEX = new Set(
 /**
  * For each line of a file, whether it begins in plain code: not inside a comment, a string, a template, a
  * Python bracket or a continued line. After anything it can't follow, no later line counts.
- * @param {string} text @param {'js' | 'py' | 'go' | 'c'} kind @returns {boolean[]}
+ * @param {string} text @param {'js' | 'py' | 'go' | 'c'} kind @param {[number, number][]} [quoted] filled with where
+ * each closed string begins and ends (a template's ${ } is code, so it isn't in them) @returns {boolean[]}
  */
-function codeStarts(text, kind) {
+function codeStarts(text, kind, quoted) {
+  let opened = 0;
   const starts = [true];
   let state = 'code';
   let quote = '';
@@ -2625,13 +2635,14 @@ function codeStarts(text, kind) {
         continue;
       }
       if (state === 'tpl' && c === '$' && d === '{') {
+        quoted?.push([opened, i]);
         tpl.push(0);
         state = 'code';
         prev = '(';
         i++;
         continue;
       }
-      if (c === quote) ((state = 'code'), (prev = 'a'));
+      if (c === quote) ((state = 'code'), (prev = 'a'), quoted?.push([opened, i]));
       continue;
     }
     if (state === 'regex') {
@@ -2676,9 +2687,11 @@ function codeStarts(text, kind) {
       if (kind === 'c' && c === '"' && /R$/.test(text.slice(Math.max(0, i - 3), i))) break;
       state = 'str';
       quote = c;
+      opened = i;
       continue;
     }
     if (c === '`') {
+      opened = i;
       if (kind === 'js') ((state = 'tpl'), (quote = '`'));
       else if (kind === 'go') ((state = 'raw'), (quote = '`'));
       else break;
@@ -2699,6 +2712,7 @@ function codeStarts(text, kind) {
             tpl.pop();
             state = 'tpl';
             quote = '`';
+            opened = i;
             continue;
           }
           tpl[tpl.length - 1]--;
@@ -2712,6 +2726,17 @@ function codeStarts(text, kind) {
   while (starts.length < total) starts.push(false);
   return starts.slice(0, total);
 }
+
+/** whether anything before this, a backtick or a quote on its own line, could have opened a string around it */
+const mayBeQuoted = (text, at) =>
+  text.lastIndexOf('`', at) >= 0 || /['"]/.test(text.slice(text.lastIndexOf('\n', at - 1) + 1, at));
+/** where a JavaScript file's strings are, as far as it can be followed @param {string} text @returns {[number, number][]} */
+const quotedParts = (text) => {
+  /** @type {[number, number][]} */
+  const parts = [];
+  codeStarts(text, 'js', parts);
+  return parts;
+};
 
 /**
  * Candidate excerpts from the main code: the top-ranked start, the declared main and commands, and what they

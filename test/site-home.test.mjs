@@ -235,7 +235,7 @@ check(
 check(
   (hero.match(/data-dl/g) || []).length >= 1 &&
     /closest\('\.hero \.ctas, \.last \.ctas'\)/.test(main) &&
-    /\$\('\.hero \.fine:not\(\.made\)'\)/.test(main),
+    /\$\('\.hero \.fine:not\(\.made, \.in-browser\)'\)/.test(main),
   'main.js still picks the download for the visitor’s computer',
 );
 const ids = new Set([...home.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));

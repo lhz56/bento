@@ -360,7 +360,7 @@ export async function checkCheckout({ page, device, step, base, counted, counted
             .evaluateAll((links) => links.map((a) => a.href));
           assert(links.length >= 4 && links.every((h) => h === dest));
           assert.match(
-            await windows.locator('.hero .fine:not(.made)').first().textContent(),
+            await windows.locator('.hero .fine:not(.made, .in-browser)').first().textContent(),
             /not signed/,
           );
         } finally {

@@ -26,6 +26,7 @@ const listen =
 const VERBS = /^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/;
 const unquote = (s) => (/^(['"])[^'"\n]+\1$/.test(s) ? s.slice(1, -1) : '');
 const part = (s) => s.split('.').pop();
+const HANDLES = /^([\w$]+|.+\))\.on(click|submit|change|input|keydown|keyup)$/;
 // The element an id names: getElementById('x'), querySelector('#x') or $('#x').
 const byId =
   /^(?:document\.)?(?:getElementById\(\s*(['"])([\w-]+)\1\s*\)|querySelector\(\s*(['"])#([\w-]+)\3\s*\)|\$\(\s*(['"])#([\w-]+)\5\s*\))$/;
@@ -423,7 +424,7 @@ export function indexFeatureFile(p, text) {
       } else if (type === 'AssignmentExpression') {
         // button.onclick = handler
         const left = src(n.firstChild);
-        const m = /^([\w$]+|.+\))\.on(click|submit|change|input|keydown|keyup)$/.exec(left);
+        const m = HANDLES.exec(left);
         if (!m) return;
         const item = point(n, 'event', m[2], left);
         const id = elements.get(m[1])?.id || idOf(m[1]);
@@ -504,15 +505,18 @@ export function indexFeatureFile(p, text) {
           item.dynamic = dynamic;
           parent?.children.push(item);
         } else if (NAME.test(callee) || /^this\.[\w$]+$/.test(callee)) {
+          // (this.send() can be something's own send; a plain send() never is)
+          const self = callee.startsWith('this.');
           callee = part(callee);
-          if (parent) parent.refs.push({ name: callee, ...position(n.from) });
+          if (parent) parent.refs.push({ name: callee, self, ...position(n.from) });
           else {
             const item = point(n, 'call', callee);
-            item.refs.push({ name: callee, ...position(n.from) });
+            item.refs.push({ name: callee, self, ...position(n.from) });
           }
         }
       } else {
         let name = src(n.getChild('VariableDefinition') || n.getChild('VariableName'));
+        let on = '';
         if (type === 'FunctionExpression' || type === 'ArrowFunction') {
           const wrapper =
             n.parent?.name === 'ArgList' &&
@@ -524,13 +528,22 @@ export function indexFeatureFile(p, text) {
             name = src(declaration.getChild('VariableDefinition'));
           else if (n.parent?.name === 'Property')
             name = src(n.parent.getChild('PropertyDefinition'));
-          else return;
+          else if (
+            declaration?.name === 'AssignmentExpression' &&
+            declaration.firstChild?.name === 'MemberExpression'
+          ) {
+            // res.sendFile = function () {…}: that's where sendFile is written (button.onclick = … is an event, above)
+            on = src(declaration.firstChild);
+            if (!/^[\w$.]+$/.test(on) || HANDLES.test(on)) return;
+            name = part(on);
+          } else return;
         } else if (type === 'Property' || type === 'MethodDeclaration') {
           if (!n.getChild('ParamList')) return;
           name = src(n.getChild('PropertyDefinition'));
         }
         if (!NAME.test(name)) return;
-        const item = point(n, 'function', name);
+        const item = point(n, 'function', name, on ? `${on} ${name}` : name);
+        item.member = !!on && !/^(?:module\.)?exports\./.test(on);
         const exported = n.parent?.name === 'ExportDeclaration';
         item.main = exported && !!n.parent.getChild('default');
         // a framework route file: the exported GET or POST answers that address

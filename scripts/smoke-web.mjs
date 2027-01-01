@@ -1223,7 +1223,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
     limited = true;
     await page.goto(`${base}/try/?repo=me/tiny`);
     await page.locator('.plain-card').waitFor({ timeout: 15000 });
-    if (/repo=/.test(page.url())) throw new Error('the link is still in the address bar');
+    if (/[?&]repo=/.test(page.url())) throw new Error('the link is still in the address bar');
   });
 
   await step('GitHub’s hourly limit: the mirror answers instead', async () => {
@@ -1491,6 +1491,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       await page.locator('.plain-card').waitFor({ timeout: 15000 });
       const text = await page.locator('.atlas').innerText();
       if (!/A private app/.test(text)) throw new Error('its facts are missing');
+      if (/secret/.test(page.url())) throw new Error('a private project’s name is in the address');
       const where = [...new Set(sentToken)];
       if (!where.length || where.some((h) => h !== 'api.github.com'))
         throw new Error(`the token went to ${where.join(', ') || 'nowhere'}`);
@@ -1692,6 +1693,28 @@ for (const { label, type, device, launch = {} } of browsers.filter(
   );
 
   await step(
+    'a project has its own address: a refresh comes back to it, a copy opens it, and home has none',
+    async () => {
+      await page.goto(`${base}/try/?repo=me/shop`);
+      await page.locator('.plain-card').waitFor({ timeout: 15000 });
+      const own = `${base}/try/#repo=me/shop`;
+      await page.waitForURL(own, { timeout: 5000 });
+      const shared = () => counted.filter((b) => /try:shared/.test(b)).length;
+      const before = shared();
+      await page.reload();
+      await page.locator('.plain-card').waitFor({ timeout: 15000 });
+      await page.waitForURL(own, { timeout: 5000 });
+      if (shared() !== before) throw new Error('a refresh was counted as a shared link');
+      await page.goto(`${base}/privacy/`);
+      await page.goto(own);
+      await page.locator('.plain-card').waitFor({ timeout: 15000 });
+      await page.goBack();
+      if (/#repo/.test(page.url()) && !(await page.locator('.plain-card').count()))
+        throw new Error('the address names a project that isn’t shown');
+    },
+  );
+
+  await step(
     'with no AI, a project reads in a few steps: each opens its file at the line, on a map of the walk',
     async () => {
       const phone = /iPhone/.test(label);
@@ -1700,9 +1723,9 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       // where it starts is lit on the big picture, and the walk is one press away, on screen without scrolling
       const go = page.locator(phone ? '.ph-five .t5-pre' : '.t5-go');
       await go.waitFor({ timeout: 15000 }).catch(() => {
-        throw new Error('no “Read it in 4 steps”');
+        throw new Error('no “read it in 4 steps”');
       });
-      if (!/Read it in 4 steps/.test(await go.innerText())) throw new Error('not 4 steps');
+      if (!/read it in 4 steps/.test(await go.innerText())) throw new Error('not 4 steps');
       const box = await go.boundingBox();
       if (!box || box.y + box.height > (page.viewportSize()?.height || 0))
         throw new Error('the button is below the fold');
@@ -1817,7 +1840,7 @@ for (const { label, type, device, launch = {} } of browsers.filter(
       const ask = await page.locator('.project-question h2').innerText();
       if (!/without calling next\(\)/.test(ask)) throw new Error(`its question: ${ask}`);
       const go = page.locator(phone ? '.ph-five .t5-pre' : '.t5-go');
-      if (!/Read it in 4 steps/.test(await go.innerText())) throw new Error('not 4 steps');
+      if (!/read it in 4 steps/.test(await go.innerText())) throw new Error('not 4 steps');
       // its map is the guide's parts, each with a drawing, and none is cut or spills over
       const parts = await page.locator('.gm-card').evaluateAll((els) =>
         els.map((el) => ({

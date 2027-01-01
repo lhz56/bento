@@ -4,6 +4,7 @@
 import { useEffect, useRef, useLayoutEffect } from 'react';
 import { api } from '../bridge.js';
 import { changeFor } from '../atlas/changeChallenges.js';
+import { fragmentRepo, parsePull } from '../atlas/githubLinks.js';
 import { WEB } from '../web.js';
 import { t } from '../i18n.js';
 import { TOUCH } from '../platform.js';
@@ -57,16 +58,30 @@ export default function useNavigation({
         WEB && view === 'atlas' && atlasKey?.startsWith('challenge:')
           ? changeFor(atlasKey.slice('challenge:'.length))
           : null;
-      const leaving = WEB && cur.view === 'atlas' && cur.atlasKey?.startsWith('challenge:');
+      const leaving =
+        WEB &&
+        cur.view === 'atlas' &&
+        (cur.atlasKey?.startsWith('challenge:') || /^#repo=/.test(location.hash));
       const url = item ? `?challenge=${item.id}` : leaving ? location.pathname : undefined;
       history.pushState({ ...st, depth: (cur.depth || 0) + 1 }, '', url);
     }
   }, [view, currentId, atlasKey, siteKey]);
+  // A public project gets an address of its own once it's read, so a refresh comes back to it and it can be sent to
+  // someone. It stays after the #, where no web server sees which project it is. A private one, or a pull request
+  // (which may be), never shows its name there.
+  const meta = view === 'atlas' ? atlases[atlasKey]?.meta : null;
+  const open = meta && !meta.isPrivate && !parsePull(atlasKey) ? atlasKey : '';
+  useEffect(() => {
+    if (!WEB || !open || !fragmentRepo(`#repo=${open}`)) return;
+    history.replaceState(history.state, '', `${location.pathname}#repo=${open}`);
+  }, [open]);
   // which way the next page arrives (Phone.jsx: enter): set by Back; Safari's own swipe back has animated already
   const navDir = useRef(null);
   useEffect(() => {
     const back = (e) => {
       const state = e.state;
+      // (a project's address pasted over this one only changes what's after the #: open it)
+      if (WEB && !state?.bento && fragmentRepo(location.hash)) location.reload();
       if (!state?.bento) return;
       if (navDir.current !== 'pop') navDir.current = STANDALONE ? 'pop' : 'none';
       setCurrentId(state.currentId ?? null);

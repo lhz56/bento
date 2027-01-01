@@ -129,8 +129,12 @@ p {
   font-size: 13px;
   margin-top: 16px;
 }
-.fine.also {
+.fine.also,
+.fine.in-browser + .fine {
   margin-top: 4px;
+}
+.fine.in-browser {
+  color: var(--fg-2);
 }
 .fine a {
   color: var(--fg-2);

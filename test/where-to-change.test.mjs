@@ -552,3 +552,41 @@ test('on every offline snapshot, each step and suggestion quotes the real file',
   }
   assert.ok(paths >= 5, `only ${paths} paths across the snapshots`);
 });
+
+test('a function written onto something is found where it’s written, not where it’s called (Express’s res.sendFile)', async () => {
+  const files = {
+    'package.json': '{"name":"web","main":"lib/response.js"}',
+    'lib/response.js': `const send = require('send');
+const res = Object.create(null);
+module.exports = res;
+
+res.sendFile = function sendFile (path, done) {
+  send(path).pipe(this);
+  done();
+};
+
+res.download = function download (path, done) {
+  return this.sendFile(path, done);
+};
+
+function plainCall () {
+  return download('x');
+}
+button.onclick = function () { plainCall(); };
+`,
+  };
+  const text = files['lib/response.js'];
+  for (const q of ['sendFile', 'res.sendFile', 'Where would I change sendFile?']) {
+    const r = await ask(files, q);
+    assert.equal(r.status, 'path', q);
+    assert.equal(at(r.options[0]).split(':')[1], String(lineOf(text, 'res.sendFile =')), q);
+    assert.match(r.options[0].steps[0].title, /^sendFile decides/);
+    assert.ok(r.options[0].impact.some((i) => i.line === lineOf(text, 'this.sendFile')));
+    exact(files, r);
+  }
+  // a plain download() isn't res's own
+  const plain = await ask(files, 'plainCall');
+  assert.ok(
+    plain.options.every((o) => o.steps.every((s) => s.line !== lineOf(text, 'res.download ='))),
+  );
+});

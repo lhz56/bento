@@ -5,6 +5,10 @@ Write for learners, not for developers.
 
 ## Unreleased
 
+- **Refreshing keeps your project open** (in your browser), and its address can be copied and sent to someone.
+- **“Where would I change…?” finds functions written onto something**, like Express’s `res.sendFile = function`, instead of a line that only uses them.
+- **“Built with” skips made-up code**: an import inside a test’s example text no longer counts as a tool the project uses.
+- **The button that walks you through a project says “Start here”**.
 - **Each walkthrough has its own link** (in your browser), like takeitapart.app/try/map/, and sending it shows a picture of what it takes apart.
 - **“The fastest way” really finds one** (in your browser): drag two pins across the middle of Paris and watch it find the nearest roads, use its shortcuts and open them back up into streets. Turn the shortcuts off to see how much more it would have to check.
 - **“Name that song” really names one** (in your browser): see the picture it makes of a tune, the dots it keeps and the pairs it ties, then turn up a real café until it can’t tell any more. **Hear it** plays what it’s listening to.
