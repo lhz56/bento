@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseDiff } from '../src/snap.mjs';
 import { symbols, paramNames } from '../src/symbols.mjs';
+import { means } from '../src/means.mjs';
 import { argCount, headline, tell } from '../src/story.mjs';
 const { analyzeFiles } = createRequire(import.meta.url)('../../electron/atlas-core.cjs');
 
@@ -1335,4 +1336,25 @@ test('another pattern is another behaviour, not a comment or style', () => {
   assert.equal(t('/[a-z]/g', '/[a-z0-9]/g'), '`clean` changed');
   assert.equal(t('/https?:\\/\\//', '/[/*]+["\']/'), '`clean` changed');
   assert.match(t('/[a-z]/g', '/[a-z]/g /* letters */'), /Only comments or style/);
+});
+
+test('what a number means is said only when its name leaves no doubt, and which way it went', () => {
+  const t = (n, a, b) => means({ kind: 'code', title: `\`${n}\` went from ${a} to ${b}` });
+  assert.match(t('MIN_PASSWORD_LENGTH', 8, 6), /weaker passwords are accepted/);
+  assert.match(t('minPasswordLength', 6, 8), /longer password/);
+  assert.match(t('MAX_RETRIES', 3, 10), /more times/);
+  assert.match(t('MAX_LOGIN_ATTEMPTS', 5, 50), /More wrong guesses/);
+  assert.match(t('MAX_UPLOAD_BYTES', '4 MB', '400 KB'), /turned away sooner/);
+  assert.match(t('sessionTtl', 60, 3600), /signed in longer/);
+  for (const [n, a, b] of [
+    ['limit', 3, 10],
+    ['maxPasswordLength', 64, 32],
+    ['retryDelay', 3, 10],
+    ['resetTokenTTL', 60, 30],
+    ['freeShippingMinPrice', 5, 7],
+    ['timeout', 0, 5],
+    ['timeout', '5 s', '900 ms'],
+    ['MAX_RETRIES', '`a`', '`b`'],
+  ])
+    assert.equal(t(n, a, b), '', `${n} ${a} → ${b}`);
 });

@@ -139,6 +139,11 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000, own = false }) {
           return send(200, { ok: true });
         }
         const data = body.length ? JSON.parse(body.toString('utf8')) : {};
+        if (parts[0] === 'read') {
+          if (!/^(plain|code)$/.test(data.read)) return send(400, { error: 'No.' });
+          store.readAs(data.read);
+          return send(200, { read: store.reading() });
+        }
         if (parts[0] === 'p' && parts[2] === 'forget')
           return (store.forget(parts[1]), send(200, { ok: true }));
         if (parts[0] === 'p' && parts[2] === 'tell') {
@@ -203,10 +208,13 @@ export function serve({ ui, port = PORT, idle = 6 * 3600_000, own = false }) {
         const id = parts[1];
         if (!store.project(id)) return send(404, { error: 'No such project.' });
         if (!parts[2]) {
+          // (met for the first time: its last change is here already, so there's something real to see)
+          if (!store.turnIds(id).length)
+            await work.sinceCommit({ cwd: store.project(id).root }).catch(() => {});
           const v = await work.view(id);
           // (its skyline, for the list of projects)
           store.writeJson(path.join(store.folderOf(id), 'mark.json'), work.skyline(v.files));
-          return send(200, { ...v, carried: carries() });
+          return send(200, { ...v, carried: carries(), read: store.reading() });
         }
         if (parts[2] === 't') {
           const n = Number(parts[3]);

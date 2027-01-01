@@ -1,5 +1,6 @@
 // The few lines that show in your session when your agent finishes, or opens a pull request. One place decides what
 // they say; your terminal, Claude's desktop app and plain text each draw the same thing.
+import { reading } from './store.mjs';
 import { TOLD } from './story.mjs';
 
 const plain = (s) => String(s || '').replace(/`/g, '');
@@ -7,7 +8,7 @@ const things = (n) => `${n} ${n === 1 ? 'thing' : 'things'} changed`;
 const CUT = 96;
 const cut = (s) => (s.length > CUT ? `${s.slice(0, CUT - 1).trimEnd()}…` : s);
 
-/** @returns {null | { project: string, id: string, n: number, name: string, title: string, miss: string, rows: { text: string, at: string, unsaid: boolean, look: boolean }[], rest: number, files: number, plus: number, minus: number, sky: [string, number, number][], pr: any, ask: string }} */
+/** @returns {null | { project: string, id: string, n: number, name: string, title: string, miss: string, rows: { text: string, at: string, unsaid: boolean, look: boolean }[], rest: number, files: number, plus: number, minus: number, pr: any, ask: string }} */
 export function card(r) {
   if (!r?.turn) return null;
   const { turn: t, project } = r;
@@ -25,6 +26,15 @@ export function card(r) {
     look: c.level === 'look',
     rule: c.rule ? plain(c.rule.say) : '',
   }));
+  // the first one says a little more, the way you like to read: what it means, or the line itself
+  const how = reading();
+  const top = order[0];
+  if (top && how === 'plain') rows[0].means = cut(plain(top.plain || top.means || top.more));
+  if (top && how === 'code') {
+    const f = top.facts?.[0];
+    const line = (x) => (x && !/\n/.test(x.trim()) ? cut(x.trim()) : '');
+    Object.assign(rows[0], { was: line(f?.was), now: line(f?.now) });
+  }
   return {
     project: project.name,
     id: project.id,
@@ -50,7 +60,6 @@ export function card(r) {
     files: t.totals.files,
     plus: t.totals.plus,
     minus: t.totals.minus,
-    sky: t.sky || [],
     pr: t.pr || null,
     // (offered only for what nobody mentioned: a question about everything would be noise)
     ask: broke[0]
@@ -72,10 +81,12 @@ export function asText(c, url) {
     .join(' · ');
   return [
     `◧ ${c.name === 'Bento' ? 'Bento · ' : ''}${head}`,
-    ...c.rows.map(
-      (r) =>
-        `  ${r.unsaid || r.look ? '●' : '·'} ${r.text}  ${r.at}${r.rule ? '  ← breaks your rule' : r.unsaid && c.rows.some((x) => !x.unsaid) ? '  ← not mentioned' : ''}`,
-    ),
+    ...c.rows.flatMap((r) => [
+      `  ${r.unsaid || r.look ? '●' : '·'} ${r.text}  ${r.at}${r.rule ? '  ← breaks your rule' : r.unsaid && c.rows.some((x) => !x.unsaid) ? '  ← not mentioned' : ''}`,
+      ...(r.means ? [`    ${r.means}`] : []),
+      ...(r.was ? [`    - ${r.was}`] : []),
+      ...(r.now ? [`    + ${r.now}`] : []),
+    ]),
     ...(c.rest > 0 ? [`    and ${c.rest} more`] : []),
     `  See it: ${url}`,
   ].join('\n');

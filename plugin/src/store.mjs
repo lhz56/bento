@@ -33,6 +33,15 @@ export const writeJson = (file, data) => {
   fs.renameSync(tmp, file);
 };
 
+/** how you like to read a change: 'plain' words or 'code'. Empty until you've chosen, the first time Bento opens. */
+const PREFS = path.join(HOME, 'prefs.json');
+export const reading = () => {
+  const r = readJson(PREFS)?.read;
+  return r === 'plain' || r === 'code' ? r : '';
+};
+export const readAs = (read) =>
+  writeJson(PREFS, { ...readJson(PREFS, {}), read: read === 'code' ? 'code' : 'plain' });
+
 /** the project a folder is in: the closest one above it with a .git, a manifest, or itself. Never your whole home. */
 export function rootOf(cwd) {
   let dir;

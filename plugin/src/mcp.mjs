@@ -10,7 +10,7 @@ const TOOLS = [
     name: 'open_project',
     title: 'Show this project in Bento',
     description:
-      'Opens the project in Bento on the user’s computer: a small city of its files, a short walk through how it works, and every change so far. Returns what kind of project it is and where to start reading, with file and line.',
+      'Opens the project in Bento on the user’s computer: its files drawn like an architect’s model, a short walk through how it works, and every change so far. Returns what kind of project it is and where to start reading, with file and line.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -153,11 +153,18 @@ export function digest(t, url) {
   const show = t.cards.filter((c) => c.level !== 'small').slice(0, 14);
   for (const c of show)
     out.push(
-      `${c.id}. ${c.rule ? `BREAKS THE USER’S RULE (${plain(c.rule.say)}): ` : c.level === 'look' ? 'WORTH A LOOK: ' : ''}${plain(c.title)}${c.more ? ` — ${plain(c.more)}` : ''} (${c.p}:${c.line}${c.users?.length ? `; used by ${c.users.length} files` : ''})${c.said === false && t.unsaid.includes(c.id) ? ` [not in ${t.kind === 'branch' ? (t.told === 'commits' ? 'the commit messages' : 'the description') : 'the summary'}]` : ''}`,
+      `${c.id}. ${c.rule ? `BREAKS THE USER’S RULE (${plain(c.rule.say)}): ` : c.level === 'look' ? 'WORTH A LOOK: ' : ''}${plain(c.title)}${c.means || c.more ? ` — ${plain(c.means || c.more)}` : ''} (${c.p}:${c.line}${c.users?.length ? `; used by ${c.users.length} files` : ''})${c.said === false && t.unsaid.includes(c.id) ? ` [not in ${t.kind === 'branch' ? (t.told === 'commits' ? 'the commit messages' : 'the description') : 'the summary'}]` : ''}`,
     );
   const rest = t.cards.length - show.length;
   if (rest > 0) out.push(`And ${rest} smaller.`);
   if (!show.length) out.push('Nothing that changes how it works.');
+  const how = store.reading();
+  if (show.length && how)
+    out.push(
+      how === 'plain'
+        ? 'The user reads changes in plain words: say what each one means for the people using the app, and leave code out unless they ask.'
+        : 'The user reads changes as code: give the exact lines, names and callers, and skip the basics.',
+    );
   if (url) out.push(`See it: ${url}`);
   return out.join('\n');
 }

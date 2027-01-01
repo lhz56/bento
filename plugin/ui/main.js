@@ -1,5 +1,5 @@
 import './style.css';
-import { City, NAMES, TONE } from './city.js';
+import { City, NAMES } from './city.js';
 
 // ---------------------------------------------------------------- small helpers
 /** @returns {any} */
@@ -202,11 +202,10 @@ const skyline = (mark) => {
   return h(
     'span.sky',
     { 'aria-hidden': 'true' },
-    order.map(([l, n], i) =>
+    order.map(([, n], i) =>
       h('i', {
         style: {
           height: `${18 + 78 * Math.sqrt(n / top)}%`,
-          '--c': TONE[l] || TONE.logic,
           '--i': i,
         },
       }),
@@ -380,7 +379,7 @@ const nub = (c) => {
         ? 'New'
         : c.what === 'gone'
           ? 'Gone'
-          : `\`${c.name}\``)
+          : `\`${c.name || base(c.p)}\``)
   );
 };
 /** the one thing to look at first */
@@ -427,7 +426,7 @@ function look() {
 }
 /** how to read it, in one line */
 function legend() {
-  S.key.replaceChildren('Each block is a file. Taller means more code.');
+  S.key.replaceChildren('Each block is a file. Taller means more files rely on it.');
 }
 function focus(id) {
   const c = S.t.cards.find((x) => x.id === id) || S.groups?.get(id);
@@ -586,7 +585,11 @@ function tab(k) {
   look();
 }
 function panel() {
-  S.panel.parentElement.classList.toggle('deep', S.tab === 'changes' && !S.file && deep());
+  const wide = S.tab === 'changes' && !S.file && !!S.t && !!S.v.read && deep();
+  if (S.panel.parentElement.classList.toggle('deep', wide) !== !!S.wide) {
+    S.wide = wide;
+    inset();
+  }
   S.panel.parentElement.classList.toggle('calm', S.tab === 'changes' && !S.file && !deep());
   for (const b of app.querySelectorAll('.tabs button'))
     b.setAttribute('aria-selected', String(b.dataset.tab === S.tab && !S.file));
@@ -606,6 +609,10 @@ const nothing = () => [
 
 function changes() {
   const { t } = S;
+  if (!S.v.read) {
+    const two = choose(t);
+    if (two) return two;
+  }
   const real = t.cards.filter((c) => c.level !== 'small');
   const small = t.cards.filter((c) => c.level === 'small');
   const quiet = t.unsaid.length;
@@ -747,8 +754,110 @@ function changes() {
     t.words && deep()
       ? h('details.small', {}, h('summary', {}, told(t).whole), h('p.words', {}, t.words))
       : null,
+    real.length ? readAs() : null,
   ];
 }
+
+/** a change, as it reads each way */
+const numbers = (c) => {
+  const w = /^`([\w$.-]+)` went from (.+) to (.+?)(?: \(|$)/.exec(c.title);
+  return w && w[2].length + w[3].length < 15 ? w : null;
+};
+/** what it means, in words; where only the function's name is known, the file says as much and reads easier */
+const meaning = (c) =>
+  c.plain ||
+  c.means ||
+  (S.v.read !== 'code' && /^In `[^`]+`\.$/.test(c.more || '') ? `In ${base(c.p)}.` : c.more);
+/** the first time: your own last change, both ways. The one you press is how Bento, and your agent, will tell you. */
+function choose(t) {
+  const c = star(t) || t.cards.find((x) => x.level !== 'small');
+  if (!c) return null;
+  const w = numbers(c);
+  const f = c.facts?.[0];
+  const lines = [
+    ['-', f?.was ?? c.peek?.was],
+    ['+', f?.now ?? c.peek?.now],
+  ]
+    .filter((x) => x[1]?.trim())
+    .flatMap(([k, x]) =>
+      x
+        .split('\n')
+        .slice(0, 4)
+        .map((s) => [k, s]),
+    );
+  const margin = Math.min(...lines.map(([, s]) => (s.trim() ? /^\s*/.exec(s)[0].length : 99)));
+  const way = (k, name, ...body) =>
+    h('button.way-to-read', { 'data-read': k, onclick: () => setRead(k) }, body, h('b', {}, name));
+  return [
+    h(
+      'div.asked',
+      {},
+      h('small', {}, t.kind === 'commit' ? 'The last change here' : 'What changed last'),
+      h('p', {}, title(t)),
+    ),
+    h('h2', {}, 'How do you like to read a change?'),
+    h('p.lead', {}, 'This is yours, both ways. Press one.'),
+    h(
+      'div.ways',
+      {},
+      way(
+        'plain',
+        'In plain words',
+        w
+          ? [
+              h('span.what', {}, human(w[1])),
+              h('span.went', {}, h('s', {}, clean(w[2])), icon('to', 26), h('b', {}, clean(w[3]))),
+            ]
+          : h('span.what.long', {}, say(c.title)),
+        meaning(c) ? h('span.why', {}, say(meaning(c))) : null,
+      ),
+      way(
+        'code',
+        'As code',
+        h('span.path', {}, `${base(c.p)}:${c.line}`),
+        lines.length
+          ? h(
+              'span.mini',
+              {},
+              lines.map(([k, s]) =>
+                h(`code.${k === '-' ? 'out' : 'in'}`, {}, `${k} ${s.slice(margin)}`),
+              ),
+            )
+          : h('span.what.long', {}, say(c.title)),
+        h(
+          'span.why',
+          {},
+          usersOf(c).length
+            ? `${plural(usersOf(c).length, 'file')} use${usersOf(c).length === 1 ? 's' : ''} it`
+            : `+${t.totals.plus} −${t.totals.minus} in ${plural(t.totals.files, 'file')}`,
+        ),
+      ),
+    ),
+    h('p.faint', {}, 'You can switch whenever you like.'),
+  ];
+}
+const clean = (x) => x.replace(/`/g, '');
+async function setRead(k) {
+  S.v.read = k;
+  S.dug = null;
+  panel();
+  inset();
+  look();
+  S.panel.querySelector('h2')?.scrollIntoView({ block: 'nearest' });
+  await post('read', { read: k }).catch(() => {});
+}
+/** the same choice, always within reach */
+const readAs = () =>
+  h(
+    'div.read-as',
+    { role: 'group', 'aria-label': 'How changes are told' },
+    [
+      ['plain', 'Plain words'],
+      ['code', 'Code'],
+    ].map(([k, name]) =>
+      h('button', { 'aria-pressed': String(S.v.read === k), onclick: () => setRead(k) }, name),
+    ),
+  );
 
 const few = (n) => ['', 'one thing', 'two things', 'three things'][n] || `${n} things`;
 /** MIN_PASSWORD_LENGTH, minPasswordLength → Min password length */
@@ -764,8 +873,7 @@ const human = (x) => {
 };
 /** the one thing to look at: what it was, what it is, and what you can do about it. The rest is one press away. */
 function hero(c) {
-  const went = /^`([\w$.-]+)` went from (.+) to (.+?)(?: \(|$)/.exec(c.title);
-  const big = went && went[2].length + went[3].length < 15 && went;
+  const big = numbers(c);
   return h(
     'section',
     { class: `hero${S.card === c.id ? ' on' : ''}`, 'aria-label': 'Look at this first' },
@@ -775,15 +883,13 @@ function hero(c) {
           h(
             'p.went',
             { 'aria-label': `It was ${big[2]}, and is now ${big[3]}` },
-            h('s', {}, big[2].replace(/`/g, '')),
+            h('s', {}, clean(big[2])),
             icon('to', 34),
-            h('b', {}, big[3].replace(/`/g, '')),
+            h('b', {}, clean(big[3])),
           ),
+          !against(c) && (c.plain || c.means) ? h('p.why', {}, say(c.plain || c.means)) : null,
         ]
-      : [
-          h('h3.long', {}, say(c.title)),
-          c.plain || c.more ? h('p.why', {}, say(c.plain || c.more)) : null,
-        ],
+      : [h('h3.long', {}, say(c.title)), meaning(c) ? h('p.why', {}, say(meaning(c))) : null],
     against(c) ? h('p.why', {}, `${ruleSays(c)}.`) : null,
     choices(c),
     fold(c),
@@ -798,10 +904,10 @@ const fold = (c) =>
     h('span', {}, deep() ? 'Hide the code' : 'Show the code'),
     h('span.path', {}, `${base(c.p)}:${c.line}`),
   );
-/** how much you like to see stays as you left it */
-const deep = () => store.get('deep', '') === '1';
+/** the code is open when that's how you read, or when you've just opened it */
+const deep = () => S.dug ?? S.v?.read === 'code';
 function dig(on, id) {
-  store.set('deep', on ? '1' : '');
+  S.dug = on;
   S.held = id;
   again();
   inset();
@@ -1177,7 +1283,6 @@ function card(c) {
     'li',
     {
       class: `card${on ? ' on' : ''}${c.level === 'look' ? ' look' : ''}`,
-      style: { '--c': TONE[c.layer] || TONE.logic },
     },
     h(
       'button.head',
@@ -1198,7 +1303,7 @@ function card(c) {
     ),
     on
       ? [
-          c.plain || c.more ? h('p.why', {}, say(c.plain || c.more)) : null,
+          meaning(c) ? h('p.why', {}, say(meaning(c))) : null,
           c.list
             ? h(
                 'ul.also',
@@ -1431,13 +1536,12 @@ function how() {
           const mine = v.files.filter((f) => f.layer === l && f.lang);
           return h(
             'li',
-            { style: { '--c': TONE[l] } },
+            {},
             h(
               'button',
               {
                 onclick: () => S.city?.only(mine.map((f) => f.p)),
               },
-              h('i.dot'),
               h('b', {}, NAMES[l]),
               h('span', {}, plural(mine.length, 'file')),
             ),

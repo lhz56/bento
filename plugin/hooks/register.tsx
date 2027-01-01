@@ -3,7 +3,15 @@
 // drawn (an older Claude Code, a script), this steps aside and the plugin's Stop hook says it in words.
 import type { EngineInterface, Register } from 'claude-code';
 
-type Row = { text: string; at: string; unsaid: boolean; look: boolean };
+type Row = {
+  text: string;
+  at: string;
+  unsaid: boolean;
+  look: boolean;
+  means?: string;
+  was?: string;
+  now?: string;
+};
 type Card = {
   project: string;
   id: string;
@@ -17,7 +25,6 @@ type Card = {
   files: number;
   plus: number;
   minus: number;
-  sky: [string, number, number][];
   pr: { url: string; number: number } | null;
   ask: string;
   act?: string;
@@ -27,36 +34,6 @@ const WARM = '#ff8a5b';
 const GOOD = '#4cc9a0';
 const GREY = '#8a8a8a';
 const DIM = '#626262';
-const TONE: Record<string, string> = {
-  ui: '#7aa7ff',
-  server: '#4cc9a0',
-  logic: '#a78bfa',
-  data: '#f2b84b',
-};
-const EIGHTHS = ' ▁▂▃▄▅▆▇█';
-
-/** the project as a street, three rows high: what changed is lit */
-const street = (sky: Card['sky'], rows: number) => {
-  const top = Math.max(1, ...sky.map((b) => b[1]));
-  const tall = sky.map((b) => Math.max(3, Math.round(rows * 8 * (b[1] / top) ** 0.7)));
-  return Array.from({ length: rows }, (_, r) =>
-    sky.map((b, i) => ({
-      glyph: EIGHTHS[Math.max(0, Math.min(8, (tall[i] ?? 0) - (rows - 1 - r) * 8))],
-      lit: b[2] === 1,
-    })),
-  );
-};
-const xml = (s: string) => s.replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
-/** the same street, where a picture can be shown */
-const picture = (sky: Card['sky']) => {
-  const top = Math.max(1, ...sky.map((b) => b[1]));
-  const bars = sky.map((b, i) => {
-    const h = Math.round(8 + 40 * Math.sqrt(b[1] / top));
-    return `<rect x="${i * 9}" y="${50 - h}" width="7" height="${h}" rx="1.5" fill="${b[2] ? WARM : xml(TONE[b[0]] ?? GREY)}" opacity="${b[2] ? 1 : 0.38}"/>`;
-  });
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sky.length * 9} 50" width="${sky.length * 9}" height="50">${bars.join('')}</svg>`;
-};
-
 const cards = new Map<string, Card>();
 let band: Card | null = null;
 let isPlaced = false;
@@ -84,35 +61,15 @@ function offer($: EngineInterface) {
 }
 
 function draw($: EngineInterface, e: any, card: Card, close?: () => void) {
-  const { Box, Button, Text, Svg } = $.ui.resolve(e);
+  const { Box, Button, Text } = $.ui.resolve(e);
   const isTerminal = e.surface === 'terminal';
   // (a terminal gives presses to what's in the conversation only when it draws the whole screen itself)
   const isPressable = !isTerminal || e.viewport?.isFullscreen === true;
   const columns = e.viewport?.columns ?? 100;
-  const isWide = columns >= 84 && card.sky.length > 2;
   const more = card.rest > 0 ? `See all ${card.rows.length + card.rest}` : 'See it';
   const short = (at: string) => (columns < 110 ? at.split('/').pop() : at);
   return (
     <Box flexDirection="row" columnGap={3} paddingLeft={2} marginTop={isTerminal ? 1 : 0}>
-      {isWide && !isTerminal && (
-        <Svg
-          source={picture(card.sky)}
-          alt={`${card.project}, with what changed lit`}
-          width={card.sky.length * 6}
-          height={34}
-        />
-      )}
-      {isWide && isTerminal && (
-        <Box flexDirection="column" flexShrink={0}>
-          {street(card.sky, 3).map((row) => (
-            <Text>
-              {row.map((b) => (
-                <Text color={b.lit ? WARM : GREY}>{b.glyph}</Text>
-              ))}
-            </Text>
-          ))}
-        </Box>
-      )}
       <Box flexDirection="column" flexGrow={1} flexShrink={1}>
         <Text wrap="truncate-end">
           <Text bold>
@@ -129,13 +86,18 @@ function draw($: EngineInterface, e: any, card: Card, close?: () => void) {
           )}
         </Text>
         {card.rows.map((r) => (
-          <Text wrap="truncate-end">
-            <Text color={r.unsaid || r.look ? WARM : GREY}>
-              {r.unsaid ? '● ' : r.look ? '○ ' : '· '}
+          <Box flexDirection="column">
+            <Text wrap="truncate-end">
+              <Text color={r.unsaid || r.look ? WARM : GREY}>
+                {r.unsaid ? '● ' : r.look ? '○ ' : '· '}
+              </Text>
+              <Text>{r.text}</Text>
+              <Text dimColor>{`  ${short(r.at)}`}</Text>
             </Text>
-            <Text>{r.text}</Text>
-            <Text dimColor>{`  ${short(r.at)}`}</Text>
-          </Text>
+            {r.means && <Text dimColor wrap="truncate-end">{`  ${r.means}`}</Text>}
+            {r.was && <Text color={WARM} wrap="truncate-end">{`  - ${r.was}`}</Text>}
+            {r.now && <Text color={GOOD} wrap="truncate-end">{`  + ${r.now}`}</Text>}
+          </Box>
         ))}
         {isPressable ? (
           <Box flexDirection="row" columnGap={2}>

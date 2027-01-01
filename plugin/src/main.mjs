@@ -84,7 +84,7 @@ async function hook() {
           .join('\n\n'),
       };
     if (isNew && !process.env.BENTO_DRAWS)
-      out.systemMessage = `◧ Bento can see ${p.name} now. Your city: ${await link(`/p/${p.id}`, self)}`;
+      out.systemMessage = `◧ Bento is on for ${p.name}. See what its last change really did: ${await link(`/p/${p.id}`, self)}`;
     if (Object.keys(out).length) process.stdout.write(JSON.stringify(out));
   } else if (what === 'start') {
     // (a session that begins, is opened again, or had its history cut short is told what it needs once more)

@@ -69,7 +69,7 @@ test('a new project is noticed once, and the project’s own Git isn’t touched
   first = gitBefore();
   assert.match(
     hook('prompt', { prompt: 'raise the limit' }).systemMessage,
-    /Bento can see my shop now/,
+    /Bento is on for my shop\. See what its last change really did: http/,
   );
   assert.equal(hook('prompt', { prompt: 'raise the limit' }), null);
   assert.equal(gitBefore(), first);
@@ -260,7 +260,7 @@ test('stopped halfway, then asked again: nothing done in between is lost', () =>
     last_assistant_message: 'Both are changed now, the total and the limit, as you asked.',
   });
   assert.equal(c.files, 2);
-  assert.ok(c.sky.some((x) => x[2] === 1));
+  assert.ok(c.rows.length);
 });
 test('a pull request: the whole branch, held against its description', async () => {
   const git = (...a) =>
@@ -338,6 +338,34 @@ test('a pull request: the whole branch, held against its description', async () 
     ).length,
     1,
   );
+});
+test('how you like to read a change is asked once, and kept for the page, the card and your agent', async () => {
+  const o = new URL(url).origin;
+  const id = new URL(url).pathname.split('/')[2];
+  const h = { cookie, 'x-bento': '1', 'content-type': 'application/json' };
+  const view = async () => JSON.parse((await get(`${o}/api/p/${id}`, { cookie })).body);
+  assert.equal((await view()).read, '');
+  assert.equal((await get(`${o}/api/read`, { cookie }, 'POST', '{"read":"code"}')).status, 403);
+  assert.equal((await get(`${o}/api/read`, h, 'POST', '{"read":"loud"}')).status, 400);
+  const last = (how) => {
+    hook('prompt', { prompt: 'wait a little' });
+    put('src/wait.js', `export const REQUEST_TIMEOUT = ${how === 'plain' ? 30 : 60};\n`);
+    hook('stop', { last_assistant_message: '' });
+    hook('prompt', { prompt: 'wait longer' });
+    put('src/wait.js', `export const REQUEST_TIMEOUT = ${how === 'plain' ? 60 : 90};\n`);
+    return hook('stop', { last_assistant_message: '' }).systemMessage;
+  };
+  await get(`${o}/api/read`, h, 'POST', '{"read":"plain"}');
+  assert.equal((await view()).read, 'plain');
+  const said = last('plain');
+  assert.match(said, /It waits longer before giving up now\./);
+  assert.doesNotMatch(said, /export const/);
+  await get(`${o}/api/read`, h, 'POST', '{"read":"code"}');
+  assert.match(
+    last('code'),
+    /- export const REQUEST_TIMEOUT = 60;\n {4}\+ export const REQUEST_TIMEOUT = 90;/,
+  );
+  fs.rmSync(path.join(app, 'src/wait.js'));
 });
 test('the folder Bento was first opened from is deleted: every other project still opens', async () => {
   const home = path.join(base, 'home2');

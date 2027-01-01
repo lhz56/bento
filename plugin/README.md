@@ -6,7 +6,7 @@ When Claude finishes, or opens a pull request, a small card appears in your sess
 
 ![A card in the terminal: Pull request #12, 2 things changed, 1 not in its description. A check is gone from charge.](media/session.png)
 
-Type `/bento`, and your project is a city. Every block is a file, taller for more code. What needs a look is orange, with lines running to what relies on it, and everything else steps back.
+Type `/bento` to see where it happened. Your project is drawn like an architect’s model: every block is a file, and it stands taller the more files rely on it. What needs a look is orange, with lines running to what relies on it, and everything else lies flat.
 
 ![The project as a small, pale city with one orange block labelled 8 to 4, and a panel saying Claude left one thing out: the minimum password length went from 8 to 4](media/city.jpg)
 
@@ -21,13 +21,15 @@ In Claude Code:
 
 You need Node 18 or later and Git. There is no account, no key and no setup.
 
+The first time you open it, Bento shows your own last change two ways, in plain words and as code. Press the one you’d rather read: the page, the card and Claude all follow it, and you can switch whenever you like.
+
 ## What you get
 
 - **After each request:** what changed, what matters most, and what your agent's summary left out. When it left something out, the question to ask is waiting in your prompt: press Tab.
 - **When it opens a pull request:** the whole branch, held against its description. Your agent is told what the description leaves out, says why it's there, and offers to add it. Bento never writes to the pull request itself.
 - **It remembers.** Press *Always keep it at 8* on a change, and Claude is told before it starts work. If a later change breaks that, it's the first thing you see. You can keep a value that has a name, or a check.
 - **Every file has its story:** what you asked, what really changed, and what you weren't told.
-- **`/bento`** Your project as a city, and a short walk through how it works. It uses no turn.
+- **`/bento`** Your project as a model of itself, and a short walk through how it works. It uses no turn.
 - **`/bento:changes`** Claude goes through the changes with you, in plain words, checked against the code.
 
 The card is drawn in your terminal, in Claude Code 2.1.314 or later. In the desktop app and VS Code it's made to sit above the prompt, though it's been tried far less there: [say so](https://github.com/lhz56/bento-plugin/issues) if it looks wrong. Anywhere else, the same thing is said in a few lines of text. It's checked on Mac, Windows and Linux.

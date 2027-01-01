@@ -18,6 +18,7 @@ import {
   setDupes,
 } from '../../src/atlas/analyze.js';
 
+import { means } from './means.mjs';
 import { ICONS } from '../../src/atlas/icons.js';
 
 const core = /** @type {any} */ (coreNs).default?.analyzeFiles
@@ -223,6 +224,10 @@ export async function compare({
     all: facts.files.filter((f) => f.lang).map((f) => f.p),
     settle: kind === 'turn' && n > 0,
   });
+  for (const c of story.cards) {
+    const say = means(c);
+    if (say) c.means = say;
+  }
   store.writeJson(path.join(store.folderOf(id), 'mark.json'), skyline(facts.files));
   return {
     n,
@@ -506,11 +511,11 @@ function row(files, changed) {
 }
 
 const PLAIN = {
-  door: ['The front door', 'Everything starts here.'],
-  hub: ['The meeting point', 'Lots of other files come here for help.'],
-  core: ['The engine room', 'The biggest piece of the work happens here.'],
-  end: ['The storeroom', 'What it keeps is read and written here.'],
-  caller: ['A real customer', 'Somebody’s code using it, so you can see what it’s for.'],
+  door: ['Where it starts', 'The first file to run.'],
+  hub: ['What the rest relies on', 'More files use this one than any other.'],
+  core: ['Where the work happens', 'The largest piece of the logic.'],
+  end: ['Where things are kept', 'What it saves is read and written here.'],
+  caller: ['Somebody using it', 'Code that calls this project, so you can see what it’s for.'],
 };
 /** everything the page needs to draw a project */
 export async function view(id) {

@@ -10,14 +10,20 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
+  background: #f6f5f2;
 }
-.city-off picture,
+@media (prefers-color-scheme: dark) {
+  .city-off {
+    background: #111113;
+  }
+}
+/* (the whole model, above the words: nothing of it is cut off or covered) */
 .city-off img {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: calc(100% - 250px);
+  object-fit: contain;
 }
 .city-say {
   position: absolute;
@@ -26,9 +32,11 @@
   transform: translateX(-50%);
   width: min(460px, calc(100% - 40px));
   padding: 26px 28px 22px;
-  border-radius: 22px;
+  border-radius: 12px;
   background: var(--panel);
-  box-shadow: 0 18px 60px rgba(30, 20, 10, 0.28);
+  box-shadow:
+    0 0 0 1px rgba(30, 27, 20, 0.08),
+    0 10px 30px -14px rgba(30, 27, 20, 0.25);
   display: grid;
   gap: 10px;
   justify-items: start;

@@ -21,11 +21,6 @@ const CARD = {
   files: 1,
   plus: 1,
   minus: 2,
-  sky: [
-    ['logic', 30, 1],
-    ['ui', 13, 0],
-    ['server', 9, 0],
-  ],
   pr: null,
   ask: 'You didn’t mention this. Why?',
 };

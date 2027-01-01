@@ -138,11 +138,15 @@ try {
   await page.locator('.side-dot').waitFor({ state: 'detached' });
   await city.getByText('A check is gone').first().waitFor({ timeout: 15_000 });
   await city.locator('.shelf a').first().click();
+  await city.getByRole('heading', { name: 'How do you like to read a change?' }).waitFor();
+  await shot('read');
+  await city.locator('[data-read=plain]').click();
   await city
     .getByRole('heading', { name: 'Claude left one thing out.' })
     .waitFor({ timeout: 20_000 });
   await page.waitForTimeout(shots ? 6000 : 1200);
   await shot('city');
+  assert.ok(!(await city.locator('.ways').count()), 'asked only once');
   step('the project: what changed, and what the agent didn’t say');
 
   assert.ok(await city.locator('.bld.hot').count(), 'what needs a look is orange in the city');
