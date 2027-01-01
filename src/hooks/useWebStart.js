@@ -7,6 +7,9 @@ import { needsMac, readmeVisit, used, usedOnce, WEB, showAll } from '../web.js';
 import { EXAMPLE_PULL, fragmentRepo, parsePull, parseRepo } from '../atlas/githubLinks.js';
 import { changeById, keyOf } from '../atlas/changeChallenges.js';
 
+// (a refresh keeps the page's history: the project it names was already open here, so nobody sent it)
+const REFRESHED = WEB && !!history.state?.bento;
+
 export default function useWebStart({
   askLesson,
   openRepo,
@@ -90,7 +93,7 @@ export default function useWebStart({
             openRepoAt(shared, null, { fromCheckout: true });
             return;
           } else if (fromHash && asked.get('from') === 'github') used('github-extension');
-          else if (asked.get('from') !== 'home') used('shared');
+          else if (asked.get('from') !== 'home' && !REFRESHED) used('shared');
           // (a link to a step of its 5-step walk, or to a file at a line: counted once, never which)
           const step = Math.max(0, Math.round(+asked.get('step') || 0));
           const file = asked.get('file') || '';

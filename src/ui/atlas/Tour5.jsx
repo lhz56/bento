@@ -1,4 +1,4 @@
-// "Read it in 5 steps": a walk through a project with no AI (atlas/structure.js guidedTour). Each step is a file, lit
+// "Start here: read it in 5 steps": a walk through a project with no AI (atlas/structure.js guidedTour). Each step is a file, lit
 // on a small map of the walk with the path so far drawn, opened in the file drawer at the line that matters, and one
 // line of words. Next and Back (on a phone, a swipe), and a link to the step to send someone.
 import { useState } from 'react';
@@ -236,7 +236,7 @@ export function TourCard({ i, steps, go, facts, full, here = null, onQuestion = 
 export function FiveButton({ n, onStart, className = 'walk-btn' }) {
   return (
     <button className={`${className} t5-go`} onClick={onStart}>
-      ▶ Read it in {n} steps
+      ▶ Start here: read it in {n} steps
     </button>
   );
 }
@@ -250,7 +250,7 @@ export function TourPreview({ steps, facts, onStart, phone = false, lit = false 
   return (
     <button className={`t5-pre ${phone ? 'phone' : ''}`} onClick={onStart}>
       <TourMap steps={steps} facts={facts} big at={lit ? 0 : null} />
-      <span className="t5-pre-go">▶ Read it in {steps.length} steps</span>
+      <span className="t5-pre-go">▶ Start here: read it in {steps.length} steps</span>
     </button>
   );
 }

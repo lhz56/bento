@@ -422,7 +422,8 @@ export const CATALOG = [
     'Spring',
     'spring',
     'frame',
-    'file:(pom\\.xml|build\\.gradle)$',
+    // (a pom.xml only says it's Java; Spring's own settings file says it's Spring)
+    'file:(^|/)resources/(application|bootstrap)(-\\w+)?\\.(properties|ya?ml)$',
     'The big enterprise framework for Java.',
     'you’re in a Java shop with large systems.',
     ['nest', 'django'],

@@ -162,11 +162,14 @@ function connect(files, paths, relativeFile, query) {
     const name = ref.name;
     const imp = file.imports.get(name);
     if (!imp) {
-      const here = (functions.get(name) || []).filter((d) => d.p === file.p);
+      // (res.send = … is res's own: only this.send() can mean it, never a plain send())
+      const here = (functions.get(name) || []).filter(
+        (d) => d.p === file.p && (!d.member || ref.self),
+      );
       if (here.length === 1) return { target: here[0] };
       if (here.length > 1) return { stop: { why: 'many', name, places: here.slice(0, 4) } };
       // A function of the same name elsewhere is not evidence that this one runs.
-      const elsewhere = functions.get(name) || [];
+      const elsewhere = (functions.get(name) || []).filter((d) => !d.member);
       return elsewhere.length
         ? { stop: { why: 'unsure', name, places: elsewhere.slice(0, 3) } }
         : {};
@@ -174,7 +177,7 @@ function connect(files, paths, relativeFile, query) {
     const path = relativeFile(file.p, imp.spec, paths);
     if (!path && !local(imp.spec)) return { stop: { why: 'outside', name, spec: imp.spec } };
     if (!path) return { stop: { why: 'missing', name, spec: imp.spec } };
-    const defs = (functions.get(imp.name || name) || []).filter((d) => d.p === path);
+    const defs = (functions.get(imp.name || name) || []).filter((d) => d.p === path && !d.member);
     if (imp.main && main.has(path)) return { target: main.get(path) };
     const def = unique(defs);
     return def ? { target: def } : { stop: { why: 'missing', name, spec: imp.spec, p: path } };
