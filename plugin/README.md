@@ -36,7 +36,7 @@ The card is drawn in your terminal, in Claude Code 2.1.314 or later. In the desk
 
 ## With the Bento app
 
-[Bento for Mac, Windows and Linux](https://takeitapart.app) has the same city built in from its next version, under **My projects**. It follows every Claude Code and Codex session on your computer by itself, even without this plugin. With both, `/bento` opens the app.
+[Bento for Mac, Windows and Linux](https://takeitapart.app) has the same city built in, under **My projects**. It follows every Claude Code and Codex session on your computer by itself, even without this plugin. With both, `/bento` opens the app.
 
 ## What it notices
 
