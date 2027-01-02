@@ -274,26 +274,32 @@ module.exports = function registerAsk(ctx) {
             } catch {}
           }
         }, 5000);
+        const take = (line) => {
+          if (!line.trim()) return;
+          let event;
+          try {
+            event = JSON.parse(line);
+          } catch {
+            return;
+          }
+          adapter.parse(event, sink);
+        };
+        // decoded as one stream: a letter of more than one byte (an emoji, မြန်မာ, 中文) can arrive split in two
+        child.stdout.setEncoding('utf8');
+        child.stderr.setEncoding('utf8');
         child.stdout.on('data', (chunk) => {
           last = Date.now();
-          buf += chunk.toString();
+          buf += chunk;
           let i;
           while ((i = buf.indexOf('\n')) >= 0) {
             const line = buf.slice(0, i);
             buf = buf.slice(i + 1);
-            if (!line.trim()) continue;
-            let event;
-            try {
-              event = JSON.parse(line);
-            } catch {
-              continue;
-            }
-            adapter.parse(event, sink);
+            take(line);
           }
         });
         child.stderr.on('data', (d) => {
           last = Date.now();
-          err += d.toString();
+          err += d;
         });
         child.on('error', (e) => {
           clearInterval(dog);
@@ -301,6 +307,7 @@ module.exports = function registerAsk(ctx) {
         });
         child.on('close', (code) => {
           clearInterval(dog);
+          take(buf); // a last line without a line break still counts
           noteUsage({
             at: t0,
             what: purpose,

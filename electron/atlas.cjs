@@ -19,6 +19,9 @@ function run(cmd, args, opts = {}, onErrLine) {
     });
     let out = '',
       err = '';
+    // decoded as one stream, so a name in any language split across two pieces stays whole
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
     child.stdout.on('data', (d) => {
       out += d;
       if (opts.maxOut && out.length > opts.maxOut) {

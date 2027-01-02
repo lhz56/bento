@@ -737,7 +737,7 @@ function humanize(id, msg) {
     )
   )
     return `${who} on this Mac is a version Bento can’t talk to yet. Update it in Terminal (\`${provider.update}\`), then try again.`;
-  if (/ENOENT|not found|command not found/i.test(text))
+  if (/ENOENT|command not found/i.test(text) || (/not found/i.test(text) && !/model/i.test(text)))
     return `${who} isn’t installed. Open Settings → Connections to see how to install it.`;
   if (/network|ENOTFOUND|ECONNRESET|ETIMEDOUT|getaddrinfo/i.test(text))
     return `Couldn’t reach ${who}. Check your internet connection and try again.`;

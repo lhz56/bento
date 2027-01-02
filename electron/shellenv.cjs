@@ -38,6 +38,7 @@ async function fromShell(shell, env, timeout) {
         } catch {}
       }
     }, timeout);
+    child.stdout.setEncoding('utf8');
     child.stdout.on('data', (d) => {
       if (buf.length < 1 << 20) buf += d;
     });

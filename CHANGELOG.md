@@ -15,6 +15,8 @@ Write for learners, not for developers.
 - **The button that walks you through a project says “Start here”**.
 - **Not every Java project is a Spring project.** Bento said so for any project with a Java build file; now it looks for Spring’s own settings.
 - **Where a project starts is found in more languages**: Java, Kotlin, Swift, Zig, Dart, PHP and Rails apps, and a small side program in another language is no longer taken for the start.
+- **Letters no longer arrive broken**: in lessons with accents, emoji, or languages like Burmese, Chinese and Spanish, a letter could turn into “�”. Now every one arrives whole.
+- **Your computer stays out of reach of lesson code**: one unusual way of writing a local address used to get past Bento’s check. It doesn’t any more.
 - **Each walkthrough has its own link** (in your browser), like takeitapart.app/try/map/, and sending it shows a picture of what it takes apart.
 - **“The fastest way” really finds one** (in your browser): drag two pins across the middle of Paris and watch it find the nearest roads, use its shortcuts and open them back up into streets. Turn the shortcuts off to see how much more it would have to check.
 - **“Name that song” really names one** (in your browser): see the picture it makes of a tune, the dots it keeps and the pairs it ties, then turn up a real café until it can’t tell any more. **Hear it** plays what it’s listening to.

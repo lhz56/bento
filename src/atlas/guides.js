@@ -1752,7 +1752,7 @@ export const GUIDES = {
       [
         'Reads a sticker',
         'packages/tailwindcss/src/candidate.ts',
-        'export function* parseCandidate(',
+        'export function parseCandidate(',
         '“hover:bg-red-500” is taken apart: when, what, which color.',
         'parseCandidate() splits a class name into its variants, utility, value and modifier.',
       ],

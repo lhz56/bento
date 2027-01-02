@@ -105,6 +105,11 @@ await step('when it’s written, its code runs by itself', async () => {
     { timeout: 60000 },
   );
 });
+await step('letters cut in two on their way from the AI arrive whole', async () => {
+  const said = await p.evaluate(() => document.body.innerText + JSON.stringify(localStorage));
+  if (said.includes('\uFFFD')) throw new Error('a letter arrived broken');
+  if (!said.includes('Python’s')) throw new Error('the lesson’s own words are missing');
+});
 await step('the new word is saved to Your words', async () => {
   await p.waitForFunction(
     () => /hash function/i.test(localStorage.getItem('bento.progress') || ''),

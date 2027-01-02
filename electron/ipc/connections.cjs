@@ -108,7 +108,8 @@ module.exports = function registerConnections(ctx) {
   let ghTok = { v: null, at: 0 };
   async function ghToken() {
     if (HIDDEN.has('gh') || process.env.BENTO_NO_GH) return null;
-    if (Date.now() - ghTok.at < 600000) return ghTok.v;
+    // (no sign-in found is only remembered for a few seconds, so signing in works right away)
+    if (Date.now() - ghTok.at < (ghTok.v ? 600000 : 5000)) return ghTok.v;
     const result = await runQuiet('gh', ['auth', 'token'], 5000);
     const text = result.out.trim();
     ghTok = {
@@ -160,6 +161,9 @@ module.exports = function registerConnections(ctx) {
       const timer = setTimeout(() => done(null), timeout);
       let buf = '';
       child.on('error', () => done(null));
+      child.stdout.setEncoding('utf8');
+      child.stdin.on('error', () => {}); // it quit before reading: 'close' and the timer say so
+      child.on('close', () => done(null));
       child.stdout.on('data', (chunk) => {
         buf += chunk;
         let i;

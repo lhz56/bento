@@ -21,6 +21,7 @@ export default [
       'mcp/dist/**',
       'mcp/deploy/**',
       'mcp/harness/bundle.js',
+      'mcp/exam/repos/**',
     ],
   },
   js.configs.recommended,

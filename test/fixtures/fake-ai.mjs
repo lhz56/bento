@@ -18,7 +18,16 @@ const val = (f) => {
   const i = a.indexOf(f);
   return i >= 0 ? a[i + 1] : undefined;
 };
-const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
+// a real pipe can cut a letter of more than one byte (’, é, 中) in two: this one always does
+const pause = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 12);
+const out = (o) => {
+  const bytes = Buffer.from(JSON.stringify(o) + '\n');
+  const cut = bytes.findIndex((b) => b > 0x7f) + 1;
+  if (!cut) return process.stdout.write(bytes);
+  process.stdout.write(bytes.subarray(0, cut));
+  pause();
+  return process.stdout.write(bytes.subarray(cut));
+};
 const refuse = (why) => {
   process.stderr.write(`pretend ${as}: ${why}\n`);
   process.exit(3);
