@@ -1,0 +1,81 @@
+Kludex/uvicorn|where is graceful shutdown handled|uvicorn/server.py#shutdown
+Kludex/uvicorn|how does auto reload notice that a file changed|uvicorn/supervisors/watchfilesreload.py#should_restart,uvicorn/supervisors/statreload.py#should_restart
+Kludex/uvicorn|where are the default log settings|uvicorn/config.py#LOGGING_CONFIG
+Kludex/uvicorn|where does it load the app from the import string|uvicorn/importer.py#import_from_string,uvicorn/config.py#load
+Kludex/uvicorn|how are proxy headers trusted|uvicorn/middleware/proxy_headers.py#ProxyHeadersMiddleware,uvicorn/middleware/proxy_headers.py#_TrustedHosts
+taskforcesh/bullmq|where do stalled jobs get moved back|src/classes/redis-queue-backend.ts#moveStalledJobsToWait,src/classes/worker.ts#moveStalledJobsToWait,src/commands/moveStalledJobsToWait-9.lua#
+taskforcesh/bullmq|retry a failed job with backoff|src/classes/backoffs.ts#Backoffs,src/classes/job.ts#moveToFailed,src/classes/job.ts#shouldRetryJob
+taskforcesh/bullmq|how is a job added to the queue|src/classes/queue.ts#add,src/classes/job.ts#addJob,src/classes/redis-queue-backend.ts#addJob
+taskforcesh/bullmq|where is a worker paused|src/classes/worker.ts#pause
+taskforcesh/bullmq|how are rate limits applied|src/classes/worker.ts#rateLimit,src/classes/queue.ts#setGlobalRateLimit,src/classes/worker.ts#limitUntil,src/commands/includes/getRateLimitTTL.lua#
+argoproj/argo-cd|how is self heal decided|controller/appcontroller.go#autoSync,controller/appcontroller.go#selfHealRemainingBackoff
+argoproj/argo-cd|how is a sync started|controller/sync.go#SyncAppState,server/application/application.go#Sync,controller/appcontroller.go#processRequestedAppOperation
+argoproj/argo-cd|where are helm charts rendered|util/helm/helm.go#Template,util/helm/cmd.go#template,reposerver/repository/repository.go#helmTemplate
+argoproj/argo-cd|where does it check who is allowed to do something|util/rbac/rbac.go#Enforce,util/rbac/rbac.go#EnforceErr,util/rbac/rbac.go#enforce
+argoproj/argo-cd|where is a login password verified|util/session/sessionmanager.go#VerifyUsernamePassword,util/password/password.go#VerifyPassword
+expressjs/express|how cookies are set|lib/response.js#cookie
+expressjs/express|where does it send json|lib/response.js#json
+expressjs/express|how is a redirect sent|lib/response.js#redirect
+expressjs/express|how are templates rendered|lib/application.js#render,lib/view.js#render,lib/response.js#render
+expressjs/express|where does the server start listening|lib/application.js#listen
+pallets/flask|where are routes registered|src/flask/sansio/app.py#add_url_rule,src/flask/sansio/scaffold.py#route
+pallets/flask|how is the session cookie saved|src/flask/sessions.py#save_session
+pallets/flask|how are errors handled|src/flask/app.py#handle_exception,src/flask/app.py#handle_user_exception,src/flask/app.py#handle_http_exception
+pallets/flask|where are flashed messages stored|src/flask/helpers.py#flash
+pallets/flask|how is the dev server started|src/flask/app.py#run,src/flask/cli.py#run_command
+psf/requests|how are redirects followed|src/requests/sessions.py#resolve_redirects
+psf/requests|where is the timeout used|src/requests/adapters.py#send
+psf/requests|how is basic auth added|src/requests/auth.py#HTTPBasicAuth,src/requests/auth.py#_basic_auth_str,src/requests/models.py#prepare_auth
+psf/requests|where does it decode json from a response|src/requests/models.py#json
+psf/requests|how is a bad status turned into an error|src/requests/models.py#raise_for_status
+gin-gonic/gin|how does it recover from a panic|recovery.go#Recovery,recovery.go#CustomRecoveryWithWriter,recovery.go#RecoveryWithWriter,recovery.go#CustomRecovery
+gin-gonic/gin|where is the client ip worked out|context.go#ClientIP
+gin-gonic/gin|how are requests logged|logger.go#LoggerWithConfig,logger.go#Logger
+gin-gonic/gin|how is a route matched|tree.go#getValue,gin.go#handleHTTPRequest
+gin-gonic/gin|where is an uploaded file saved|context.go#SaveUploadedFile
+BurntSushi/ripgrep|where does it skip binary files|crates/searcher/src/searcher/mod.rs#BinaryDetection,crates/core/flags/hiargs.rs#BinaryDetection,crates/searcher/src/line_buffer.rs#BinaryDetection
+BurntSushi/ripgrep|how are gitignore files matched|crates/ignore/src/gitignore.rs#matched,crates/ignore/src/gitignore.rs#Gitignore,crates/ignore/src/dir.rs#matched_ignore
+BurntSushi/ripgrep|where are the command line flags defined|crates/core/flags/defs.rs#
+BurntSushi/ripgrep|how are matches printed as json|crates/printer/src/json.rs#
+BurntSushi/ripgrep|how does it walk folders in parallel|crates/ignore/src/walk.rs#WalkParallel,crates/ignore/src/walk.rs#build_parallel,crates/core/main.rs#search_parallel
+redis/redis|where are keys expired|src/expire.c#activeExpireCycle,src/expire.c#activeExpireCycleTryExpire,src/db.c#expireIfNeeded
+redis/redis|how is a key evicted when memory is full|src/evict.c#performEvictions
+redis/redis|where is the rdb file saved|src/rdb.c#rdbSave,src/rdb.c#rdbSaveBackground,src/rdb.c#rdbSaveRio
+redis/redis|where does the set command run|src/t_string.c#setCommand,src/t_string.c#setGenericCommand
+redis/redis|how is the append only file rewritten|src/aof.c#rewriteAppendOnlyFileBackground,src/aof.c#rewriteAppendOnlyFile
+sinatra/sinatra|how does it redirect|lib/sinatra/base.rb#redirect
+sinatra/sinatra|where are static files served|lib/sinatra/base.rb#static!,lib/sinatra/base.rb#send_file
+sinatra/sinatra|how is a route matched|lib/sinatra/base.rb#route!,lib/sinatra/base.rb#process_route
+excalidraw/excalidraw|where is a drawing exported to png|packages/excalidraw/data/index.ts#exportCanvas,packages/utils/src/export.ts#exportToBlob,packages/utils/src/export.ts#exportToCanvas
+excalidraw/excalidraw|how does undo work|packages/history/src/history.ts#undo,packages/history/src/history.ts#History,packages/excalidraw/actions/actionHistory.tsx#createUndoAction
+excalidraw/excalidraw|where is the library saved|packages/excalidraw/data/library.ts#
+excalidraw/excalidraw|how is a shared link encrypted|packages/excalidraw/data/encryption.ts#encryptData,excalidraw-app/data/index.ts#exportToBackend
+vitejs/vite|how are env files loaded|packages/vite/src/node/env.ts#loadEnv
+vitejs/vite|where is the config file loaded|packages/vite/src/node/config.ts#loadConfigFromFile,packages/vite/src/node/config.ts#resolveConfig
+vitejs/vite|how does hot reload send updates|packages/vite/src/node/server/hmr.ts#updateModules,packages/vite/src/node/server/hmr.ts#handleHMRUpdate
+vitejs/vite|where is the dev server created|packages/vite/src/node/server/index.ts#createServer,packages/vite/src/node/server/index.ts#_createServer
+axios/axios|how is a request cancelled|lib/cancel/CancelToken.js#,lib/helpers/composeSignals.js#,lib/cancel/CanceledError.js#,lib/core/dispatchRequest.js#throwIfCancellationRequested
+axios/axios|how are interceptors run|lib/core/Axios.js#_request,lib/core/InterceptorManager.js#
+axios/axios|how are query params built|lib/helpers/buildURL.js#buildURL
+axios/axios|where does the timeout happen|lib/adapters/http.js#,lib/adapters/xhr.js#ontimeout,lib/helpers/composeSignals.js#
+pmndrs/zustand|where is state saved to local storage|src/middleware/persist.ts#
+pmndrs/zustand|where is setState defined|src/vanilla.ts#setState
+tokio-rs/axum|where is the body size limit|axum-core/src/extract/default_body_limit.rs#DefaultBodyLimit
+tokio-rs/axum|how is json parsed from a request|axum/src/json.rs#
+tokio-rs/axum|how are websockets upgraded|axum/src/extract/ws.rs#
+laravel/framework|how are passwords hashed|src/Illuminate/Hashing/BcryptHasher.php#make,src/Illuminate/Hashing/HashManager.php#make,src/Illuminate/Hashing/ArgonHasher.php#make
+laravel/framework|where are failed jobs retried|src/Illuminate/Queue/Console/RetryCommand.php#
+laravel/framework|how is a user logged in|src/Illuminate/Auth/SessionGuard.php#login,src/Illuminate/Auth/SessionGuard.php#attempt
+laravel/framework|where is the csrf token checked|src/Illuminate/Foundation/Http/Middleware/VerifyCsrfToken.php#,src/Illuminate/Foundation/Http/Middleware/PreventRequestForgery.php#
+google/gson|where are dates parsed|gson/src/main/java/com/google/gson/internal/bind/DefaultDateTypeAdapter.java#,gson/src/main/java/com/google/gson/internal/bind/util/ISO8601Utils.java#parse
+google/gson|how does it turn an object into json|gson/src/main/java/com/google/gson/Gson.java#toJson
+google/gson|how are field names chosen|gson/src/main/java/com/google/gson/FieldNamingPolicy.java#,gson/src/main/java/com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java#getFieldNames
+fastapi/fastapi|how are dependencies resolved|fastapi/dependencies/utils.py#solve_dependencies
+fastapi/fastapi|where is the openapi schema made|fastapi/openapi/utils.py#get_openapi,fastapi/applications.py#openapi
+fastapi/fastapi|how are validation errors returned|fastapi/exception_handlers.py#request_validation_exception_handler
+shadcn-ui/taxonomy|the Sign In button|components/user-auth-form.tsx#
+shadcn-ui/taxonomy|where does a new post get created|app/api/posts/route.ts#POST,components/post-create-button.tsx#
+shadcn-ui/taxonomy|where is billing handled|app/api/users/stripe/route.ts#,app/(dashboard)/dashboard/billing/page.tsx#,components/billing-form.tsx#,lib/subscription.ts#
+honojs/hono|how is cors handled|src/middleware/cors/index.ts#cors
+honojs/hono|where are cookies parsed|src/utils/cookie.ts#parse,src/helper/cookie/index.ts#getCookie
+honojs/hono|how is a jwt verified|src/utils/jwt/jwt.ts#verify,src/middleware/jwt/jwt.ts#jwt

@@ -593,6 +593,37 @@ function quizView(r) {
 }
 
 // ---------------------------------------------------------------- the other tools
+// who uses it: one line each, the project's own code first, tests only when there's nothing else
+function usesList(u) {
+  const real = u.list.filter((x) => x.what === 'call' || x.what === 'mention');
+  const own = real.filter((x) => x.kind === 'own');
+  const show = (own.length ? own : real.length ? real : u.list).slice(0, 6);
+  const more = u.used - show.length;
+  return h(
+    'div',
+    { class: 'places' },
+    show.map((x) =>
+      h(
+        'div',
+        null,
+        h(
+          'div',
+          { class: 'where' },
+          h('span', { class: 'path' }, `${base(x.p)}:${x.line}`),
+          x.in && ` in ${x.in}`,
+        ),
+        h('pre', { class: 'snip' }, x.code),
+      ),
+    ),
+    more > 0 &&
+      h(
+        'p',
+        { class: 'muted' },
+        `And ${n(more)} more${u.tests ? `, ${n(u.tests)} of them in tests` : ''}.`,
+      ),
+  );
+}
+
 function whereCard(r) {
   const steps = r.steps || [];
   const found = r.found?.length ? r.found : r.matches || [];
@@ -601,7 +632,15 @@ function whereCard(r) {
     head({
       mark: '⌖',
       title: `“${asked(r.question)}”`,
-      sub: `${r.repo}  ·  ${steps.length ? `${steps.length} steps to the code` : `${found.length} places`}`,
+      sub: `${r.repo}  ·  ${
+        steps.length
+          ? `${steps.length} steps to the code`
+          : r.uses
+            ? `used on ${n(r.uses.used)} line${r.uses.used === 1 ? '' : 's'}, in ${n(r.uses.files)} file${r.uses.files === 1 ? '' : 's'}`
+            : r.status === 'unsure'
+              ? 'not sure, but the closest is'
+              : `${found.length} place${found.length === 1 ? '' : 's'}`
+      }`,
     }),
     simple && steps.length > 0 && r.picture && h('p', { class: 'lead sm' }, r.picture),
     steps.length > 0
@@ -627,28 +666,34 @@ function whereCard(r) {
             ),
           ),
         )
-      : found.length > 0
-        ? h(
-            'div',
-            { class: 'places' },
-            found
-              .slice(0, 3)
-              .map((f) =>
-                h(
-                  'div',
-                  null,
-                  h('div', { class: 'where' }, h('span', { class: 'path' }, `${f.p}:${f.line}`)),
-                  f.code?.lines
-                    ? code(f.code, f.line, 5)
-                    : f.code && h('pre', { class: 'snip' }, dedent(f.code)),
+      : r.uses?.used
+        ? usesList(r.uses)
+        : found.length > 0
+          ? h(
+              'div',
+              { class: 'places' },
+              found
+                .slice(0, 3)
+                .map((f) =>
+                  h(
+                    'div',
+                    null,
+                    h('div', { class: 'where' }, h('span', { class: 'path' }, `${f.p}:${f.line}`)),
+                    f.code?.lines
+                      ? code(f.code, f.line, 5)
+                      : f.code && h('pre', { class: 'snip' }, dedent(f.code)),
+                  ),
                 ),
-              ),
-          )
-        : h(
-            'p',
-            { class: 'muted' },
-            'Nothing found for that. Try the words it shows on screen, or a function’s name.',
-          ),
+            )
+          : h(
+              'p',
+              { class: 'muted' },
+              r.uses?.used
+                ? 'It’s only brought in or named in comments.'
+                : r.uses?.total
+                  ? 'Nothing else here uses it.'
+                  : 'Nothing found for that. Try the words it shows on screen, or a function’s name.',
+            ),
     foot(r.url),
   ];
 }

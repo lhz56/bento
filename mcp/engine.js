@@ -4,6 +4,17 @@
 import * as coreNs from '../electron/atlas-core.cjs';
 import { detectStack, guessRole, mainLanguage, projectParts } from '../src/atlas/analyze.js';
 import { projectQuestion } from '../src/atlas/projectQuestion.js';
+import { wholeOf } from './whole.js';
+import {
+  closeTo,
+  family,
+  familyOf,
+  kindOfFile,
+  namedIn,
+  placesOf,
+  usesOf,
+  walkByName,
+} from './ask.js';
 import { STATIONS } from '../src/puzzles.js';
 import * as eli5 from './eli5.js';
 import { guideOf, lineAt } from './guides.js';
@@ -32,17 +43,19 @@ const MAX_FILE = 300_000;
 const MAX_TOTAL = 6_000_000;
 const AT_ONCE = 24;
 
-export const REPO = /^(?!\.+\/)[\w.-]+\/(?!\.+$)[\w.-]+$/;
+// (an owner's name has no dot on GitHub, so gitlab.com/group isn't one)
+export const REPO = /^[\w-]+\/(?!\.+$)[\w.-]+$/;
 
-/** "https://github.com/a/b/tree/main", "github.com/a/b", "a/b" → "a/b", or null */
+/** "https://github.com/a/b/tree/main", "git@github.com:a/b.git", "a/b" → "a/b", or null */
 export function repoOf(text) {
   const s = String(text || '')
     .trim()
-    .replace(/^https?:\/\//, '')
+    .replace(/^[<"'`(]+|[>"'`),.]+$/g, '')
+    .replace(/^(https?|ssh|git):\/\//, '')
+    .replace(/^git@github\.com[:/]/, '')
     .replace(/^(www\.)?github\.com\//, '')
-    .replace(/\.git$/, '')
     .split(/[?#]/)[0];
-  const [owner, name] = s.split('/');
+  const [owner, name] = s.split('/').map((x) => x.replace(/\.git$/, ''));
   const full = owner && name ? `${owner}/${name}` : '';
   return REPO.test(full) ? full : null;
 }
@@ -56,8 +69,10 @@ export class BentoError extends Error {
 }
 
 const token = () => process.env.GITHUB_TOKEN || '';
+const MAX_MS = 15_000;
 const gh = (url) =>
   fetch(url, {
+    signal: AbortSignal.timeout(MAX_MS),
     headers: {
       accept: 'application/vnd.github+json',
       'user-agent': 'bento-mcp',
@@ -65,13 +80,16 @@ const gh = (url) =>
     },
   });
 
+const notFound = (full) =>
+  `Couldn’t find ${full} on GitHub. Is the name right? Only public projects can be read.`;
+
 /** the project's name, stars and words about itself (never fatal) */
 async function metaOf(full) {
   const res = await gh(`${API}/${full}`).catch(() => null);
   if (!res?.ok) return { full };
   const r = await res.json();
-  if (r.private)
-    throw new BentoError(`${full} is private: Bento only reads public projects.`, 'private');
+  // (said the way GitHub says it: that a private project is there at all is its owner's to tell)
+  if (r.private) throw new BentoError(notFound(full), '404');
   return {
     full: r.full_name,
     description: r.description || '',
@@ -100,11 +118,7 @@ async function listFiles(full) {
       );
     return new Map(tree.filter((x) => x.type === 'blob').map((x) => [x.path, x.size || 0]));
   }
-  if (res?.status === 404)
-    throw new BentoError(
-      `Couldn’t find ${full} on GitHub. Is the name right? Only public projects can be read.`,
-      '404',
-    );
+  if (res?.status === 404) throw new BentoError(notFound(full), '404');
   if (res?.status === 409) throw new BentoError(`${full} is empty.`, 'empty');
   const mirror = await fetch(`${LIST}/${full}@HEAD?structure=flat`, {
     signal: AbortSignal.timeout(8000), // (a name it hasn't seen can take it half a minute to refuse)
@@ -124,13 +138,26 @@ async function listFiles(full) {
   throw new BentoError('GitHub is busy right now. Try again in a few minutes.', 'rate');
 }
 
+/** a download's text, or null once it's bigger than anyone would read */
+async function textWithin(res, max) {
+  const parts = [];
+  let size = 0;
+  for await (const c of res.body) {
+    size += c.length;
+    if (size > max) return null; // (leaving the loop stops the download)
+    parts.push(c);
+  }
+  return Buffer.concat(parts).toString('utf8');
+}
 async function fetchText(full, p) {
+  // (a path only ever goes down: `../../other/repo` would read another project under this one's name)
+  if (p.split('/').some((x) => x === '..' || x === '.')) return null;
   const enc = p.split('/').map(encodeURIComponent).join('/');
-  const raw = await fetch(`${RAW}/${full}/HEAD/${enc}`).catch(() => null);
-  if (raw?.ok) return raw.text();
-  if (raw?.status === 404) return null;
-  const mirror = await fetch(`${CDN}/${full}@HEAD/${enc}`).catch(() => null);
-  return mirror?.ok ? mirror.text() : null;
+  const get = (url) => fetch(url, { signal: AbortSignal.timeout(MAX_MS) }).catch(() => null);
+  let res = await get(`${RAW}/${full}/HEAD/${enc}`);
+  if (res?.status === 404) return null;
+  if (!res?.ok) res = await get(`${CDN}/${full}@HEAD/${enc}`);
+  return res?.ok && res.body ? textWithin(res, 3_000_000).catch(() => null) : null;
 }
 
 // what this copy of the server has read lately (a project is read once, then answered from here)
@@ -171,7 +198,8 @@ export async function readProject(full) {
     if (/** @type {any} */ (sizes).part && !guideOf(full)) partOnly(facts);
     if (!facts.files.length)
       throw new BentoError(`There’s no code in ${full} that Bento can read.`, 'empty');
-    return { full: meta.full || full, meta, facts, texts, all: all.length };
+    const gem = all.some((p) => /^[^/]+\.gemspec$/.test(p));
+    return { full: meta.full || full, meta, facts, texts, all: all.length, paths: all, gem };
   })();
   OPEN.set(key, { at: Date.now(), ready });
   // (each holds a project's text, a few megabytes: only the last few; its answers are kept as packs, below)
@@ -225,10 +253,19 @@ async function walkOf(project) {
       return { guide, steps: steps.map((s, i) => ({ n: i + 1, ...s })), kept: found };
   }
   const entry = (facts.entries || [])[0];
-  const tour = guidedTour(/** @type {any} */ (withEntries(facts))).filter(
+  // (a project kept in several languages is walked in its main one: BullMQ's Go copy isn't how BullMQ works)
+  const lang = mainLanguage(facts, project.meta.language);
+  const most = familyOf(lang?.name || lang || '');
+  let tour = guidedTour(/** @type {any} */ (withEntries(facts))).filter(
     // (an empty __init__.py is a door with nothing behind it to show)
-    (s) => (texts.get(s.p) ?? 'x').trim(),
+    (s) => (texts.get(s.p) ?? 'x').trim() && (!most || s.kind === 'caller' || family(s.p) === most),
   );
+  // (nothing says where it starts, as in a Java or Ruby library: the names in its code do)
+  if (tour.length < 3) {
+    const whole = await wholeOf(project.full);
+    tour = whole ? walkByName(whole, project.full) : [];
+    for (const s of tour) if (!texts.has(s.p)) texts.set(s.p, whole.texts.get(s.p));
+  }
   if (tour.length < 3) return { guide: null, steps: [], kept: [] };
   return {
     guide: null,
@@ -373,7 +410,7 @@ function quizOf(project, walked) {
 // what a project is really built with: not itself, not what only tests, builds or hosts it, and something its own
 // code or its own manifest names (a webpack test that packs React doesn't make webpack a React project)
 const ASIDE =
-  /(^|\/)(scripts?|tools?|deps|website|docs?|docs_src|examples?|demos?|playgrounds?|fixtures?|tests?|__tests__|bench\w*|vendor|third_party|require|templates?|template-[\w-]+)\//i;
+  /(^|\/)(scripts?|tools?|deps|website|docs?|docs_src|[\w]+-docs|extras?|contrib|examples?|demos?|playgrounds?|fixtures?|tests?|__tests__|bench\w*|vendor|third_party|require|templates?|template-[\w-]+)\//i;
 const bare = (n) => n.toLowerCase().replace(/(\.?js|[^a-z0-9])/g, '');
 function toolsOf(project) {
   const self = project.full.split('/').map(bare);
@@ -382,17 +419,35 @@ function toolsOf(project) {
     .filter((t) =>
       t.used.length
         ? t.used.some((i) => !ASIDE.test(project.facts.files[i]?.p || ''))
-        : t.evidence.some((e) => !/\(dev\)/.test(e) && !ASIDE.test(e)),
+        : // (a Python requirement nothing imports is there for its tests or its website: uvicorn isn't built with Jinja)
+          t.evidence.some((e) => !/\(dev\)|^Python requirements/.test(e) && !ASIDE.test(e)),
     )
     .slice(0, 8)
     .map((t) => t.name);
+}
+
+/** what a project is, a little surer than the reading alone: a gem others install, a server that keeps running */
+function kindOfProject(project) {
+  const { facts, meta, all } = project;
+  const said = `${meta.description || facts.sig?.pkgDesc || ''}`;
+  if (facts.kind === 'app' && project.gem) return 'lib';
+  if (
+    (facts.kind === 'cli' || facts.kind === 'app') &&
+    all &&
+    /\b(web|http|asgi|wsgi|database|cache|proxy|mail|file|media|game)[ -]?server\b|\bserver for\b/i.test(
+      said,
+    ) &&
+    !/\b(framework|library|toolkit|client)\b/i.test(said)
+  )
+    return 'server';
+  return facts.kind;
 }
 
 /** what a project is and how it fits together: the card for take_apart */
 async function apartOf(project, walked) {
   const { meta } = project;
   const { guide, steps } = walked;
-  const facts = guide ? { ...project.facts, kind: guide.is } : project.facts;
+  const facts = { ...project.facts, kind: guide ? guide.is : kindOfProject(project) };
   const tools = toolsOf(project);
   const said = describe(meta.description || facts.sig?.pkgDesc);
   const over = overviewAnswer(facts, { ...meta, description: said }, tools);
@@ -414,7 +469,11 @@ async function apartOf(project, walked) {
     eli5: plain,
   }));
   const lines = facts.files.reduce((n, f) => n + (f.lines || 0), 0);
-  const title = project.full.split('/')[1].replace(/^./, (c) => c.toUpperCase());
+  // (laravel/framework is Laravel, not "Framework")
+  const [owner, name] = project.full.split('/');
+  const title = (
+    /^(framework|core|app|main|server|sdk|monorepo|cli|web)$/i.test(name) ? owner : name
+  ).replace(/^./, (c) => c.toUpperCase());
   return {
     kind: 'take_apart',
     repo: project.full,
@@ -423,7 +482,13 @@ async function apartOf(project, walked) {
     avatar: meta.avatar || null,
     language: lang?.name || lang || meta.language || null,
     what: facts.kind || null,
-    summary: over.a,
+    summary:
+      facts.kind === 'server'
+        ? over.a.replace(
+            /(\*\*[^\n]*\*\*)?(\n\n)?(built with)?/,
+            (_, a, b, c) => `${a || ''}${a ? '\n\n' : ''}It’s a server${c ? ', built with' : ''}`,
+          )
+        : over.a,
     picture:
       guide?.simple ||
       (facts.part
@@ -463,7 +528,7 @@ async function apartOf(project, walked) {
 //   1. this copy's memory  2. the ones saved with the site (packs.mjs, for the projects people try first)
 //   3. the CDN, a day at a time: /pack/owner/name (server.js) works one out when it has none
 // Raise PACK when what's in a pack changes, so an old saved one isn't used.
-export const PACK = 2;
+export const PACK = 3;
 const DAY = 86400e3;
 const SAVED_PACKS = 'https://takeitapart.app/try/packs';
 export const packName = (full) => `${full.toLowerCase().replace('/', '__')}.json`;
@@ -484,8 +549,9 @@ export async function makePack(full) {
 }
 
 const PACKS = new Map();
-const good = (p, age) =>
-  p?.v === PACK && p.apart && Array.isArray(p.steps) && Date.now() - p.at < age;
+// (one saved with the site is a version behind until the site is next published: still a good answer)
+const good = (p, age, since = PACK) =>
+  p?.v >= since && p.apart && Array.isArray(p.steps) && Date.now() - p.at < age;
 const getJson = async (url, ms) => {
   const res = await fetch(url, { signal: AbortSignal.timeout(ms) }).catch(() => null);
   return res ? { status: res.status, body: await res.json().catch(() => null) } : null;
@@ -500,7 +566,7 @@ export async function packOf(full) {
     if (SELF()) {
       if (guideOf(full)) {
         const saved = await getJson(`${SAVED_PACKS}/${packName(full)}`, 3000);
-        if (good(saved?.body, 10 * DAY)) return saved.body;
+        if (good(saved?.body, 10 * DAY, 2)) return saved.body;
       }
       const kept = await getJson(`${SELF()}/pack/${key}?v=${PACK}`, 50_000);
       if (good(kept?.body, 8 * DAY)) return kept.body;
@@ -525,7 +591,7 @@ export async function walkStep(full, n) {
   const { apart, steps, files } = await packOf(full);
   if (!steps.length)
     throw new BentoError(`${full} is too small or too scattered for a walk.`, 'nowalk');
-  const i = Math.max(0, Math.min(steps.length - 1, Math.floor(n || 1) - 1));
+  const i = Math.max(0, Math.min(steps.length - 1, (Math.floor(Number(n)) || 1) - 1));
   return {
     answer: {
       kind: 'walk_step',
@@ -594,20 +660,174 @@ function explain(project, p, text, line, most = 40) {
   };
 }
 
-/** one file of a project, at a line */
-export async function explainFile(full, path, line) {
-  const project = await readProject(full);
-  const p = String(path || '').replace(/^\/+/, '');
-  let text = project.texts.get(p);
-  if (text == null) {
-    text = await fetchText(project.full, p);
-    if (text == null) throw new BentoError(`Couldn’t find ${p} in ${project.full}.`, 'nofile');
-  }
-  return explain(project, p, text, line);
+/** what was meant by a path: "./lib/a.js", "lib/a.js:36", "lib/a.js#L36", or the file's address on GitHub */
+export function pathOf(said, line) {
+  const raw = typeof said === 'string' ? said.trim().replace(/^[`'"]+|[`'"]+$/g, '') : '';
+  const [, p, at] = /^(.*?)(?:(?::|#L)(\d+)(?:[:-]L?\d+)?)?$/s.exec(raw);
+  return {
+    p: p
+      .replace(/^https?:\/\/github\.com\/[^/]+\/[^/]+\/(?:blob|raw)\/[^/]+\//, '')
+      .replace(/^(?:\.?\/)+/, ''),
+    line: Math.floor(Number(line)) || Number(at) || 0,
+  };
 }
 
-/** "where would I change …?": from the words on screen to the code behind them */
+/** one file of a project, at a line */
+export async function explainFile(full, path, askedLine) {
+  const { p: asked, line } = pathOf(path, askedLine);
+  if (!asked)
+    throw new BentoError(
+      'This needs a file’s path in the project, e.g. "lib/response.js".',
+      'nofile',
+    );
+  const project = await readProject(full);
+  let p = asked;
+  let text = project.texts.get(p) ?? (await fetchText(project.full, p));
+  if (text == null) {
+    // (the same path in other letters is the file they meant; the same name elsewhere is worth offering)
+    const low = p.toLowerCase();
+    const name = low.split('/').pop();
+    const same = project.paths.filter((x) => x.toLowerCase() === low);
+    if (same.length === 1) {
+      p = same[0];
+      text = project.texts.get(p) ?? (await fetchText(project.full, p));
+    }
+    if (text == null) {
+      const inside = project.paths.filter((x) =>
+        x.toLowerCase().startsWith(`${low.replace(/\/$/, '')}/`),
+      );
+      const near = inside.length
+        ? inside
+        : project.paths.filter((x) => x.toLowerCase().split('/').pop() === name);
+      const list = near
+        .slice(0, 5)
+        .map((x) => `\`${x}\``)
+        .join(', ');
+      throw new BentoError(
+        inside.length
+          ? `${p} is a folder in ${project.full}. Some of its files: ${list}.`
+          : `Couldn’t read ${p} in ${project.full}.${near.length ? ` Did you mean ${list}?` : ''}`,
+        'nofile',
+      );
+    }
+  }
+  if (text.slice(0, 4000).includes('\0'))
+    throw new BentoError(
+      `${p} isn’t text (a picture, say), so there’s no code in it to read.`,
+      'nofile',
+    );
+  const last = text.split('\n').length;
+  return explain(project, p, text, line >= 1 ? Math.min(line, last) : 0);
+}
+
+// (words for things on a screen: those are followed from what's shown to the code behind it)
+const ON_SCREEN =
+  /\b(button|page|screen|menu|link|form|label|text|icon|colou?rs?|title|heading|header|footer|sidebar|tab|modal|dialog|popup|banner|logo|font|image|dark mode|homepage)\b/i;
+
+/** a place in the code, shown from its own line, with the line inside it that says most about the question */
+function placeIn(whole, u) {
+  const text = whole.texts.get(u.p);
+  const code = excerptAt(text, u.line, 0, 7);
+  const shown = u.proof && u.proof.line < code.from + code.lines.length;
+  return {
+    p: u.p,
+    line: u.line,
+    name: u.in && u.in !== u.name ? `${u.in}.${u.name}` : u.name,
+    code,
+    ...(u.proof && !shown ? { proof: u.proof } : {}),
+  };
+}
+
+/** every use of a name, as an answer: how many, where it's made, the project's own uses first */
+function usesAnswer(whole, full, question, named) {
+  const { name, made } = named;
+  const { list, docs } = usesOf(whole, name);
+  const makes = list.filter((x) => x.what === 'makes');
+  const uses = list.filter((x) => x.what !== 'makes');
+  const own = uses.filter((x) => kindOfFile(x.p) === 'own');
+  const top = made[0] || null;
+  return {
+    status: uses.length ? 'uses' : 'none',
+    subject: name,
+    uses: {
+      name,
+      total: list.length,
+      used: uses.length,
+      files: new Set(uses.map((x) => x.p)).size,
+      own: own.length,
+      tests: uses.filter((x) => kindOfFile(x.p) === 'tests').length,
+      docs,
+      made: top ? { p: top.p, line: top.line } : null,
+      madeIn: makes.length,
+      list: uses.slice(0, 40).map((x) => ({ ...x, kind: kindOfFile(x.p) })),
+    },
+    // (the card shows the first few with their code)
+    found: (own.length ? own : uses)
+      .filter((x) => x.what !== 'import' && x.what !== 'comment')
+      .slice(0, 3)
+      .map((x) => ({ p: x.p, line: x.line, code: excerptAt(whole.texts.get(x.p), x.line, 2, 3) })),
+    close: list.length
+      ? []
+      : closeTo(whole, name).map((u) => ({ name: u.name, p: u.p, line: u.line })),
+    url: top
+      ? `${SITE}/try/?repo=${full}&file=${encodeURIComponent(top.p)}&line=${top.line}`
+      : `${SITE}/try/?repo=${full}`,
+  };
+}
+
+/** "where is … handled?", "who uses …?": looked up in all of the project's code (ask.js) */
 export async function whereToChangeIn(full, question) {
+  const base = {
+    kind: 'where_to_change',
+    repo: full,
+    question,
+    steps: [],
+    change: null,
+    matches: [],
+    found: [],
+  };
+  const whole = await wholeOf(full);
+  // (GitHub wouldn't hand the whole project over: the files the overview reads, and it says so)
+  if (!whole) return { ...(await onScreen(full, question)), read: { part: true } };
+  const read = { files: whole.texts.size, part: whole.cut };
+  const picture = eli5.wherePicture(phraseOf(question) || question);
+  const named = namedIn(whole, question);
+  if (named?.uses) return { ...base, picture, read, ...usesAnswer(whole, full, question, named) };
+  if (!named && ON_SCREEN.test(question)) {
+    const seen = await onScreen(full, question).catch(() => null);
+    if (seen?.steps.length) return { ...seen, read: { part: false } };
+  }
+  const best = named?.made.length ? named.made.slice(0, 8) : placesOf(whole, question);
+  const top = best[0];
+  return {
+    ...base,
+    picture,
+    read,
+    subject: named?.made.length ? named.name : phraseOf(question),
+    status: !top
+      ? 'none'
+      : named?.made.length
+        ? 'named'
+        : top.cover < 0.4 || top.named < 0.2 || (best.missing?.length && top.named < 0.5)
+          ? 'unsure'
+          : best[1]?.score > top.score * 0.8
+            ? 'close'
+            : 'found',
+    missing: best.missing || [],
+    found: best.slice(0, 3).map((u) => placeIn(whole, u)),
+    also: best.slice(3).map((u) => ({ p: u.p, line: u.line, name: u.name })),
+    close:
+      named && !top
+        ? closeTo(whole, named.name).map((u) => ({ name: u.name, p: u.p, line: u.line }))
+        : [],
+    url: top
+      ? `${SITE}/try/?repo=${full}&file=${encodeURIComponent(top.p)}&line=${top.line}`
+      : `${SITE}/try/?repo=${full}`,
+  };
+}
+
+/** from the words on screen to the code behind them (an app), in the files the overview reads */
+async function onScreen(full, question) {
   const project = await readProject(full);
   const { whereToChange } = await import('../src/atlas/whereToChange.js');
   const readFile = async (p) => project.texts.get(p) ?? (await fetchText(project.full, p)) ?? '';
@@ -702,6 +922,10 @@ function placesFor(project, hits, words) {
 export function dailyPuzzle(n) {
   const day = n ? dailyNo(n) : dailyAt();
   if (!day) throw new BentoError('There’s no daily puzzle with that number.', 'nopuzzle');
+  const today = dailyAt().n;
+  // (a day further on, for someone east of this server, where it's tomorrow already)
+  if (day.n > today + 1)
+    throw new BentoError(`Puzzle #${day.n} isn’t out yet: today’s is #${today}.`, 'nopuzzle');
   const pz = day.puzzle;
   // its starting code, with each line's plain words (the `#>` notes) kept apart
   const start = String(pz.start || '')

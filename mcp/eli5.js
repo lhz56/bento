@@ -10,6 +10,8 @@ export function projectPicture(kind, name) {
       return `${who} is a toolbox. Other programs borrow its tools instead of building them again.`;
     case 'cli':
       return `${who} is a helper you talk to by typing. You give it a job, it does it and tells you how it went.`;
+    case 'server':
+      return `${who} is a waiter who never goes home. It keeps running, listens for requests from other programs and brings each one its answer.`;
     case 'monorepo':
       return `${who} is a house with several flats: a few projects that live together and share things.`;
     case 'app':

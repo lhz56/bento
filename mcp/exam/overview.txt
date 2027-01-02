@@ -1,0 +1,20 @@
+Kludex/uvicorn|server,lib|Python|Click,_|py
+taskforcesh/bullmq|lib|TypeScript|Redis,PostgreSQL|ts
+argoproj/argo-cd|app,server|Go|React,TanStack Query,React Router,OpenAPI,Google Analytics,Redis,gRPC,Kubernetes,Helm,Sass,Cobra|go,ts,tsx
+expressjs/express|lib|JavaScript||js
+pallets/flask|lib|Python|Werkzeug,Click,Jinja|py
+psf/requests|lib|Python||py
+gin-gonic/gin|lib|Go||go
+BurntSushi/ripgrep|cli|Rust||rs
+redis/redis|server,app|C|Lua|c
+sinatra/sinatra|lib|Ruby|Rack|rb
+excalidraw/excalidraw|app,monorepo|TypeScript|React,Radix UI,Sass,Jotai,Socket.IO,Firebase,Vite|ts,tsx
+vitejs/vite|cli,lib|TypeScript|PostCSS,Sass,esbuild,Rollup,Rolldown|ts
+axios/axios|lib|JavaScript||js
+pmndrs/zustand|lib|TypeScript|React|ts
+tokio-rs/axum|lib|Rust|Tokio,Hyper,Tower|rs
+laravel/framework|lib|PHP|PostgreSQL,MySQL,Redis,Symfony,SQLite|php
+google/gson|lib|Java||java
+fastapi/fastapi|lib|Python|Pydantic,Starlette|py
+shadcn-ui/taxonomy|app|TypeScript|Next.js,React,Lucide icons,Radix UI,Tailwind CSS,PostCSS,React Hook Form,MySQL,Prisma,Stripe,NextAuth.js,NextAuth,Auth.js,Zod,Postmark|ts,tsx
+honojs/hono|lib|TypeScript||ts
