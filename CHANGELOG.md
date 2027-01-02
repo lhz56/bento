@@ -3,7 +3,7 @@
 Each version's section becomes its GitHub release notes, which is what "What's new" in the sidebar opens.
 Write for learners, not for developers.
 
-## Unreleased
+## 0.3.21
 
 - **My projects**: see the code you work on with Claude Code or Codex drawn as a small city: every file is a block, taller for more code. There’s a full 3D one too, with streets and trees, if you like that better. Turn it on with one press, and it keeps up by itself: each time your agent finishes, what it changed stands out, what its summary left out is orange, and a line runs to what that touches. It works by reading the logs those agents keep on your computer. No AI is used, and nothing is sent anywhere.
 - **Follow a change through your app**: from the screen it starts on, through each step in the order the code runs, to what it saves or sends, with the step that changed in orange. Press *Step by step* on any change it can follow.
@@ -20,7 +20,7 @@ Write for learners, not for developers.
 - **Each walkthrough has its own link** (in your browser), like takeitapart.app/try/map/, and sending it shows a picture of what it takes apart.
 - **“The fastest way” really finds one** (in your browser): drag two pins across the middle of Paris and watch it find the nearest roads, use its shortcuts and open them back up into streets. Turn the shortcuts off to see how much more it would have to check.
 - **“Name that song” really names one** (in your browser): see the picture it makes of a tune, the dots it keeps and the pairs it ties, then turn up a real café until it can’t tell any more. **Hear it** plays what it’s listening to.
-- **A new walkthrough each day until December 30**: how an app knows what you’ll like, how big files get small, how your phone knows where you are, how a chess computer picks its move, and how your inbox spots spam. The newest comes first on Learn.
+- **Five new walkthroughs** (in your browser): how an app knows what you’ll like, how big files get small, how your phone knows where you are, how a chess computer picks its move, and how your inbox spots spam. The newest comes first on Learn.
 - **On a phone, the first screen in your browser is there almost at once**, even on a slow connection, and a press made before Bento has finished loading still counts.
 - **The first walkthrough sets off sooner** (in your browser), as soon as its block has opened.
 - **Your own project’s first picture is more honest**: an editor or a C library with a handlers or lambda folder isn’t drawn as a server, a helper script’s tools stay out of it, and it never says a project uses no outside tools when Bento just doesn’t know them.
