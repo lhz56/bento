@@ -209,9 +209,10 @@ try {
     false,
   );
   step('turned off, it stops');
+  // (no 3D graphics on this computer: the browser says so, and the flat city is drawn, as checked above)
   const real = errors.filter(
     (e) =>
-      !/example\.com|connect-src city|city:\/\/bento\/api\/projects|Failed to load resource|Failed to fetch/.test(
+      !/example\.com|connect-src city|city:\/\/bento\/api\/projects|Failed to load resource|Failed to fetch|WebGL context/.test(
         e,
       ),
   );
