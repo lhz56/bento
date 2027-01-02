@@ -345,11 +345,13 @@ const isTerm = (t, s) =>
 
 // ------------------------------------------------------------------ which files are the project's own work
 const TEST =
-  /(^|\/)(tests?|__tests__|specs?|e2e|testing|testdata|fixtures?|mocks?|__mocks__|bench\w*|playground|runtime-tests|cypress|integration)(\/|$)|[._-](test|spec|bench)s?\.\w+$|(^|\/)(test_[^/]*|conftest)\.py$|Tests?\.(java|php|cs|kt)$/i;
+  /(^|\/)(tests?|__tests__|specs?|e2e|testing|testdata|fixtures?|mocks?|__mocks__|bench\w*|playground|runtime-tests|\w*TestHelpers?|testFixtures|internalClusterTest|cypress|integration)(\/|$)|[._-](test|spec|bench)s?\.\w+$|(^|\/)(test_[^/]*|conftest)\.py$|Tests?\.(java|php|cs|kt)$/i;
 const ASIDE =
   /(^|\/)(docs?|docs?[_-]\w+|\w+-docs|examples?|samples?|demos?|website|scripts?|hack|tools|deps|vendor|third_party|templates?|extras?|stubs|dist|[\w-]*deprecated)(\/|$)|(^|[_-])examples?[_.]/i;
 const MADE = /\.(pb|pb\.gw|gen|generated)\.\w+$|(^|\/|_)(generated|zz_generated)|_generated\./i;
-export const kindOfFile = (p) =>
+// (org/springframework/samples/… is a Java project's own name, not a folder of samples)
+const place = (p) => p.replace(/(^|\/)src\/main\/(java|kotlin|scala)\/.*\//, '$1src/main/');
+export const kindOfFile = (path, p = place(path)) =>
   TEST.test(p) ? 'tests' : ASIDE.test(p) ? 'aside' : MADE.test(p) ? 'made' : 'own';
 
 /** the language most of the project's own code is in */
@@ -714,12 +716,13 @@ export function closeTo(whole, name) {
  * For a project whose files don't say where it starts (a Java or Ruby library): the file named like the project, the
  * one most of its code leans on, and the biggest piece of work. The same kinds of step as the overview's own walk.
  */
-export function walkByName(whole, full) {
+const NOT_WALKED = /contrib|\.d\.[cm]?ts$|(^|\/)(evals?|public|Plugins|Examples|Tools|scripts)\//;
+export function walkByName(whole, full, start = null) {
   const main = mainFamily(whole);
   const flat = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
   const files = [...whole.texts]
     .filter(
-      ([p]) => isCode(p) && kindOfFile(p) === 'own' && family(p) === main && !/contrib/i.test(p),
+      ([p]) => isCode(p) && kindOfFile(p) === 'own' && family(p) === main && !NOT_WALKED.test(p),
     )
     .map(([p, text]) => {
       const { units, lines } = unitsOf(whole, p);
@@ -746,26 +749,42 @@ export function walkByName(whole, full) {
     new Set(files.filter((f) => f.head && f.head.name.length > 3).map((f) => f.head.name)),
   );
   const used = (f) => (f.head && uses.get(f.head.name)) || 0;
-  const repo = flat(full.split('/')[1]);
+  // (swift-argument-parser is ArgumentParser in its own code)
+  const named = full.split('/')[1];
+  const repo = [
+    named,
+    named.replace(/^(swift|go|js|py|php|rb|java)[-_.]|[-_.](swift|go|js|py|php|rb|java|lib)$/i, ''),
+  ].map(flat);
   const steps = [];
   const add = (f, kind, why, line) =>
     f &&
     !steps.some((s) => s.p === f.p) &&
     steps.push({ p: f.p, kind, why, line: line || f.head?.line || 1 });
   const door = files
-    .filter((f) => flat(f.base) === repo)
+    .filter((f) => repo.includes(flat(f.base)))
     .sort((a, b) => b.lines - a.lines || a.p.length - b.p.length)[0];
-  if (!door) return [];
+  // (nothing named after it: the file its own code says it starts in, or the one the rest leans on most)
+  const first = !door && start && files.find((f) => f.p === start.p);
+  const lean = !door && !first && [...files].sort((a, b) => used(b) - used(a))[0];
   // (a file of a few lines that only brings others in hands on to the biggest it names)
-  add(
-    door,
-    'door',
-    'Start here: it’s named after the project, so it’s where code that uses this comes in.',
-  );
   const n = (x, w) => `${x.toLocaleString('en-US')} ${w}${x === 1 ? '' : 's'}`;
+  if (door)
+    add(
+      door,
+      'door',
+      'Start here: it’s named after the project, so it’s where code that uses this comes in.',
+    );
+  else if (first) add(first, 'door', 'Start here: this is the file that runs first.', start.line);
+  else if (lean && used(lean) >= 5)
+    add(
+      lean,
+      'hub',
+      `Start here: ${n(used(lean), 'file')} use what this one makes, more than any other.`,
+    );
+  else return [];
   const biggest = files.filter((f) => f.fns > 3).sort((a, b) => b.lines - a.lines);
   add(
-    biggest.find((f) => f.p !== door.p),
+    biggest.find((f) => f.p !== steps[0].p),
     'core',
     '',
   );
@@ -775,7 +794,7 @@ export function walkByName(whole, full) {
   const hub = [...files]
     .sort((a, b) => used(b) - used(a))
     .find((f) => used(f) >= 2 && !steps.some((s) => s.p === f.p));
-  if (hub) add(hub, 'hub', `${n(used(hub), 'file')} name what this one makes.`);
+  if (hub) add(hub, 'hub', `${n(used(hub), 'file')} use what this one makes.`);
   for (const f of biggest)
     if (steps.length < 3) add(f, 'core', `Another big piece of the work: ${n(f.lines, 'line')}.`);
   return steps;

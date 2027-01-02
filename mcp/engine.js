@@ -261,9 +261,11 @@ async function walkOf(project) {
     (s) => (texts.get(s.p) ?? 'x').trim() && (!most || s.kind === 'caller' || family(s.p) === most),
   );
   // (nothing says where it starts, as in a Java or Ruby library: the names in its code do)
-  if (tour.length < 3) {
+  // (a language whose names Bento can't read, like Zig: no walk beats one through its C helpers)
+  const unread = !!lang && !most && facts.files.some((f) => f.lang === (lang.name || lang));
+  if (tour.length < 3 && !unread) {
     const whole = await wholeOf(project.full);
-    tour = whole ? walkByName(whole, project.full) : [];
+    tour = whole ? walkByName(whole, project.full, entry) : [];
     for (const s of tour) if (!texts.has(s.p)) texts.set(s.p, whole.texts.get(s.p));
   }
   if (tour.length < 3) return { guide: null, steps: [], kept: [] };
@@ -452,7 +454,12 @@ async function apartOf(project, walked) {
   const said = describe(meta.description || facts.sig?.pkgDesc);
   const over = overviewAnswer(facts, { ...meta, description: said }, tools);
   const lang = mainLanguage(facts, meta.language);
-  const top = (facts.entries || [])[0];
+  // (a library whose only "start" is one of its examples starts where its walk does)
+  const named = (facts.entries || [])[0];
+  const top =
+    named && named.score < 20 && steps.length && !steps.some((s) => s.p === named.p)
+      ? { p: steps[0].p, line: steps[0].line, why: 'where its own code is best read from' }
+      : named;
   const parts = projectParts(facts, 6, { top: true }).map((part) => ({
     area: part.area === '.' ? PART_WORDS['.'] : `${part.area}/`,
     files: part.files,

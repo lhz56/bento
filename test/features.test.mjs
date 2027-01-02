@@ -340,6 +340,15 @@ const check = (ok, label, extra = '') => {
     'fe80::1',
     '::ffff:192.168.0.1',
     '::ffff:127.0.0.1',
+    // (the same addresses as a URL writes them, and the other ways to put one inside an IPv6 address)
+    '::ffff:7f00:1',
+    '::ffff:c0a8:1',
+    '::7f00:1',
+    '0:0:0:0:0:ffff:7f00:1',
+    '::ffff:0:7f00:1',
+    '64:ff9b::7f00:1',
+    '2002:7f00:1::',
+    'fec0::1',
   ];
   check(
     priv.every(N.isPrivate),
@@ -347,7 +356,7 @@ const check = (ok, label, extra = '') => {
     priv.filter((x) => !N.isPrivate(x)).join(' '),
   );
   check(
-    ['93.184.216.34', '1.1.1.1', '2606:4700:4700::1111', '172.32.0.1'].every(
+    ['93.184.216.34', '1.1.1.1', '2606:4700:4700::1111', '172.32.0.1', '::ffff:101:101'].every(
       (x) => !N.isPrivate(x),
     ),
     'public addresses are allowed',
@@ -360,6 +369,8 @@ const check = (ok, label, extra = '') => {
       'nas.home.arpa',
       'x.localhost',
       '[::1]',
+      'localhost.',
+      new URL('http://[::ffff:127.0.0.1]/').hostname,
       '192.168.0.10',
     ].every((h) => !N.hostAllowed(h)),
     'local names are refused before any lookup',

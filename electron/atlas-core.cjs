@@ -5,7 +5,7 @@
 
 // the version of what analyze() finds; saved projects from an older one are read again (keep it equal to
 // ANALYSIS_VERSION in src/atlas/analyze.js)
-const ANALYSIS_VERSION = 16;
+const ANALYSIS_VERSION = 17;
 
 const SKIP = new Set([
   'node_modules',
@@ -1091,7 +1091,7 @@ function htmlScripts(text, dir, set) {
 }
 // files whose names say "a program starts here", wherever a project of any kind keeps them
 const NAMED_START =
-  /^(?:([\w@.-]+\/){0,2})(main|index|app|server|cli|__main__|manage)\.(?:[cm]?[jt]sx?|py|go|rs|c|cc|cpp)$|^cmd\/[^/]+\/main\.go$|^(?:[\w.-]+\/)?src\/(main|lib)\.rs$|^(?:[\w.-]+\/){0,2}src\/(main|index|app|server|cli)\.(?:[cm]?[jt]sx?|c)$/;
+  /^(?:([\w@.-]+\/){0,2})(main|index|app|server|cli|__main__|manage)\.(?:[cm]?[jt]sx?|py|go|rs|c|cc|cpp)$|^cmd\/[^/]+\/main\.go$|^(?:[\w.-]+\/)?src\/(main|lib)\.rs$|^(?:[\w.-]+\/){0,2}src\/(main|index|app|server|cli)\.(?:[cm]?[jt]sx?|c|zig)$|(^|\/)src\/main\/(?:java|kotlin)\/.+(?:Application|Main|App)\.(?:java|kt)$|^(?:[\w.-]+\/)?(?:lib|bin)\/main\.dart$|^public\/index\.php$|^config\/application\.rb$|^src\/\w+\/main\.(?:c|cc|cpp)$/;
 /**
  * The files worth reading before choosing a sample: what the manifests name, files named like a start, and the
  * files those import directly (one step), so a short start file's real work is read too.
@@ -1236,9 +1236,29 @@ const WHY_CODE = {
   mount: 'draws the app on the page',
   window: 'opens the app window',
   pyapp: 'makes the web app',
+  jvmmain: 'defines main()',
+  spring: 'starts the Spring app',
+  native: 'defines main()',
+  rails: 'sets up the Rails app',
+  phpfront: 'every request comes in here',
+};
+// languages that are one to whoever writes them: a program in another is weighed by how much of the project it is
+const TONGUE = (p) => {
+  const x = (/\.([a-z]+)$/i.exec(p)?.[1] || '').toLowerCase();
+  if (/^([cm]?[jt]sx?|vue|svelte|astro)$/.test(x)) return 'js';
+  if (/^(c|h|cc|cpp|cxx|hh|hpp|m|mm)$/.test(x)) return 'c';
+  if (/^(java|kts?)$/.test(x)) return 'jvm';
+  return /^(css|scss|sass|less|html?|json|md|sql|sh|ps1|nix|ya?ml|toml|txt)$/.test(x) ? '' : x;
 };
 const NOT_THE_PROJECT =
-  /(^|\/)(examples?|samples?|demos?|tutorials?|devtools|playgrounds?|sandbox|benchmarks?|bench|benchsuite|fuzz|perf|profiling|e2e|integration|docs?|docs_src|website|site|gallery|scripts?|tools?|devscripts|ci|contrib|extras?|hack|misc|test_suite|testsuite|vendor|templates?|template-[\w-]+)(\/|$)|^utils?\//i;
+  /(^|\/)(examples?|samples?|demos?|tutorials?|devtools|playgrounds?|sandbox|benchmarks?|bench|benchsuite|fuzz|perf|profiling|e2e|integration|docs?|docs_src|website|site|gallery|scripts?|tools?|devscripts|ci|contrib|extras?|hack|misc|_support|test_suite|testsuite|vendor|templates?|template-[\w-]+)(\/|$)|^(utils?|performance)\//i;
+// (Go's own word for "only this project's parts use it", and the small window program Flutter writes for each system)
+const INNER =
+  /(^|\/)internal\/.+\.go$|(^|\/)(linux|windows|macos)\/(runner\/)?main\.(cc|cpp|swift)$|^Plugins\/.+\.swift$/;
+// (org/springframework/samples/… is a Java project's own name, not a folder of samples)
+const aside = (p) =>
+  /(^|\/)[\w-]*(tests?|benchmarks?|metrics|monitoring)[\w-]*\/src\/main\//.test(p) ||
+  NOT_THE_PROJECT.test(p.replace(/(^|\/)(src\/main)\/(java|kotlin)\/.*$/, '$1$2'));
 const START_NAME = /^(main|index|app|server|cli|__main__|manage|run|start|bin)$/;
 /** the line a pattern is first on (1-based), or undefined */
 const lineOf = (text, rx) => {
@@ -1354,6 +1374,7 @@ function rankEntries({ files, idx, all, read, name, declared, layersOk, partial 
   const codeFiles = files.filter(
     (f) => f.lang && !/\.(css|scss|sass|less|html?|json|md)$/i.test(f.p),
   );
+  const swiftLib = /\.library\s*\(/.test(read('Package.swift') || '');
   for (const f of codeFiles) {
     const t = f._t;
     if (!t) continue;
@@ -1391,6 +1412,33 @@ function rankEntries({ files, idx, all, read, name, declared, layersOk, partial 
       if (win) [kind, line] = ['window', win];
       else if (mount) [kind, line] = ['mount', mount];
       else if (listen) [kind, line] = ['listen', listen];
+    } else if (/\.(java|kts?)$/.test(f.p)) {
+      const at = lineOf(
+        t,
+        /^@SpringBootApplication\b|^\s*(?:public\s+)?static\s+(?:public\s+)?void\s+main\s*\(|^(?:suspend\s+)?fun\s+main\s*\(/m,
+      );
+      // (a Java library is full of small programs that time it or try it: only one named for the job is the app's own)
+      if (at && /^@SpringBootApplication\b/m.test(t)) [kind, line] = ['spring', at];
+      else if (at && /(^|\/)\w*(Main|App|Application|Launcher|Cli|Server)(Kt)?\.\w+$/i.test(f.p))
+        [kind, line] = ['jvmmain', at];
+    } else if (/\.(swift|zig|dart)$/.test(f.p) && !(swiftLib && f.p.endsWith('.swift'))) {
+      const at = lineOf(
+        t,
+        f.p.endsWith('.swift')
+          ? /^@main\b/m
+          : f.p.endsWith('.zig')
+            ? /^pub\s+fn\s+main\s*\(/m
+            : /^(?:Future<void>\s+|void\s+)?main\s*\(/m,
+      );
+      if (at)
+        [kind, line] = [
+          /^import (AppKit|Cocoa|SwiftUI|UIKit)\b/m.test(t) ? 'window' : 'native',
+          at,
+        ];
+    } else if (f.p === 'config/application.rb' && /<\s*Rails::Application\b/.test(t)) {
+      [kind, line] = ['rails', lineOf(t, /^\s*class\s+\w+\s*<\s*Rails::Application\b/m)];
+    } else if (f.p === 'public/index.php') {
+      [kind, line] = ['phpfront', lineOf(t, /handleRequest\s*\(|->handle\s*\(|->run\s*\(/)];
     }
     if (kind) {
       const c = cand(f.p);
@@ -1460,7 +1508,8 @@ function rankEntries({ files, idx, all, read, name, declared, layersOk, partial 
         inDir(c.p) &&
         c.code &&
         !TESTY.test(c.p) &&
-        !NOT_THE_PROJECT.test(c.p.slice(dir ? dir.length + 1 : 0)),
+        !INNER.test(c.p) &&
+        !aside(c.p.slice(dir ? dir.length + 1 : 0)),
     );
     const has = (k) => codes.some((c) => c.code === k);
     // (a package others install, whose main is a built file Bento can't open: still a library, not the demo beside it)
@@ -1479,7 +1528,10 @@ function rankEntries({ files, idx, all, read, name, declared, layersOk, partial 
         (x) => x.how === 'start' && /Django|Dockerfile|Procfile|index\.html|electron/.test(x.why),
       ) ||
       has('window') ||
-      has('pyapp')
+      has('pyapp') ||
+      has('rails') ||
+      has('spring') ||
+      has('phpfront')
     )
       return 'app';
     if (
@@ -1501,7 +1553,7 @@ function rankEntries({ files, idx, all, read, name, declared, layersOk, partial 
       if ((has('gomain') || has('cmain')) && layersOk.server) return 'app';
       return 'cli';
     }
-    if (has('gomain') || has('cmain') || has('rsmain'))
+    if (['gomain', 'cmain', 'rsmain', 'jvmmain', 'native'].some(has))
       return (layersOk.server && !hasHow('main')) ||
         codes.some((c) => /main$/.test(c.code || '') && /(^|\/)server\.\w+$/.test(c.p))
         ? 'app'
@@ -1551,6 +1603,11 @@ function rankEntries({ files, idx, all, read, name, declared, layersOk, partial 
       mount: 25,
       window: 40,
       pyapp: 40,
+      jvmmain: 40,
+      spring: 40,
+      native: 30,
+      rails: 30,
+      phpfront: 30,
     },
     cli: {
       gomain: 100,
@@ -1561,6 +1618,11 @@ function rankEntries({ files, idx, all, read, name, declared, layersOk, partial 
       mount: 30,
       window: 60,
       pyapp: 50,
+      jvmmain: 95,
+      spring: 95,
+      native: 95,
+      rails: 60,
+      phpfront: 60,
     },
     app: {
       gomain: 100,
@@ -1571,10 +1633,25 @@ function rankEntries({ files, idx, all, read, name, declared, layersOk, partial 
       mount: 85,
       window: 95,
       pyapp: 85,
+      jvmmain: 95,
+      spring: 95,
+      native: 95,
+      rails: 95,
+      phpfront: 95,
     },
   };
   /** @type {{ p: string, score: number, tier: string, why: string, whys: string[], line?: number, fn?: string, then?: string }[]} */
   const out = [];
+  const goMain = [...cands.values()].some(
+    (c) => c.code === 'gomain' && !TESTY.test(c.p) && !INNER.test(c.p) && !aside(c.p),
+  );
+  /** @type {Map<string, number>} how much of the project each language is */
+  const share = new Map();
+  for (const f of own) {
+    const t = TONGUE(f.p);
+    if (t) share.set(t, (share.get(t) || 0) + f.lines);
+  }
+  const written = [...share.values()].reduce((a, b) => a + b, 0);
   for (const c of cands.values()) {
     const k = kindAt(c.p);
     const kk = k === 'monorepo' ? 'lib' : k;
@@ -1589,7 +1666,9 @@ function rankEntries({ files, idx, all, read, name, declared, layersOk, partial 
       const s = kk === 'lib' ? 95 : 45;
       if (s > score) [score, tier] = [s, 'A'];
     }
-    if (c.gopkg && kk === 'lib' && 90 > score) [score, tier] = [90, 'A'];
+    // (an app other people build on can have no main() of its own to show: pocketbase.go, in package pocketbase)
+    if (c.gopkg && (kk === 'lib' || (!c.p.includes('/') && !goMain)) && 90 > score)
+      [score, tier] = [90, 'A'];
     if (c.code) {
       const s = B[kk][c.code] || 30;
       if (s > score) [score, tier] = [s, tier === 'A' ? 'A' : 'B'];
@@ -1616,8 +1695,12 @@ function rankEntries({ files, idx, all, read, name, declared, layersOk, partial 
       /(^|\/)test_[^/]*\.py$|_test\.(go|c|py)$|(^|\/)(test|tests)\.py$/.test(c.p)
     )
       score *= 0.04;
-    else if (NOT_THE_PROJECT.test(rel) && !declaredBin) score *= 0.12;
+    else if (aside(rel) && !declaredBin) score *= 0.12;
     if (f?.vendored || isVendored(c.p)) score *= 0.05;
+    if (INNER.test(c.p)) score *= 0.12;
+    // (a small program in another language beside the real one: a web demo of Neovim, a C helper in a Zig terminal)
+    const mine = share.get(TONGUE(c.p));
+    if (!mono && mine && mine < written * 0.08) score *= 0.4;
     if (/(^|\/)build\.rs$/.test(c.p)) score *= 0.05;
     const partOf = parts
       .filter((x) => x.dir && c.p.startsWith(`${x.dir}/`))

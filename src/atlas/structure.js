@@ -543,7 +543,10 @@ function callerOf(facts, doorPaths) {
     .filter((f) => !/\.(md|json|ya?ml|toml|css|html?)$/.test(f.p) && (f.lines || 0) >= 5)
     // (a test runner's setup file prepares the tests: it doesn't show the library being used)
     .filter(
-      (f) => !/(^|\/)(conftest\.py|(jest|vitest|test)?[-_.]?(setup|teardown)[^/]*)$/i.test(f.p),
+      (f) =>
+        !/(^|\/)(fixtures?[\w-]*|__fixtures__)\/|(^|\/)(conftest\.py|__init__\.py|(jest|vitest|test)?[-_.]?(setup|teardown)[^/]*)$/i.test(
+          f.p,
+        ),
     )
     .sort(
       (a, b) =>

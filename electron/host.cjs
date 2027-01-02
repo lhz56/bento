@@ -797,7 +797,8 @@ function createHost(opts) {
     const hostName = hostOk(req, playPort);
     if (!hostName) return plain(res, 421, 'no');
     if (req.method !== 'GET') return plain(res, 405, 'no');
-    const match = /^\/p\/([a-z0-9-]{3,48})\/?$/i.exec(new URL(req.url, 'http://x').pathname);
+    // (read by hand: an address like "//" makes new URL throw, and nothing out here would catch it)
+    const match = /^\/p\/([a-z0-9-]{3,48})\/?(?:[?#]|$)/i.exec(String(req.url));
     const html = match && opts.playGet(match[1]);
     if (!html) return plain(res, 404, 'Run the code again to see the page.');
     const body = Buffer.from(html);

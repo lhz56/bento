@@ -25,23 +25,44 @@ function v4Private(ip) {
 }
 function isPrivate(ip) {
   if (net.isIPv4(ip)) return v4Private(ip);
-  const lower = ip.toLowerCase();
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-  if (mapped) return v4Private(mapped[1]);
+  const w = v6Words(ip);
+  if (!w) return true; // (not an address at all: nothing to connect to)
+  const zeros = (n) => w.slice(0, n).every((x) => x === 0);
+  // an IPv4 address written inside an IPv6 one is that IPv4 address: ::ffff:127.0.0.1 (which a URL turns into
+  // ::ffff:7f00:1), ::127.0.0.1, and the forms networks translate (64:ff9b::, 2002:)
+  const v4 = (a, b) => v4Private([a >> 8, a & 255, b >> 8, b & 255].join('.'));
+  if (zeros(5) && (w[5] === 0xffff || w[5] === 0)) return v4(w[6], w[7]);
+  if (zeros(4) && w[4] === 0xffff && w[5] === 0) return v4(w[6], w[7]);
+  if (w[0] === 0x2002) return v4(w[1], w[2]);
   return (
-    lower === '::' ||
-    lower === '::1' ||
-    /^f[cd]/.test(lower) ||
-    /^fe[89ab]/.test(lower) ||
-    /^ff/.test(lower) ||
-    lower.startsWith('64:ff9b:') ||
-    lower.startsWith('2001:db8')
+    (w[0] & 0xfe00) === 0xfc00 || // fc00::/7, a home's own
+    (w[0] & 0xffc0) === 0xfe80 || // link-local
+    (w[0] & 0xffc0) === 0xfec0 || // the older site-local
+    (w[0] & 0xff00) === 0xff00 || // multicast
+    (w[0] === 0x64 && w[1] === 0xff9b) ||
+    (w[0] === 0x2001 && (w[1] === 0xdb8 || w[1] === 0))
   );
+}
+/** an IPv6 address as its eight numbers, or null @param {string} ip */
+function v6Words(ip) {
+  let s = ip.toLowerCase().split('%')[0];
+  if (!net.isIPv6(s)) return null;
+  const dotted = /^(.*:)(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(s);
+  if (dotted) {
+    const [a, b, c, d] = dotted.slice(2).map(Number);
+    s = `${dotted[1]}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [left, right] = s.split('::').map((x) => (x ? x.split(':') : []));
+  const gap = right ? Array(8 - left.length - right.length).fill('0') : [];
+  return [...left, ...gap, ...(right || [])].map((x) => parseInt(x, 16));
 }
 const BLOCKED = (host) =>
   `Lessons can only reach the public internet, not ${host} (your Mac or your home network).`;
 function hostAllowed(host) {
-  const h = host.replace(/^\[|\]$/g, '').toLowerCase();
+  const h = host
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '')
+    .toLowerCase();
   if (
     h === 'localhost' ||
     h.endsWith('.localhost') ||
@@ -101,6 +122,11 @@ function once(url, { method = 'GET', headers = {}, body } = {}) {
         res.on('data', (chunk) => {
           size += chunk.length;
           if (size > 5e6) {
+            reject(
+              new Error(
+                `${target.hostname} sent more than 5 MB, which is more than a lesson can take.`,
+              ),
+            );
             req.destroy();
             return;
           }

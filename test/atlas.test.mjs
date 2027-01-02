@@ -1236,6 +1236,92 @@ fs.rmSync(root, { recursive: true, force: true });
       !rs.entries.slice(0, 2).some((e) => e.p === 'build.rs'),
     rs.entries,
   );
+  // the languages whose programs start their own way, and the traps beside them
+  const starts = (what, files, p, kind) => {
+    const r = take(files);
+    check(
+      `${what} starts at ${p || 'nothing it can name'}`,
+      (p ? r.entries[0]?.p === p : !r.entries.length) && (!kind || r.kind === kind),
+      { kind: r.kind, entries: r.entries },
+    );
+  };
+  const J = 'src/main/java/org/acme/samples/shop';
+  starts(
+    'a Spring app, in a package called samples,',
+    {
+      'pom.xml': '<project></project>',
+      [`${J}/ShopApplication.java`]:
+        '@SpringBootApplication\npublic class ShopApplication {\n  public static void main(String[] args) {}\n}\n',
+      [`${J}/Cart.java`]: 'public class Cart {}\n',
+      'src/test/java/org/acme/CartTests.java':
+        'class CartTests {\n  public static void main(String[] a) {}\n}\n',
+    },
+    `${J}/ShopApplication.java`,
+    'app',
+  );
+  starts(
+    'a Java library with a benchmark to run',
+    {
+      'pom.xml': '<project></project>',
+      'gson/src/main/java/com/Gson.java': 'public class Gson {}\n',
+      'metrics/src/main/java/com/ParseBenchmark.java':
+        'class ParseBenchmark {\n  public static void main(String[] a) {}\n}\n',
+    },
+    null,
+    'lib',
+  );
+  starts(
+    'a Laravel app',
+    {
+      'public/index.php': '<?php\n$app->handleRequest(Request::capture());\n',
+      'config/app.php': '<?php\nreturn [];\n',
+    },
+    'public/index.php',
+    'app',
+  );
+  starts(
+    'a Rails app with a small Node helper',
+    {
+      'config/application.rb':
+        'module Shop\n  class Application < Rails::Application\n  end\nend\n',
+      'app/models/order.rb': `class Order\n${'  def a; end\n'.repeat(300)}end\n`,
+      'package.json': JSON.stringify({
+        private: true,
+        scripts: { start: 'node streaming/index.js' },
+      }),
+      'streaming/index.js': "const app = require('express')();\napp.listen(4000);\n",
+    },
+    'config/application.rb',
+    'app',
+  );
+  starts(
+    'a Go app others build on, whose only main() writes types for it,',
+    {
+      'go.mod': 'module example.com/base\n',
+      'base.go': 'package base\n\nfunc New() {}\n',
+      'plugins/vm/internal/types/types.go': 'package main\n\nfunc main() {}\n',
+    },
+    'base.go',
+  );
+  starts(
+    'a C editor with a small web demo',
+    {
+      'src/nvim/main.c': `int main(int argc, char **argv) {\n${'  x();\n'.repeat(300)}}\n`,
+      'src/wasm/index.html': '<script type="module" src="app.js"></script>',
+      'src/wasm/app.js': 'run();\n',
+    },
+    'src/nvim/main.c',
+  );
+  starts(
+    'a Swift library with a script of its own',
+    {
+      'Package.swift': 'let p = Package(products: [.library(name: "Args", targets: ["Args"])])\n',
+      'Sources/Args/Args.swift': 'public struct Args {}\n',
+      'Plugins/Docs/Docs.swift': '@main\nstruct Docs {}\n',
+    },
+    null,
+    'lib',
+  );
   // an app: what index.html loads, and Next.js' layout
   const web = take({
     'package.json': JSON.stringify({
