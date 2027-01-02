@@ -6,7 +6,7 @@
   "description": "Builds the Bento plugin. Nothing here is needed to use it: dist/ has everything.",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test test/"
+    "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.25.0",
