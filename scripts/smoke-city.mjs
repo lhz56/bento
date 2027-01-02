@@ -64,14 +64,19 @@ const env = {
 delete env.ELECTRON_RUN_AS_NODE;
 delete env.BENTO_DEV;
 const packed = arg('--packaged');
-const exe = packed
-  ? path.join(
-      root,
-      'release',
-      fs.readdirSync(path.join(root, 'release')).find((d) => d.startsWith('mac')),
-      'Bento.app/Contents/MacOS/Bento',
-    )
-  : createRequire(import.meta.url)('electron');
+// (the unpacked app electron-builder made, where each system keeps it)
+function packagedApp() {
+  const rel = process.env.BENTO_RELEASE_DIR || path.join(root, 'release');
+  for (const d of fs.existsSync(rel) ? fs.readdirSync(rel) : [])
+    for (const inside of d.startsWith('mac')
+      ? ['Bento.app/Contents/MacOS/Bento']
+      : d.endsWith('unpacked')
+        ? ['Bento.exe', 'bento', 'Bento']
+        : [])
+      if (fs.existsSync(path.join(rel, d, inside))) return path.join(rel, d, inside);
+  throw new Error('can’t find the app in release/');
+}
+const exe = packed ? packagedApp() : createRequire(import.meta.url)('electron');
 const app = await electron.launch({
   executablePath: exe,
   args: [...(packed ? [] : [root]), ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
