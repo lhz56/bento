@@ -163,5 +163,58 @@ assert.equal(gone.isError, true);
 assert.match(gone.content[0].text, /Couldn’t find/);
 ok('a bad name and a missing repo each come back as a plain answer');
 
+
+// ---------------------------------------------------------------- what people and AIs really type
+const X = 'expressjs/express';
+const say = async (name, args) => {
+  const res = await client.callTool({ name, arguments: args });
+  return { bad: !!res.isError, text: res.content[0].text, data: res.structuredContent };
+};
+for (const repo of [
+  'git@github.com:expressjs/express.git',
+  '`expressjs/express`',
+  'https://github.com/expressjs/express/tree/master/lib',
+])
+  assert.equal((await say('walk_step', { repo, step: 1 })).data.repo, X, repo);
+assert.match((await say('take_apart', { repo: 'https://gitlab.com/a/b' })).text, /public GitHub/);
+for (const [path, line, at] of [
+  ['./lib/express.js', undefined, 36],
+  ['lib/Express.js:30', undefined, 30],
+  ['https://github.com/expressjs/express/blob/master/lib/express.js#L30', undefined, 30],
+  ['lib/express.js', -4, 36],
+]) {
+  const r = await say('explain_file', { repo: X, path, line });
+  assert.deepEqual([r.data.p, r.data.line], ['lib/express.js', at], path);
+}
+const past = await say('explain_file', { repo: X, path: 'lib/express.js', line: 99999 });
+assert.equal(past.data.line, past.data.lines, 'a line past the end is the last one');
+const other = await say('explain_file', {
+  repo: X,
+  path: '../../../lodash/lodash/HEAD/package.json',
+});
+assert.ok(other.bad && !/"name": "lodash"/.test(other.text), 'a path never leaves its project');
+assert.match((await say('explain_file', { repo: X, path: 'lib' })).text, /is a folder/);
+assert.match(
+  (await say('explain_file', { repo: 'lhz56/bento', path: 'site/img/icon-96.png' })).text,
+  /isn’t text/,
+);
+const md = (await say('explain_file', { repo: X, path: 'Readme.md', line: 60 })).text;
+assert.match(md, /^````$/m, 'a file with ``` in it can’t end its own block');
+assert.match((await say('daily_puzzle', { n: 99999 })).text, /isn’t out yet/);
+ok('repos and files written many ways, and nothing outside the project');
+
+const post = (body) =>
+  fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify(body),
+  });
+const ping = { jsonrpc: '2.0', id: 1, method: 'ping' };
+assert.equal((await post([])).status, 400);
+assert.equal((await post(Array(21).fill(ping))).status, 400);
+assert.equal((await (await post([ping, ping])).json()).length, 2);
+assert.equal((await post({ jsonrpc: '2.0', method: 'tools/list' })).status, 202);
+ok('a batch has a limit, and a message nobody waits for does no work');
+
 await client.close();
 console.log(`\nThe Bento MCP server works (${((Date.now() - t0) / 1000).toFixed(1)} s).`);

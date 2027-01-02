@@ -43,17 +43,19 @@ const MAX_FILE = 300_000;
 const MAX_TOTAL = 6_000_000;
 const AT_ONCE = 24;
 
-export const REPO = /^(?!\.+\/)[\w.-]+\/(?!\.+$)[\w.-]+$/;
+// (an owner's name has no dot on GitHub, so gitlab.com/group isn't one)
+export const REPO = /^[\w-]+\/(?!\.+$)[\w.-]+$/;
 
-/** "https://github.com/a/b/tree/main", "github.com/a/b", "a/b" → "a/b", or null */
+/** "https://github.com/a/b/tree/main", "git@github.com:a/b.git", "a/b" → "a/b", or null */
 export function repoOf(text) {
   const s = String(text || '')
     .trim()
-    .replace(/^https?:\/\//, '')
+    .replace(/^[<"'`(]+|[>"'`),.]+$/g, '')
+    .replace(/^(https?|ssh|git):\/\//, '')
+    .replace(/^git@github\.com[:/]/, '')
     .replace(/^(www\.)?github\.com\//, '')
-    .replace(/\.git$/, '')
     .split(/[?#]/)[0];
-  const [owner, name] = s.split('/');
+  const [owner, name] = s.split('/').map((x) => x.replace(/\.git$/, ''));
   const full = owner && name ? `${owner}/${name}` : '';
   return REPO.test(full) ? full : null;
 }
@@ -67,8 +69,10 @@ export class BentoError extends Error {
 }
 
 const token = () => process.env.GITHUB_TOKEN || '';
+const MAX_MS = 15_000;
 const gh = (url) =>
   fetch(url, {
+    signal: AbortSignal.timeout(MAX_MS),
     headers: {
       accept: 'application/vnd.github+json',
       'user-agent': 'bento-mcp',
@@ -76,13 +80,16 @@ const gh = (url) =>
     },
   });
 
+const notFound = (full) =>
+  `Couldn’t find ${full} on GitHub. Is the name right? Only public projects can be read.`;
+
 /** the project's name, stars and words about itself (never fatal) */
 async function metaOf(full) {
   const res = await gh(`${API}/${full}`).catch(() => null);
   if (!res?.ok) return { full };
   const r = await res.json();
-  if (r.private)
-    throw new BentoError(`${full} is private: Bento only reads public projects.`, 'private');
+  // (said the way GitHub says it: that a private project is there at all is its owner's to tell)
+  if (r.private) throw new BentoError(notFound(full), '404');
   return {
     full: r.full_name,
     description: r.description || '',
@@ -111,11 +118,7 @@ async function listFiles(full) {
       );
     return new Map(tree.filter((x) => x.type === 'blob').map((x) => [x.path, x.size || 0]));
   }
-  if (res?.status === 404)
-    throw new BentoError(
-      `Couldn’t find ${full} on GitHub. Is the name right? Only public projects can be read.`,
-      '404',
-    );
+  if (res?.status === 404) throw new BentoError(notFound(full), '404');
   if (res?.status === 409) throw new BentoError(`${full} is empty.`, 'empty');
   const mirror = await fetch(`${LIST}/${full}@HEAD?structure=flat`, {
     signal: AbortSignal.timeout(8000), // (a name it hasn't seen can take it half a minute to refuse)
@@ -135,13 +138,26 @@ async function listFiles(full) {
   throw new BentoError('GitHub is busy right now. Try again in a few minutes.', 'rate');
 }
 
+/** a download's text, or null once it's bigger than anyone would read */
+async function textWithin(res, max) {
+  const parts = [];
+  let size = 0;
+  for await (const c of res.body) {
+    size += c.length;
+    if (size > max) return null; // (leaving the loop stops the download)
+    parts.push(c);
+  }
+  return Buffer.concat(parts).toString('utf8');
+}
 async function fetchText(full, p) {
+  // (a path only ever goes down: `../../other/repo` would read another project under this one's name)
+  if (p.split('/').some((x) => x === '..' || x === '.')) return null;
   const enc = p.split('/').map(encodeURIComponent).join('/');
-  const raw = await fetch(`${RAW}/${full}/HEAD/${enc}`).catch(() => null);
-  if (raw?.ok) return raw.text();
-  if (raw?.status === 404) return null;
-  const mirror = await fetch(`${CDN}/${full}@HEAD/${enc}`).catch(() => null);
-  return mirror?.ok ? mirror.text() : null;
+  const get = (url) => fetch(url, { signal: AbortSignal.timeout(MAX_MS) }).catch(() => null);
+  let res = await get(`${RAW}/${full}/HEAD/${enc}`);
+  if (res?.status === 404) return null;
+  if (!res?.ok) res = await get(`${CDN}/${full}@HEAD/${enc}`);
+  return res?.ok && res.body ? textWithin(res, 3_000_000).catch(() => null) : null;
 }
 
 // what this copy of the server has read lately (a project is read once, then answered from here)
@@ -183,7 +199,7 @@ export async function readProject(full) {
     if (!facts.files.length)
       throw new BentoError(`There’s no code in ${full} that Bento can read.`, 'empty');
     const gem = all.some((p) => /^[^/]+\.gemspec$/.test(p));
-    return { full: meta.full || full, meta, facts, texts, all: all.length, gem };
+    return { full: meta.full || full, meta, facts, texts, all: all.length, paths: all, gem };
   })();
   OPEN.set(key, { at: Date.now(), ready });
   // (each holds a project's text, a few megabytes: only the last few; its answers are kept as packs, below)
@@ -575,7 +591,7 @@ export async function walkStep(full, n) {
   const { apart, steps, files } = await packOf(full);
   if (!steps.length)
     throw new BentoError(`${full} is too small or too scattered for a walk.`, 'nowalk');
-  const i = Math.max(0, Math.min(steps.length - 1, Math.floor(n || 1) - 1));
+  const i = Math.max(0, Math.min(steps.length - 1, (Math.floor(Number(n)) || 1) - 1));
   return {
     answer: {
       kind: 'walk_step',
@@ -644,16 +660,64 @@ function explain(project, p, text, line, most = 40) {
   };
 }
 
+/** what was meant by a path: "./lib/a.js", "lib/a.js:36", "lib/a.js#L36", or the file's address on GitHub */
+export function pathOf(said, line) {
+  const raw = typeof said === 'string' ? said.trim().replace(/^[`'"]+|[`'"]+$/g, '') : '';
+  const [, p, at] = /^(.*?)(?:(?::|#L)(\d+)(?:[:-]L?\d+)?)?$/s.exec(raw);
+  return {
+    p: p
+      .replace(/^https?:\/\/github\.com\/[^/]+\/[^/]+\/(?:blob|raw)\/[^/]+\//, '')
+      .replace(/^(?:\.?\/)+/, ''),
+    line: Math.floor(Number(line)) || Number(at) || 0,
+  };
+}
+
 /** one file of a project, at a line */
-export async function explainFile(full, path, line) {
+export async function explainFile(full, path, askedLine) {
+  const { p: asked, line } = pathOf(path, askedLine);
+  if (!asked)
+    throw new BentoError(
+      'This needs a file’s path in the project, e.g. "lib/response.js".',
+      'nofile',
+    );
   const project = await readProject(full);
-  const p = String(path || '').replace(/^\/+/, '');
-  let text = project.texts.get(p);
+  let p = asked;
+  let text = project.texts.get(p) ?? (await fetchText(project.full, p));
   if (text == null) {
-    text = await fetchText(project.full, p);
-    if (text == null) throw new BentoError(`Couldn’t find ${p} in ${project.full}.`, 'nofile');
+    // (the same path in other letters is the file they meant; the same name elsewhere is worth offering)
+    const low = p.toLowerCase();
+    const name = low.split('/').pop();
+    const same = project.paths.filter((x) => x.toLowerCase() === low);
+    if (same.length === 1) {
+      p = same[0];
+      text = project.texts.get(p) ?? (await fetchText(project.full, p));
+    }
+    if (text == null) {
+      const inside = project.paths.filter((x) =>
+        x.toLowerCase().startsWith(`${low.replace(/\/$/, '')}/`),
+      );
+      const near = inside.length
+        ? inside
+        : project.paths.filter((x) => x.toLowerCase().split('/').pop() === name);
+      const list = near
+        .slice(0, 5)
+        .map((x) => `\`${x}\``)
+        .join(', ');
+      throw new BentoError(
+        inside.length
+          ? `${p} is a folder in ${project.full}. Some of its files: ${list}.`
+          : `Couldn’t read ${p} in ${project.full}.${near.length ? ` Did you mean ${list}?` : ''}`,
+        'nofile',
+      );
+    }
   }
-  return explain(project, p, text, line);
+  if (text.slice(0, 4000).includes('\0'))
+    throw new BentoError(
+      `${p} isn’t text (a picture, say), so there’s no code in it to read.`,
+      'nofile',
+    );
+  const last = text.split('\n').length;
+  return explain(project, p, text, line >= 1 ? Math.min(line, last) : 0);
 }
 
 // (words for things on a screen: those are followed from what's shown to the code behind it)
@@ -858,6 +922,10 @@ function placesFor(project, hits, words) {
 export function dailyPuzzle(n) {
   const day = n ? dailyNo(n) : dailyAt();
   if (!day) throw new BentoError('There’s no daily puzzle with that number.', 'nopuzzle');
+  const today = dailyAt().n;
+  // (a day further on, for someone east of this server, where it's tomorrow already)
+  if (day.n > today + 1)
+    throw new BentoError(`Puzzle #${day.n} isn’t out yet: today’s is #${today}.`, 'nopuzzle');
   const pz = day.puzzle;
   // its starting code, with each line's plain words (the `#>` notes) kept apart
   const start = String(pz.start || '')

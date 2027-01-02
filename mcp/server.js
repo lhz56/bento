@@ -7,10 +7,12 @@
 // answer as JSON. handle() is the whole protocol; api/mcp.js and dev.mjs only carry requests to it.
 import * as engine from './engine.js';
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.5.1';
 const PROTOCOLS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 export const CARD_URI = 'ui://bento/card.html';
 export const CARD_MIME = 'text/html;profile=mcp-app';
+
+const MAX_BATCH = 20;
 
 const INSTRUCTIONS = [
   'Bento reads public GitHub projects with no AI and answers with facts from the code: what a project is, its layers, a short walk through the files that matter, the exact lines behind a feature, a question that checks understanding, and a daily coding puzzle.',
@@ -143,7 +145,12 @@ export const TOOLS = [
 ];
 
 // ---------------------------------------------------------------- what each answer says to the AI
-const fence = (code, lang = '') => `\`\`\`${lang}\n${code}\n\`\`\``;
+// (longer than any run of ` in the code itself, so a file can't end its own block and speak as Bento)
+const fence = (code, lang = '') => {
+  const runs = String(code).match(/`{3,}/g) || [];
+  const f = '`'.repeat(Math.max(3, ...runs.map((r) => r.length + 1)));
+  return `${f}${lang}\n${code}\n${f}`;
+};
 const numbered = (c) =>
   c ? c.lines.map((l, i) => `${String(c.from + i).padStart(4)}  ${l}`).join('\n') : '';
 
@@ -347,9 +354,7 @@ export async function callTool(name, args = {}) {
   else if (name === 'walk_step')
     ({ answer: r, carry } = await engine.walkStep(argRepo(args), args.step));
   else if (name === 'where_to_change') {
-    const q = String(args.question || '')
-      .trim()
-      .slice(0, 300);
+    const q = (typeof args.question === 'string' ? args.question : '').trim().slice(0, 300);
     if (!q)
       throw new engine.BentoError(
         'This needs a question: what to look for, e.g. "the Sign In button", "how cookies are set" or "who uses parseCookie".',
@@ -392,6 +397,7 @@ export async function handle(msg, ctx) {
       error: { code: -32600, message: 'Invalid request' },
     };
   const isNote = msg.id === undefined || msg.id === null;
+  if (isNote) return null; // (nobody is waiting for an answer, so there's nothing to work out)
   try {
     switch (msg.method) {
       case 'initialize': {
@@ -427,6 +433,8 @@ export async function handle(msg, ctx) {
           return reply(await callTool(msg.params?.name, msg.params?.arguments || {}));
         } catch (e) {
           if (e instanceof RpcError) throw e;
+          // (a fault of Bento's own: in the server's log, without what was asked)
+          if (!(e instanceof engine.BentoError)) console.error(msg.params?.name, e);
           // (a project that can't be read is an answer, not a broken server: the AI says so)
           const why =
             e instanceof engine.BentoError
@@ -483,11 +491,10 @@ export async function handle(msg, ctx) {
       case 'prompts/list':
         return reply({ prompts: [] });
       default:
-        if (isNote) return null;
         throw new RpcError(-32601, `Method not found: ${msg.method}`);
     }
   } catch (e) {
-    if (isNote) return null;
+    if (!(e instanceof RpcError)) console.error(msg.method, e);
     return {
       jsonrpc: '2.0',
       id: msg.id,
@@ -533,6 +540,15 @@ export async function serve(req, ctx) {
     );
   }
   const many = Array.isArray(body);
+  if (many && (!body.length || body.length > MAX_BATCH))
+    return Response.json(
+      {
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: -32600, message: `A batch holds 1 to ${MAX_BATCH} messages` },
+      },
+      { status: 400, headers: cors },
+    );
   const answers = (await Promise.all((many ? body : [body]).map((m) => handle(m, ctx)))).filter(
     Boolean,
   );
