@@ -93,6 +93,12 @@ jobs:
       - name: When things go wrong (offline, a damaged save, a full disk, files it may not read)
         if: runner.os != 'Linux' && matrix.part == 'all'
         run: node scripts/smoke-failures.mjs
+      - name: My projects (a pretend agent's session, followed live; virtual screen)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a node scripts/smoke-city.mjs --packaged
+      - name: My projects (a pretend agent's session, followed live)
+        if: runner.os != 'Linux' && matrix.part == 'all'
+        run: node scripts/smoke-city.mjs --packaged
       - name: Accessibility, every screen, light and dark (axe-core)
         if: matrix.part == 'mac-extras'
         run: node scripts/audit-a11y.mjs --packaged

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 const { safeFetch } = createRequire(import.meta.url)('./electron/netfetch.cjs');
 
 // In development the page comes from Vite, so lesson code's web requests (/__net) are answered here,
@@ -114,7 +115,7 @@ const city = {
   async closeBundle() {
     if (WEB) return;
     const { buildTo } = await import('./plugin/build.mjs');
-    await buildTo(new URL('./dist/city', import.meta.url).pathname);
+    await buildTo(fileURLToPath(new URL('./dist/city', import.meta.url)));
   },
 };
 
